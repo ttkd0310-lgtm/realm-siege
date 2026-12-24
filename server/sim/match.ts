@@ -4,7 +4,7 @@ import type { FactionId } from '../../shared/actor-types.ts';
 import { CARDS_PER_NIGHT, DAY_SECONDS, daySeconds, START_GOLD, TICK_SECONDS, TOTAL_NIGHTS } from '../../shared/game-constants.ts';
 import type { BuildingView, Command, FxEvent, MatchView } from '../../shared/protocol.ts';
 import {
-  encodeSnapshot, FLAG_AIRBORNE, FLAG_ATTACKING, FLAG_BUFFED, FLAG_ON_WALL, FLAG_STUNNED, OWNER_NONE, type SnapshotEntity,
+  encodeSnapshot, FLAG_AIRBORNE, FLAG_ATTACKING, FLAG_BUFFED, FLAG_ON_WALL, FLAG_STUNNED, OWNER_NONE, STATUS_LOOT, type SnapshotEntity,
 } from '../../shared/snapshot-codec.ts';
 import { liftHero, newHeroGrowth } from './hero-control.ts';
 import { restHero } from './hero-kit.ts';
@@ -21,12 +21,13 @@ import { emptyMods, modOf, squadSize } from './stat-modifiers.ts';
 import { slotCooldown } from './skill-casting.ts';
 import { AGES, ageOf, beastStage } from '../../shared/ages.ts';
 import { isBossKind } from '../../shared/actor-catalog.ts';
-import { GOLD_PER_NIGHT, RETRY_EASE, retriesFor } from '../../shared/wave-table.ts';
+import { GOLD_PER_NIGHT, RETRY_EASE, retriesFor, teamGold } from '../../shared/wave-table.ts';
 import { dropChest, morningRerolls, refreshOffer } from './squad-growth.ts';
 import { closeLog, openLog, keepBreakers } from './night-report.ts';
 import { tickMoat } from './tech-rules.ts';
 import { closeLair, openWilds, postAlly, tickStones } from './wilds.ts';
 import { LAIR_DAY_SECONDS, LAIR_NIGHTS } from '../../shared/wilds.ts';
+import { tickPreps } from './strike-forces.ts';
 import { tickZones } from './zones.ts';
 import { followAttacks, updatePosts } from './squad-posts.ts';
 import { tickWall } from './wall-watch.ts';
@@ -137,12 +138,13 @@ export class Match {
     w.zones = [];
     w.bolts = [];
     w.climbs = [];
-    this.director.plan(w, night);
+    w.preps.clear();
+    this.director.plan(w, night, again);
     w.attackSides = this.director.attackSides;
     followAttacks(w);
     closeLair(w);
     openWilds(w, night);
-    w.goldPerValue = GOLD_PER_NIGHT[night - 1] / Math.max(1, this.director.goldValue);
+    w.goldPerValue = (GOLD_PER_NIGHT[night - 1] * teamGold(w.players.length)) / Math.max(1, this.director.goldValue);
     w.nightValue = Math.max(1, this.director.goldValue);
     w.xpPerValue = CARDS_PER_NIGHT[night - 1] / Math.max(1, this.director.goldValue);
     if (!again && night > 1 && ageOf(night) > ageOf(night - 1)) w.emit(['a', `Thời đại mới: ${AGES[ageOf(night)].name}!`]);
@@ -230,7 +232,7 @@ export class Match {
     for (const p of w.players) restHero(p, dt);
     tickStones(w);
     tickWall(w);
-    if (w.phase === 'night' && this.tick % 20 === 0) tickMoat(w);
+    if (w.phase === 'night' && this.tick % 20 === 0) { tickMoat(w); tickPreps(w); }
     const count = w.entities.length;
     for (let i = 0; i < count; i++) {
       const e = w.entities[i];
@@ -299,7 +301,7 @@ export class Match {
       if (t[ST.stun] > 0) flags |= FLAG_STUNNED;
       if (t[ST.haste] > 0 || t[ST.guard] > 0) flags |= FLAG_BUFFED;
       const status = (t[ST.slow] > 0 ? 1 : 0) | (t[ST.root] > 0 ? 2 : 0) | (t[ST.dot] > 0 ? 4 : 0) | (t[ST.vuln] > 0 ? 8 : 0)
-        | (t[ST.weak] > 0 ? 16 : 0) | (t[ST.invuln] > 0 ? 32 : 0) | (t[ST.taunt] > 0 ? 64 : 0);
+        | (t[ST.weak] > 0 ? 16 : 0) | (t[ST.invuln] > 0 ? 32 : 0) | (t[ST.taunt] > 0 ? 64 : 0) | (e.loot > 0 ? STATUS_LOOT : 0);
       list.push({
         id: e.id, def: e.def.index, owner: e.team === 1 ? OWNER_NONE : e.owner, flags, x: e.x, z: e.z,
         hp: Math.ceil((e.hp / e.maxHp) * 255), facing: e.facing, status, level: e.level, rank: rankOfEntity(e),
@@ -325,7 +327,7 @@ export class Match {
       enemiesLeft: w.monstersAlive + this.director.remaining, keepHp: Math.round(w.keepHp), keepMax: w.keepMax,
       structureHp: w.structures.map(s => Math.round(s.hp)), structureMax: w.structures.map(s => s.maxHp),
       wallLevel: [...w.wallLevel], attackSides: [...this.director.attackSides],
-      hordes: w.hordes, forecast: this.director.forecast,
+      hordes: w.hordes, forecast: this.director.forecast, preps: [...w.preps],
       players: w.players.map(p => ({
         id: p.id, name: p.name, faction: p.faction, ready: p.ready, connected: p.connected, gold: Math.floor(p.gold),
         techPoints: p.techPoints, tech: [...p.tech], kills: p.kills, stars: p.stars, autocast: p.autocast, heroAlive: !!p.hero,

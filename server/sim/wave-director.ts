@@ -8,20 +8,26 @@ import type { ForecastView } from '../../shared/protocol.ts';
 import {
   bossHpScale, ELITE_TRAITS, firstBossScale, elitesFor, eliteTraitCount, HORDE_IDS, hordeScale, NIGHT_EVENTS, waveFor, type EliteTrait, type HordeId, type NightEventId,
 } from '../../shared/wave-table.ts';
+import { strikeDef, strikeUnits } from '../../shared/strikes.ts';
 import { makeElite } from './monster-tricks.ts';
+import { drawStrikes, marks, type Strike } from './strike-forces.ts';
 import type { Entity } from './sim-types.ts';
 import type { World } from './world.ts';
 
 const PACK_BASE = 6;
 /** An elite is worth this many of its kind in gold and experience. */
 export const ELITE_VALUE = 5;
-const WINGED_SHARE = 0.25;
+/** The horde itself is thinner when strike forces come with it. */
+const THINNER = 0.85;
+/** When the forces set out, as shares of the time the horde takes to arrive. */
+const STRIKE_FIRST = 0.15, STRIKE_GAP = 0.3;
 const IRON_BLOCK = 7;
 const BLUE_MOON_RESIST = 0.35;
 /** Seconds between two bosses of the same night. */
 const BOSS_GAP = 25;
 
-interface Recruit { def: ActorDef; traits: EliteTrait[]; winged: boolean; prey: boolean }
+interface Recruit { def: ActorDef; traits: EliteTrait[]; prey: boolean }
+interface Force extends Strike { at: number; units: ActorDef[] }
 
 /** Two different armies for the whole match. */
 export function drawHordes(world: World): [HordeId, HordeId] {
@@ -32,11 +38,13 @@ export function drawHordes(world: World): [HordeId, HordeId] {
 
 export class WaveDirector {
   attackSides: Side[] = [];
-  forecast: ForecastView = { event: null, kinds: [], bosses: [], elites: 0 };
+  forecast: ForecastView = { event: null, kinds: [], bosses: [], elites: 0, strikes: [] };
   /** Gold value of the whole horde, which pay and experience are measured against. */
   goldValue = 0;
   private queue: Recruit[] = [];
   private bosses: ActorDef[] = [];
+  private forces: Force[] = [];
+  private seconds = 0;
   private total = 0;
   private interval = 1;
   private timer = 0;
@@ -44,18 +52,20 @@ export class WaveDirector {
   private lastEvent: NightEventId | null = null;
 
   get finished(): boolean {
-    return this.queue.length === 0 && this.bosses.length === 0;
+    return this.queue.length === 0 && this.bosses.length === 0 && this.forces.length === 0;
   }
 
   get remaining(): number {
-    return this.queue.length + this.bosses.length;
+    return this.queue.length + this.bosses.length + this.forces.reduce((n, f) => n + f.units.length, 0);
   }
 
-  plan(world: World, night: number): void {
+  /** `again`: a lost night brings the same strike forces, so what was learned from it counts. */
+  plan(world: World, night: number, again = false): void {
     const wave = waveFor(night, world.hordes[0], world.hordes[1]);
     const sides: Side[] = [0, 1, 2, 3];
     shuffle(world, sides);
-    this.attackSides = sides.slice(0, wave.sides).sort();
+    if (!again || this.attackSides.length === 0) this.attackSides = sides.slice(0, wave.sides).sort();
+    if (!again) world.strikes = drawStrikes(world, night, this.attackSides, world.strikes);
     const event = world.event = this.drawEvent(world, night, wave.bosses.length > 0);
     const scale = hordeScale(world.players.length);
     const counts = new Map<ActorDef, number>();
@@ -63,28 +73,32 @@ export class WaveDirector {
       const def = findActor(id);
       if (def) counts.set(def, (counts.get(def) ?? 0) + Math.max(1, Math.round(count * scale)));
     };
-    for (const [id, count] of wave.groups) add(id, count);
-    if (event === 'tunnels') add('m_burrower', 2 + night / 2);
+    const thinner = world.strikes.length > 0 ? THINNER : 1;
+    for (const [id, count] of wave.groups) add(id, count * thinner);
     this.queue = [];
     for (const [def, count] of counts) {
       for (let i = 0; i < count; i++) {
-        const winged = event === 'wings' && def.behavior === 'normal' && !def.flying && def.range <= 6 && def.hp < 1000 && world.rng() < WINGED_SHARE;
-        this.queue.push({ def, traits: [], winged, prey: false });
+        this.queue.push({ def, traits: [], prey: false });
       }
     }
     // Shuffle so kinds arrive mixed instead of in blocks.
     shuffle(world, this.queue);
     const elites = this.pickElites(world, night, event === 'hunt');
     this.bosses = wave.bosses.map(id => findActor(id)).filter((d): d is ActorDef => !!d);
+    this.seconds = 0;
+    this.forces = world.strikes.map((s, i) => ({
+      ...s, at: wave.spawnSeconds * (STRIKE_FIRST + STRIKE_GAP * i),
+      units: strikeUnits(s.id, night).flatMap(([id, n]) => { const d = findActor(id); return d ? Array.from({ length: Math.max(1, Math.round(n * scale)) }, () => d) : []; }),
+    }));
     this.goldValue = this.queue.reduce((sum, r) => sum + r.def.gold * (r.traits.length > 0 ? ELITE_VALUE : 1), 0)
-      + this.bosses.reduce((sum, d) => sum + d.gold, 0);
+      + this.bosses.reduce((sum, d) => sum + d.gold, 0) + this.forces.reduce((sum, f) => sum + f.units.reduce((n, d) => n + d.gold, 0), 0);
     this.total = this.queue.length;
     this.interval = wave.spawnSeconds / Math.max(1, this.total);
     // The first pack sets out the moment night falls.
     this.timer = this.interval * Math.min(this.total, PACK_BASE + night * 2);
     this.bossTimer = 0;
     this.forecast = {
-      event, elites, bosses: this.bosses.map(d => d.id),
+      event, elites, strikes: this.forces.map(f => ({ id: f.id, side: f.side, count: f.units.length })), bosses: this.bosses.map(d => d.id),
       kinds: [...counts].map(([def, count]): [string, number] => [def.id, count]),
     };
   }
@@ -110,7 +124,6 @@ export class WaveDirector {
       const prey = hunt && i === 0;
       pool[i].traits = drawTraits(world, eliteTraitCount(night) + (prey ? 1 : 0));
       pool[i].prey = prey;
-      pool[i].winged = false;
     }
     return count;
   }
@@ -119,6 +132,8 @@ export class WaveDirector {
     // Monsters arrive in packs, not a trickle: a pack forms at one point of the
     // tree line and charges together, which is what makes a night feel like a siege.
     this.timer += dt;
+    this.seconds += dt;
+    while (this.forces.length > 0 && this.seconds >= this.forces[0].at) this.launch(world, this.forces.shift()!);
     this.bossTimer -= dt;
     const pack = Math.min(this.queue.length, PACK_BASE + world.night * 2);
     if (pack > 0 && this.timer >= this.interval * pack) {
@@ -138,6 +153,18 @@ export class WaveDirector {
     }
   }
 
+  /** A whole force sets out together from one place. */
+  private launch(world: World, f: Force): void {
+    const centre = (world.rng() - 0.5) * 40;
+    for (const def of f.units) {
+      if (!world.canSpawn()) break;
+      const e = this.place(world, def, f.side, centre, world.monsterHp * strikeDef(f.id).tough);
+      e.dmg *= world.monsterDmg;
+      marks(world, e, f.id);
+    }
+    world.emit(['a', `${strikeDef(f.id).name} đang tới từ mặt ${SIDE_NAMES[f.side]}!`]);
+  }
+
   private pickSide(world: World): Side {
     return this.attackSides[Math.floor(world.rng() * this.attackSides.length)] ?? 0;
   }
@@ -145,7 +172,6 @@ export class WaveDirector {
   private recruit(world: World, r: Recruit, side: Side, centre: number): void {
     const e = this.place(world, r.def, side, centre, world.monsterHp);
     e.dmg *= world.monsterDmg;
-    if (r.winged) e.flying = true;
     if (r.traits.length === 0) return;
     makeElite(world, e, r.traits, r.prey ? 1.8 : 1);
     e.prey = r.prey;

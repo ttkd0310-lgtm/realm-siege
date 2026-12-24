@@ -78,7 +78,7 @@ export function hordeScale(players: number): number {
 /** Monsters grow tougher every night, faster towards the end when builds multiply. */
 const HP_BY_NIGHT = [1, 1.1, 1.25, 1.4, 1.6, 1.8, 2.1, 2.45, 2.9, 3.5];
 /** Friends cover for each other, so monsters are a little tougher against a team. */
-export const teamHpScale = (players: number): number => 1 + 0.25 * (Math.max(1, players) - 1);
+export const teamHpScale = (players: number): number => 1 + 0.4 * (Math.max(1, players) - 1);
 export function monsterHpScale(night: number): number {
   return HP_BY_NIGHT[Math.max(0, Math.min(HP_BY_NIGHT.length, night) - 1)];
 }
@@ -97,21 +97,24 @@ export function bossHpScale(night: number, players: number): number {
 
 /** Gold every player earns from killing the whole horde of a night. */
 export const GOLD_PER_NIGHT = [260, 340, 440, 560, 700, 840, 980, 1120, 1280, 1400];
+/** Friends share walls, towers and measures, so each of them needs less: the part of the pay that everyone still gets. */
+const TEAM_GOLD = [1, 0.86, 0.76, 0.7];
+export const teamGold = (players: number): number => TEAM_GOLD[Math.max(0, Math.min(TEAM_GOLD.length, players) - 1)];
 
 // ---- Difficulty: every step keeps the ones before it ----
 export const DIFFICULTIES: ReadonlyArray<{ name: string; desc: string }> = [
   { name: 'Tập sự', desc: 'Ban ngày không giới hạn giờ. Quái yếu, nhất là mấy đêm đầu. Thua đêm nào được đánh lại đêm đó với quái yếu hơn, tối đa 3 lần.' },
   { name: 'Dũng sĩ', desc: 'Quái nhiều máu hơn 25% ngay từ đêm đầu. Chỉ được đánh lại 1 đêm.' },
-  { name: 'Kỳ cựu', desc: 'Quái nhiều máu hơn 60%. Mỗi đêm từ đêm 3 thêm một tinh anh.' },
-  { name: 'Anh hùng', desc: 'Quái nhiều máu gấp đôi, càng về cuối càng lì. Đêm có trùm cũng có biến cố.' },
-  { name: 'Huyền thoại', desc: 'Quái nhiều máu gấp 2,4 lần, đêm cuối gấp 3,5. Chính điện không tự sửa mỗi sáng.' },
-  { name: 'Ác mộng', desc: 'Quái nhiều máu gấp ba, đêm cuối gần gấp năm, và đánh đau gần gấp đôi.' },
+  { name: 'Kỳ cựu', desc: 'Quái nhiều máu hơn 55%. Mỗi đêm từ đêm 3 thêm một tinh anh.' },
+  { name: 'Anh hùng', desc: 'Quái nhiều máu gấp 1,8 lần, càng về cuối càng lì. Đêm có trùm cũng có biến cố.' },
+  { name: 'Huyền thoại', desc: 'Quái nhiều máu gấp 2,1 lần, đêm cuối gấp ba. Chính điện không tự sửa mỗi sáng.' },
+  { name: 'Ác mộng', desc: 'Quái nhiều máu gấp 2,6 lần, đêm cuối hơn gấp bốn, và đánh đau gần gấp đôi.' },
 ];
 /** How often a lost night may be fought again, so that one bad night does not end an evening. */
 export const retriesFor = (level: number): number => (level === 0 ? 3 : level === 1 ? 1 : 0);
-const LEVEL_HP = [1, 1.25, 1.6, 2, 2.4, 3], LEVEL_DMG = [1, 1.1, 1.3, 1.45, 1.6, 1.8];
+const LEVEL_HP = [1, 1.25, 1.55, 1.8, 2.1, 2.6], LEVEL_DMG = [1, 1.1, 1.3, 1.45, 1.6, 1.8];
 /** The first difficulty starts gently, so that a newcomer who misses half of what the game offers still sees the later nights. */
-const GENTLE = [0.5, 0.5, 0.5, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8];
+const GENTLE = [0.5, 0.5, 0.52, 0.56, 0.62, 0.68, 0.74, 0.8, 0.86, 0.92];
 const gentle = (level: number, night: number): number => (level === 0 ? GENTLE[Math.max(0, Math.min(GENTLE.length, night) - 1)] : 1);
 /** On the upper levels the horde outgrows the defenders bit by bit: extra health on the last night, less on those before. */
 const LATE_HP = [0, 0, 0, 0.35, 0.45, 0.6];
@@ -121,14 +124,12 @@ export const difficultyDmg = (level: number, night: number): number => LEVEL_DMG
 export const RETRY_EASE = 0.8;
 
 // ---- Night events ----
-export type NightEventId = 'iron' | 'blue_moon' | 'wings' | 'fog' | 'tunnels' | 'hunt';
+export type NightEventId = 'iron' | 'blue_moon' | 'fog' | 'hunt';
 export interface NightEventDef { id: NightEventId; name: string; desc: string; advice: string; /** A team made only of this faction never meets it. */ unfairTo?: FactionId }
 export const NIGHT_EVENTS: ReadonlyArray<NightEventDef> = [
   { id: 'iron', name: 'Đêm giáp sắt', desc: 'Mọi quái chặn thêm 7 sát thương mỗi đòn.', advice: 'Đòn nhỏ và nhanh mất tác dụng, cần đòn to.' },
   { id: 'blue_moon', name: 'Trăng xanh', desc: 'Mọi quái kháng thêm 35% phép.', advice: 'Dựa vào lính, cung và tháp canh.', unfairTo: 'ivory' },
-  { id: 'wings', name: 'Bầy cánh', desc: 'Một phần tư bầy quái biết bay.', advice: 'Cần cung, pháp sư hoặc người kéo quái xuống.' },
   { id: 'fog', name: 'Sương mù', desc: 'Tầm đánh của quân trên tường giảm 30%.', advice: 'Xông ra ngoài hoặc đánh sát tường.', unfairTo: 'wild' },
-  { id: 'tunnels', name: 'Đào hầm', desc: 'Sâu đào hầm chui lên giữa sân.', advice: 'Giữ một đội cận chiến và tướng trong thành.' },
   { id: 'hunt', name: 'Đêm săn', desc: 'Một tinh anh rất mạnh xuất hiện, hạ được thì thêm một rương.', advice: 'Dồn đòn to vào nó.' },
 ];
 export const eventDef = (id: NightEventId): NightEventDef => NIGHT_EVENTS.find(e => e.id === id)!;

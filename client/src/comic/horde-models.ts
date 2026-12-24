@@ -157,6 +157,25 @@ export function gargoyle(): Figure {
   return fig;
 }
 
+/** A bat of living embers: all wings and ears, small enough to slip over any wall. */
+export function firebat(): Figure {
+  const fig = new Figure(), c = 0x8a2a1a, d = 0x4a1814, fire = 0xffa02e;
+  fig.add(egg(0.27, 0.3, 0.33, 8, 4).translate(0, 1.12, 0.1), c);
+  fig.add(egg(0.2, 0.2, 0.1, 7, 3).translate(0, 1.02, 0.36), fire, undefined, 1.5);
+  fig.add(egg(0.22, 0.2, 0.2, 8, 4).translate(0, 1.44, 0.34), c);
+  fig.add(block(0.16, 0.04, 0.08, 0.3).translate(0, 1.36, 0.52), DARK);
+  eyes(fig, 0.095, 1.48, 0.52, 0xffe86a, 0.042);
+  for (const s of [-1, 1] as const) {
+    fig.add(leaf(0.15, 0.46).rotateZ(-s * 0.42).translate(s * 0.15, 1.56, 0.28), d).add(leaf(0.075, 0.3).rotateZ(-s * 0.42).translate(s * 0.16, 1.58, 0.33), fire, undefined, 0.9);
+    fig.add(turned(thorn(0.025, 0.12, 4), Math.PI).translate(s * 0.05, 1.36, 0.55), 0xffffff);
+    batWing(fig, s, [s * 0.16, 1.24, 0.06], 1.18, 0xd8481c, d, 0.8);
+    fig.add(bone([s * 0.1, 0.88, 0], [s * 0.12, 0.7, 0.12], 0.05, 0.035, 4), d);
+  }
+  // Embers trail behind it, so it is seen from above and from behind.
+  for (const [x, y, z, r] of [[0, 1.05, -0.36, 0.17], [0.08, 0.98, -0.64, 0.12], [-0.06, 1.06, -0.9, 0.08]] as const) fig.add(jewel(r, r * 1.9).translate(x, y, z), fire, undefined, 1.8);
+  return fig;
+}
+
 /** A pit demon: barrel chest, ram horns, hooves and burning cracks. */
 export function demon(imp = false): Figure {
   const fig = new Figure(), c = 0x5a3040, d = shade(c, 0.62), fire = 0xff3a4a, horn = 0x2a2030;

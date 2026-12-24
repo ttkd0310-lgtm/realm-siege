@@ -113,11 +113,51 @@
 .boss small { color: #ffc2b5; font-weight: 700; }
 .boss b { display: block; font-size: 14.5px; line-height: 1.1; }
 .elites { color: var(--gold); font-weight: 600; margin: 4px 0; }
-.kind-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 7px; }
-.kind-chip { position: relative; padding: 2px 1px 3px; border: 2px solid var(--ink); border-radius: 9px; background: var(--bg-deep); text-align: center; cursor: help; }
-.kind-chip .pic { width: 40px; height: 38px; display: block; margin: 0 auto; }
-.kind-chip b { position: absolute; top: 0; right: 4px; font-size: 12px; text-shadow: 0 0 3px #000, 0 1px 0 #000; }
-.kind-chip small { display: block; font-size: 10.5px; line-height: 1.05; color: var(--dim); }
+#forecast h4 { margin: 9px 0 4px; font-size: 13px; color: var(--gold); }
+#forecast .head-harms { display: flex; gap: 2px; margin-left: 4px; }
+#forecast .head-harms .ico { width: 20px; height: 20px; }
+/* One line for each strike and kind; its card opens beside the column */
+.kind { margin-top: 4px; border: 2px solid var(--ink); border-radius: 9px; background: var(--bg-deep); }
+.kind.strike { border-left: 6px solid var(--harm); background: color-mix(in srgb, var(--harm) 20%, var(--bg-deep)); }
+.kind.on { outline: 2px solid var(--gold); }
+.kind-row { display: flex; align-items: center; gap: 5px; padding: 1px 5px 1px 2px; cursor: pointer; line-height: 1.1; border-radius: 7px; }
+.kind-row:hover { background: color-mix(in srgb, var(--harm) 30%, var(--bg-lift)); }
+.kind-row > .pic { flex: none; width: 36px; height: 34px; }
+.kind-row > .ico { flex: none; width: 32px; height: 32px; }
+.kind-row > span:not(.pic) { flex: 1; min-width: 0; font-weight: 600; }
+.kind-row small { display: block; font-size: 11px; color: var(--harm); font-weight: 700; }
+.kind-row small.dim { color: var(--dim); }
+.kind-row i { flex: none; width: 20px; height: 20px; border: 2px solid var(--ink); border-radius: 50%; font-style: normal; font-weight: 900; font-size: 12px; line-height: 16px; text-align: center; color: #1d1226; background: var(--good); }
+.kind-row i.lack { background: var(--bad); color: #fff; }
+.brief { position: fixed; left: 230px; top: 118px; z-index: 19; width: 312px; max-height: calc(100vh - 300px); overflow-y: auto; padding: 10px 13px 12px; border-top: 8px solid var(--harm) !important; font-size: 13.5px; line-height: 1.3; }
+.brief-head { display: flex; align-items: center; gap: 8px; }
+.brief-head > .ico { flex: none; width: 42px; height: 42px; }
+.brief-head > span { flex: 1; }
+.brief-head b { display: block; font-size: 18px; line-height: 1.1; }
+.brief-head small { color: var(--harm); font-weight: 700; }
+.brief-head button { flex: none; align-self: flex-start; padding: 2px 8px; }
+.brief .faces { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.brief .faces .pic { flex: none; width: 54px; height: 54px; }
+.brief p { margin: 0; }
+.brief h5 { margin: 9px 0 4px; font-size: 13px; color: var(--gold); }
+.brief ul { margin: 4px 0 0; padding: 0; list-style: none; }
+.brief li { margin-top: 3px; padding-left: 18px; position: relative; font-weight: 700; }
+.brief li::before { content: '✓'; position: absolute; left: 1px; color: var(--good); font-weight: 900; }
+.brief li.lack::before { content: '○'; color: var(--bad); }
+.brief li small { display: block; font-size: 12.5px; font-weight: 500; color: var(--text); }
+.guard { position: relative; height: 20px; border: 2px solid var(--ink); border-radius: 7px; background: #150e1c; overflow: hidden; }
+.guard i { position: absolute; inset: 0 auto 0 0; background: #c23a2e; }
+.guard.fair i { background: #b8741a; }
+.guard.full i { background: #2f8a4c; }
+.guard span { position: absolute; inset: 0; text-align: center; font-size: 12px; font-weight: 800; line-height: 16px; color: #fff; text-shadow: 0 1px 2px #000, 0 0 2px #000; }
+.brief .prep, .brief .bought { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 8px; text-align: left; line-height: 1.18; }
+.brief .prep > .ico, .brief .bought > .ico { flex: none; width: 38px; height: 38px; }
+.brief .prep > span, .brief .bought > span { flex: 1; }
+.brief .prep small, .brief .bought small { display: block; font-size: 12px; font-weight: 600; opacity: .9; }
+.brief .prep em { flex: none; font-style: normal; font-weight: 800; color: var(--gold); }
+.brief .prep em .ico { width: 17px; height: 17px; vertical-align: -3px; }
+.brief .bought { border: 2px solid var(--good); border-radius: 9px; }
+.brief .done { color: var(--good); font-weight: 700; }
 
 /* Tech tree */
 #tech { width: min(1380px, 97vw); z-index: 20; }

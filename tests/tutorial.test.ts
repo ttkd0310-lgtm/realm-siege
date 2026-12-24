@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { FactionId } from '../shared/actor-types.ts';
 import { TICK_RATE } from '../shared/game-constants.ts';
-import { TUTORIAL, tutorialStep } from '../shared/tutorial-steps.ts';
+import { provenSteps, TUTORIAL, tutorialStep } from '../shared/tutorial-steps.ts';
 import { Match } from '../server/sim/match.ts';
 import { followAdvice } from './advice-player.ts';
 
@@ -33,6 +33,7 @@ for (const faction of ['holy', 'ivory', 'fury', 'wild'] as FactionId[]) {
     for (let guard = 0; guard < 60 * 60 * TICK_RATE && m.world.night <= 7; guard++) {
       if (m.world.phase === 'day') {
         followAdvice(m, 0);
+        for (const id of provenSteps(m.view(0), 0)) seen.add(id);
         const left = tutorialStep(m.view(0), 0, seen);
         // Gold may run out before a house can be raised; the call for the night is always open.
         assert.ok(!left || ['night', 'forge', 'raise'].includes(left.id), `night ${m.world.night}: stuck at ${left?.id}`);
@@ -41,8 +42,8 @@ for (const faction of ['holy', 'ivory', 'fury', 'wild'] as FactionId[]) {
       m.step();
       m.drainFx();
     }
-    const view = m.view(0), me = view.players[0];
-    const open = TUTORIAL.filter(s => s.done && s.id !== 'chest' && !s.done(view, me)).map(s => s.id);
+    for (const id of provenSteps(m.view(0), 0)) seen.add(id);
+    const open = TUTORIAL.filter(s => s.id !== 'chest' && !seen.has(s.id)).map(s => s.id);
     assert.deepEqual(open, [], `reached night ${m.world.night}`);
   });
 }

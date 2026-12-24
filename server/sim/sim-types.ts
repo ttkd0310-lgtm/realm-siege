@@ -8,6 +8,7 @@ import type { Rotation } from '../../shared/placement-rules.ts';
 import type { Stance } from '../../shared/protocol.ts';
 import type { ReadySkill } from '../../shared/sigil-catalog.ts';
 import type { Card, SquadBuild } from '../../shared/squad-build.ts';
+import type { StrikeId } from '../../shared/strikes.ts';
 import type { EliteTrait } from '../../shared/wave-table.ts';
 import type { HeroGrowth } from './hero-control.ts';
 import type { PlayerMods } from './stat-modifiers.ts';
@@ -84,7 +85,7 @@ export interface Entity {
   /** The one-time trick of its kind (tunnel, ladder, kneeling) has been spent. */
   trickUsed: boolean;
   lifeUsed: boolean;
-  /** Boss phase, 0 to 2. */
+  /** Boss phase, 0 to 2; for a thief 1 once it runs for it. */
   phase: number;
   /** World time until which a boss stays on its knees. */
   kneeling: number;
@@ -92,6 +93,11 @@ export interface Entity {
   steadyUntil: number;
   /** Lives in the lair outside the castle and is no part of the horde. */
   lair: boolean;
+  /** The strike force it came with. */
+  strike: StrikeId | null;
+  /** Gold it carries off, and whose. */
+  loot: number;
+  lootOf: number;
 }
 
 export interface Building {
@@ -138,6 +144,8 @@ export interface Building {
   reviveNow: boolean;
   /** Night on which the squad last used its rally. */
   ralliedOn: number;
+  /** Night on which it was beaten down a level; the horde leaves the ruin alone until morning. */
+  razedOn: number;
 }
 
 export interface PlayerState {

@@ -7,17 +7,20 @@ import {
 import { CASTLE_HALF, KEEP_RADIUS, type Side } from '../../shared/game-constants.ts';
 import { attackEntity, attackObject, attackReady, canTarget, distance, isRanged } from './combat.ts';
 import { pickBuilding, pickUnitTarget, pickWall, waitsForFront } from './monster-targets.ts';
-import { damageBuilding, damageKeep, damageStructure, dealDamage, isAirborne, kill, round1 } from './damage.ts';
+import { applyStatus, damageBuilding, damageKeep, damageStructure, dealDamage, isAirborne, kill, round1 } from './damage.ts';
 import { blockAtWalls, separate, stepToward } from './movement.ts';
 import { tryAutoSkill } from './skill-casting.ts';
 import { isBossKind } from '../../shared/actor-catalog.ts';
 import { tickBoss } from './boss-phases.ts';
 import { tickAuras, wallTrick } from './monster-tricks.ts';
 import { actDenizen } from './wilds.ts';
+import { actThief, caughtOnStakes, flyIn, nearestHouse } from './strike-forces.ts';
 import { ST, type Entity } from './sim-types.ts';
 import type { World } from './world.ts';
 
 const BREACH_SEARCH = 45;
+/** What a stone thrown blindly over the wall does to a roof, compared with one aimed at the wall. */
+const LOBBED = 0.28;
 /** Healers and cursers stop minding the front line this close to the wall. */
 const WAIT_BEYOND = 6;
 /** Shooters walk this close to a foe on the ground, where a melee hero notices them. */
@@ -29,6 +32,8 @@ export function thinkMonster(world: World, e: Entity): void {
   if (isBossKind(e.def)) tickBoss(world, e);
   e.target = pickUnitTarget(world, e);
   e.targetBuilding = !e.target && !world.frenzy && !isBossKind(e.def) && isInsideCastle(e.x, e.z) && !isAirborne(e) ? pickBuilding(world, e) : null;
+  // Burners, thieves and the engines sent against the yard have eyes for houses only.
+  if (!e.target && (e.def.behavior === 'burner' || e.def.behavior === 'thief' || e.strike === 'shellers')) e.targetBuilding = nearestHouse(world, e);
   if (e.target || e.targetBuilding) e.targetStructure = -1;
   tryAutoSkill(world, e);
 }
@@ -49,7 +54,12 @@ function nearestBreach(world: World, side: Side, t: number): StructureSpot | nul
 
 function explode(world: World, e: Entity): void {
   world.emit(['s', 'fireExplosion', round1(e.x), round1(e.z), 4]);
-  world.hash.forEachNear(e.x, e.z, 4, o => { if (o.team !== e.team) dealDamage(world, o, 70, 'phys', e); });
+  world.hash.forEachNear(e.x, e.z, 5, o => {
+    if (o.team === e.team) return;
+    // The blast throws the troops on the wall off their feet even though it cannot reach them.
+    if (o.onWall) applyStatus(o, 'stun', 2.5);
+    else if (distance(e, o) <= 4) dealDamage(world, o, 70, 'phys', e);
+  });
   kill(world, e, null);
 }
 
@@ -59,6 +69,9 @@ export function actMonster(world: World, e: Entity, dt: number): void {
   const px = e.x, pz = e.z;
   const air = isAirborne(e);
   const bomber = e.def.behavior === 'bomber';
+  if (e.def.behavior === 'burner') flyIn(world, e);
+  if (e.def.behavior === 'thief' && !e.target && actThief(world, e, dt)) return;
+  if (bomber && caughtOnStakes(world, e)) { explode(world, e); return; }
   let t = e.target;
   if (t && !canTarget(e, t)) t = e.target = null;
 
@@ -84,12 +97,13 @@ export function actMonster(world: World, e: Entity, dt: number): void {
     } else {
       stepToward(e, t.x, t.z, dt, reach * 0.9);
     }
-  } else if (e.targetBuilding?.alive) {
+  } else if (e.targetBuilding?.alive && e.targetBuilding.razedOn !== world.night && e.def.behavior !== 'thief') {
     const b = e.targetBuilding;
     const reach = e.range + Math.max(3, Math.min(b.w, b.d) / 2);
     if (Math.hypot(b.x - e.x, b.z - e.z) <= reach) {
       if (bomber) { damageBuilding(world, b, e.dmg); explode(world, e); return; }
-      if (attackReady(e)) damageBuilding(world, b, attackObject(world, e, b.x, b.z));
+      // Stones lobbed over the wall are aimed at roofs, not at masonry.
+      if (attackReady(e)) damageBuilding(world, b, attackObject(world, e, b.x, b.z) * (e.strike === 'shellers' ? LOBBED : 1));
     } else {
       stepToward(e, b.x, b.z, dt, reach * 0.9);
     }

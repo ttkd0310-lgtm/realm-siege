@@ -12,6 +12,7 @@ import type { LairView } from './wilds.ts';
 import { HERO_TRAITS, type HeroRanks, type HeroTrait } from './hero-growth.ts';
 import { SIGILS, type CommonSigil } from './sigil-catalog.ts';
 import type { Card, SquadBuild } from './squad-build.ts';
+import { isStrikeId, type StrikeId } from './strikes.ts';
 import type { HordeId, NightEventId } from './wave-table.ts';
 
 export type Phase = 'lobby' | 'day' | 'night' | 'won' | 'lost';
@@ -30,6 +31,8 @@ export type Command =
   | { t: 'assign'; id: number; side: Side | -1 }   // side -1 = go wherever the next attack comes
   | { t: 'stance'; id: number; stance: Stance }   // id -1 = every melee squad of the player
   | { t: 'wall'; side: Side }
+  /** Pays for tonight's measure against one strike force. */
+  | { t: 'prep'; id: StrikeId }
   /** Sends the hero to a place; with `attack` it fights whatever it meets on the way. */
   | { t: 'hero'; x: number; z: number; attack?: boolean }
   /** The enemy the hero should go after. */
@@ -110,6 +113,7 @@ export function parseCommand(raw: unknown): Command | null {
     case 'stance':
       return isInt(c.id, -1, 65535) && (c.stance === 'hold' || c.stance === 'sortie') ? { t: 'stance', id: c.id, stance: c.stance } : null;
     case 'wall': return isInt(c.side, 0, 3) ? { t: 'wall', side: c.side as Side } : null;
+    case 'prep': return isStrikeId(c.id) ? { t: 'prep', id: c.id } : null;
     case 'hero': return isCoord(c.x) && isCoord(c.z) ? { t: 'hero', x: c.x, z: c.z, attack: c.attack === true } : null;
     case 'focus': return isInt(c.id, 0, 65535) ? { t: 'focus', id: c.id } : null;
     case 'halt': return { t: 'halt' };
@@ -232,6 +236,8 @@ export interface ForecastView {
   kinds: Array<[unit: string, count: number]>;
   bosses: string[];
   elites: number;
+  /** Packs of one kind that come beside the horde, in order of arrival. */
+  strikes: Array<{ id: StrikeId; side: Side; count: number }>;
 }
 
 /** How the night that just ended went. */
@@ -267,6 +273,8 @@ export interface MatchView {
   /** Main and second army of this match. */
   hordes: [HordeId, HordeId];
   forecast: ForecastView;
+  /** Measures paid for tonight. */
+  preps: StrikeId[];
   players: PlayerView[];
   buildings: BuildingView[];
   /** Today's lair outside the castle. */
@@ -310,4 +318,4 @@ export type ServerMessage =
   | { t: 'replaced' }   // the same browser opened the game in a newer tab
   | { t: 'error'; msg: string };
 
-export const PROTOCOL_VERSION = '20';
+export const PROTOCOL_VERSION = '21';

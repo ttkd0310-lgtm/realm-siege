@@ -13,6 +13,7 @@ import type { BuildingView, Command, MatchView } from './protocol.ts';
 import { baseJobsOf, isBaseJob, readyBranches, schoolsFor, squadRules } from './squad-build.ts';
 import { isUnlocked, TECH_NODES, techBarred, techHint, techPrerequisiteMet, techReason, techSum, techTitle, unlockNodeOf } from './tech-catalog.ts';
 import type { ActorDef } from './actor-types.ts';
+import { ANSWERS, meansOf, prepCost, strikeDef, strikeGuard } from './strikes.ts';
 import { raiseCost } from './upgrade-facts.ts';
 
 /** `run` does it at once; `open` leads to the panel where the player has a choice to make. */
@@ -57,15 +58,20 @@ export function nextSteps(view: MatchView, playerId: number): Advice[] {
   const squads = mine.filter(b => b.unit && findActor(b.unit)?.cls !== 'giant');
   const age = AGES[ageOf(view.night)], owned = new Set(me.tech);
 
+  // Tonight's force the castle is least ready for, unless its measure is already paid.
+  const danger = view.forecast.strikes.filter(s => !view.preps.includes(s.id)).map(s => ({ s, g: strikeGuard(s.id, view) }))
+    .filter(x => x.g.have < x.g.need).sort((a, b) => a.g.have / a.g.need - b.g.have / b.g.need)[0]?.s;
+
   if (day && squads.length < age.squads) {
     const fighters = squads.filter(b => findActor(b.unit!)?.cls === 'melee').length;
     const jobs = baseJobsOf(me.faction), melee = jobs.filter(j => j.cls === 'melee'), back = jobs.filter(j => j.cls !== 'melee');
     // One squad that holds the gate for every one that shoots over it.
-    const pool = fighters <= squads.length - fighters && melee.length > 0 ? melee : back;
+    const answers = danger ? jobs.filter(j => j.cost <= me.gold && ANSWERS[danger.id].includes(meansOf(j))) : [];
+    const pool = answers.length > 0 ? answers : fighters <= squads.length - fighters && melee.length > 0 ? melee : back;
     const job = pool.filter(j => j.cost <= me.gold).sort((a, b) => squads.filter(s => s.unit === a.id).length - squads.filter(s => s.unit === b.id).length)[0];
     const spot = job && freeSpot(view, 'squad', job);
     if (job && spot) {
-      out.push({ id: 'squad', icon: 'swords', title: `Dựng đội ${job.name}`, why: `Còn chỗ cho ${age.squads - squads.length} đội. ${job.cls === 'melee' ? 'Đội này chặn quái ở cổng.' : 'Đội này bắn từ trên tường.'}`,
+      out.push({ id: 'squad', icon: 'swords', title: `Dựng đội ${job.name}`, why: `Còn chỗ cho ${age.squads - squads.length} đội. ${danger && answers.length > 0 ? `Đội này khắc ${strikeDef(danger.id).name} đêm nay.` : job.cls === 'melee' ? 'Đội này chặn quái ở cổng.' : 'Đội này bắn từ trên tường.'}`,
         run: { t: 'build', kind: 'squad', unit: job.id, ...spot } });
     }
   }
@@ -102,6 +108,11 @@ export function nextSteps(view: MatchView, playerId: number): Advice[] {
 
   const student = squads.find(b => b.build && b.level >= 2 && isBaseJob(findActor(b.unit!)!) && schoolsFor(findActor(b.unit!)!).some(u => isUnlocked(me.faction, u.id, owned)));
   if (student) out.push({ id: 'school', icon: 'book', title: `Chọn nghề cho đội ${findActor(student.unit!)!.name}`, why: 'Nhà đã cấp 2, học nghề không tốn vàng.', open: 'squad', squad: student.id });
+
+  if (danger && prepCost(view.night, view.players.length) <= me.gold && squads.length >= 2) {
+    const d = strikeDef(danger.id);
+    out.push({ id: 'prep', icon: 'shield', title: `Chuẩn bị ${d.prep.name}`, why: `${d.name} đánh mặt ${SIDE_NAMES[danger.side]} đêm nay. ${d.prep.desc}`, run: { t: 'prep', id: d.id } });
+  }
 
   const forge = mine.find(b => b.kind === 'forge');
   const build = (kind: BuildingKind, why: string): void => {

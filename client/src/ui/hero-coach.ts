@@ -3,7 +3,7 @@
 import { findActor, standsOnWall } from '../../../shared/actor-catalog.ts';
 import type { ActorDef } from '../../../shared/actor-types.ts';
 import type { Command, MatchView, PlayerView } from '../../../shared/protocol.ts';
-import { TUTORIAL, tutorialStep, type Practice, type TutorialStep } from '../../../shared/tutorial-steps.ts';
+import { provenSteps, TUTORIAL, tutorialStep, type Practice, type TutorialStep } from '../../../shared/tutorial-steps.ts';
 import { controls, heroKeys } from '../controls.ts';
 import { esc, h, onAction, setHtml } from './dom-helpers.ts';
 
@@ -113,6 +113,7 @@ export class HeroCoach {
     const over = (s: TutorialStep): boolean => this.seen.has(s.id) || (!!view && !!me && !!s.done?.(view, me));
     // A step that was really finished gets a moment of praise, so the player sees that the press counted.
     if (this.step && this.step !== step && !this.off && this.step.id !== 'goal' && over(this.step)) this.praise = { title: this.step.title, until: now + PRAISE_MS };
+    if (view && !this.off) for (const id of provenSteps(view, playerId)) this.finish(id);
     this.step = step;
     const praised = !this.off && !!me && now < this.praise.until;
     this.root.hidden = !praised && !step;

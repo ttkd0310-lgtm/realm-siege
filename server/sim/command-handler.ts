@@ -10,6 +10,7 @@ import { canTarget } from './combat.ts';
 import { takeRelic } from './hero-relics.ts';
 import { dashHero, engraveHero, raiseTrait, steerHero, takeElement } from './hero-control.ts';
 import { HANDS_ON_SECONDS, OWN_SKILLS_SECONDS } from '../../shared/hero-growth.ts';
+import { buyPrep } from './strike-forces.ts';
 import { castManual } from './skill-casting.ts';
 import { chooseSchool, moveSigil, openChest, rerollCards, takeCard } from './squad-growth.ts';
 import type { PlayerState } from './sim-types.ts';
@@ -25,6 +26,7 @@ export function handleCommand(world: World, p: PlayerState, cmd: Command): strin
     case 'tower': return placeTower(world, p, cmd.slot);
     case 'upgrade': return upgradeBuilding(world, p, cmd.id);
     case 'sell': return sellBuilding(world, p, cmd.id);
+    case 'prep': return buyPrep(world, p, cmd.id);
     case 'wall': return upgradeWall(world, p, cmd.side);
     case 'assign': {
       const b = world.buildings.find(x => x.alive && x.id === cmd.id);

@@ -30,6 +30,7 @@ const { OrdersSelection } = await import('../client/src/ui/orders-selection.ts')
 const { SkillBar } = await import('../client/src/ui/skill-bar.ts');
 const { HeroPanel } = await import('../client/src/ui/hero-panel.ts');
 const { CardPanel } = await import('../client/src/ui/card-panel.ts');
+const { ForecastPanel } = await import('../client/src/ui/forecast-panel.ts');
 
 for (const faction of Object.keys(FACTIONS) as FactionId[]) {
   test(`every panel draws for every selected building of ${faction}`, () => {
@@ -44,7 +45,7 @@ for (const faction of Object.keys(FACTIONS) as FactionId[]) {
     const view = JSON.parse(JSON.stringify(match.view(0)));
     const state = { view, me: view.players[0], myId: 0, selected: undefined as unknown, place: { type: 'none' }, rot: 0, select() {}, setPlace() {} };
     const ctx = { state, send() {}, toast() {}, tooltip() {} } as never;
-    const orders = new OrdersSelection(ctx), others = [new SkillBar(ctx), new HeroPanel(ctx), new CardPanel(ctx)];
+    const orders = new OrdersSelection(ctx), others = [new SkillBar(ctx), new HeroPanel(ctx), new CardPanel(ctx), new ForecastPanel(ctx)];
     assert.ok(view.buildings.length >= 3);
     for (const b of view.buildings) {
       for (const pinned of [false, true]) {

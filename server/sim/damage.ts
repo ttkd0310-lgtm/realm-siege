@@ -14,6 +14,11 @@ import { perkOf } from './stat-modifiers.ts';
 import { onHeroKill, relicSavesHero } from './hero-relics.ts';
 import { onLairDeath } from './wilds.ts';
 import { castleRule } from './tech-rules.ts';
+import { dropLoot } from './strike-forces.ts';
+import { matchUp, meansOf, type Means } from '../../shared/strikes.ts';
+import { findActor } from '../../shared/actor-catalog.ts';
+import { supportDef } from '../../shared/building-catalog.ts';
+import { raiseCost } from '../../shared/upgrade-facts.ts';
 import { ST, type Building, type Entity } from './sim-types.ts';
 import type { World } from './world.ts';
 
@@ -50,6 +55,8 @@ export function isAirborne(e: Entity): boolean {
 
 export interface DamageOptions {
   ignoreBlock?: boolean;
+  /** Fired by the castle itself rather than by a unit. */
+  by?: Means;
 }
 
 /** Returns the damage actually dealt. */
@@ -58,6 +65,10 @@ export function dealDamage(world: World, target: Entity, amount: number, dtype: 
   if (target.statusTime[ST.invuln] > 0) return 0;
   if (isPerched(target) && !(source && reachesWall(source))) return 0;
   if (source && source.team === 0) amount *= attackerRules(world, source, target);
+  if (target.strike) {
+    const means = opts.by ?? (source?.team === 0 && source.def.cls !== 'hero' ? meansOf(source.def) : null);
+    if (means) amount *= matchUp(target.strike, means);
+  }
   if (source && source.statusTime[ST.weak] > 0) amount *= 1 - source.statusPower[ST.weak];
   if (target.statusTime[ST.vuln] > 0) amount *= 1 + target.statusPower[ST.vuln];
   if (target.statusTime[ST.guard] > 0) amount *= 1 - target.statusPower[ST.guard];
@@ -110,6 +121,7 @@ export function kill(world: World, e: Entity, source: Entity | null, dtype: Dama
   if (e.lair) { onLairDeath(world, e); return; }
   if (e.team === 1) {
     world.monstersAlive--;
+    if (e.loot > 0) dropLoot(world, e);
     awardKill(world, e, source, dtype);
     onMonsterDeath(world, e);
     if (e.def.scale >= 1.7) world.emit(['d', round1(e.x), round1(e.z), e.def.scale]);
@@ -165,12 +177,25 @@ export function damageStructure(world: World, id: number, amount: number, attack
 }
 
 export function damageBuilding(world: World, b: Building, amount: number): void {
-  if (!b.alive) return;
+  if (!b.alive || b.razedOn === world.night) return;
   b.hp -= amount;
   if (b.hp > 0) return;
-  b.hp = 0;
-  b.alive = false;
   for (const m of [...b.members]) kill(world, m, null);
+  const name = b.unit?.name ?? supportDef(b.kind)?.name ?? '';
+  // A raised house falls back one level before it is lost, so one bad night costs dearly but not everything.
+  if (b.level > 1) {
+    b.maxHp = Math.round((b.maxHp / b.level) * (b.level - 1));
+    b.level--;
+    b.razedOn = world.night;
+    b.spent = Math.max(0, b.spent - raiseCost({ kind: b.kind, unit: b.unit?.id, level: b.level }));
+    b.hp = b.maxHp;
+    world.housesChanged = true;
+    world.emit(['a', `Nhà ${name} bị phá, tụt xuống cấp ${b.level}!`]);
+  } else {
+    b.hp = 0;
+    b.alive = false;
+    world.emit(['a', `Mất nhà ${name}!`]);
+  }
   world.emit(['s', 'wallCrater', b.x, b.z, 4]);
 }
 

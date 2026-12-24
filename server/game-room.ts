@@ -195,7 +195,7 @@ export class GameRoom {
     return {
       phase: 'lobby', night: 0, timer: 0, enemiesLeft: 0, keepHp: 0, keepMax: 1, structureHp: [], structureMax: [],
       wallLevel: [1, 1, 1, 1], attackSides: [], buildings: [], hostId: this.hostId, difficulty: this.difficulty, report: null, breakers: [], retries: 0, paused: false, lair: null, stones: [],
-      hordes: ['undead', 'abyss'], forecast: { event: null, kinds: [], bosses: [], elites: 0 },
+      hordes: ['undead', 'abyss'], forecast: { event: null, kinds: [], bosses: [], elites: 0, strikes: [] }, preps: [],
       players: this.seats.map(s => ({
         id: s.id, name: s.name, faction: s.faction, ready: s.ready, connected: !!s.socket, gold: 0, techPoints: 0, tech: [],
         kills: 0, stars: 0, autocast: true, heroAlive: false, heroCooldowns: [], heroPath: -1, heroId: -1, heroHp: 0, heroMaxHp: 0,

@@ -97,9 +97,10 @@ export interface SkillDef {
 /**
  * How a monster deals with the wall: bombers explode on it, leapers and climbers get over it,
  * burrowers come up behind it, ladders let others over, rams go for the gate, siege kinds
- * shoot it from afar, and props just stand there.
+ * shoot it from afar, and props just stand there. Burners fly past it to the houses, thieves climb in,
+ * rob one and run.
  */
-export type Behavior = 'normal' | 'bomber' | 'leaper' | 'climber' | 'burrower' | 'ladder' | 'ram' | 'siege' | 'prop';
+export type Behavior = 'normal' | 'bomber' | 'leaper' | 'climber' | 'burrower' | 'ladder' | 'ram' | 'siege' | 'prop' | 'burner' | 'thief';
 
 export interface DeathEffect {
   spawn?: string;

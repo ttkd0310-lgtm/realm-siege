@@ -14,6 +14,7 @@ import { CHEST_SPOT, ChestPile } from './chest-pile.ts';
 import { GlowBatch } from './glow-batch.ts';
 import { HordeLight } from './horde-light.ts';
 import { plate } from './sculpt.ts';
+import { ThreatMarks } from './threat-marks.ts';
 
 const MINE = new Color(0xffd23a), FRIEND = new Color(0x7fc4ff);
 const UP = new Vector3(0, 1, 0), LEVEL = new Quaternion();
@@ -67,6 +68,7 @@ export class HeroMarkers {
   private light = burstMaterial();
   private chests: ChestPile;
   private horde: HordeLight;
+  private threats: ThreatMarks;
   private p = new Vector3();
   private q = new Quaternion();
   private s = new Vector3();
@@ -76,6 +78,7 @@ export class HeroMarkers {
     this.bursts = new GlowBatch(scene, new PlaneGeometry(1, 1), this.light, MAX_PLAYERS + 1, {}, 1);
     this.chests = new ChestPile(scene);
     this.horde = new HordeLight(scene);
+    this.threats = new ThreatMarks(scene);
     this.rings = new GlowBatch(scene, compass(), new MeshBasicMaterial({ ...over, blending: AdditiveBlending }), MAX_PLAYERS, {}, 7);
     this.crests = new GlowBatch(scene, crest(), new MeshBasicMaterial(over), MAX_PLAYERS, {}, 9);
   }
@@ -83,6 +86,7 @@ export class HeroMarkers {
   update(state: GameState, time: number): void {
     this.light.uniforms.uTime.value = time;
     this.horde.update(state, time);
+    this.threats.update(state, time);
     for (const batch of [this.rings, this.crests, this.bursts]) batch.begin();
     for (const t of state.tracks.values()) {
       const def = ACTORS[t.cur.def];

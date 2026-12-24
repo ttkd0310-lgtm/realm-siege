@@ -68,6 +68,12 @@ export const TUTORIAL: ReadonlyArray<TutorialStep> = [
     done: (v, me) => squadsOf(v, me).some(b => b.build!.tier >= 2) },
 ];
 
+/** Steps the match proves right now. Whoever has done one keeps it, even if the house it was about burns down later. */
+export function provenSteps(view: MatchView, playerId: number): string[] {
+  const me = view.players[playerId];
+  return me && (view.phase === 'day' || view.phase === 'night') ? TUTORIAL.filter(s => s.done?.(view, me)).map(s => s.id) : [];
+}
+
 /** The step to show: the first one that fits this moment and is not over. `seen` holds the steps ended by the player's own hand. */
 export function tutorialStep(view: MatchView, playerId: number, seen: ReadonlySet<string>): TutorialStep | null {
   const me = view.players[playerId];
