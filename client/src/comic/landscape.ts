@@ -109,7 +109,7 @@ export function makeGround(anisotropy: number): Mesh<PlaneGeometry, MeshLambertM
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uAsh;')
       .replace('#include <map_fragment>', `#include <map_fragment>
   float tone = dot(diffuseColor.rgb, vec3(.35, .5, .15));
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.52, .47, .42) * tone + diffuseColor.rgb * .16, uAsh);`);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.47, .48, .50) * tone + diffuseColor.rgb * .16, uAsh);`);
   };
   const mesh = new Mesh(geo, material);
   mesh.position.y = -0.05;

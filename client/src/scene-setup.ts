@@ -11,9 +11,9 @@ import { PixelBudget } from './pixel-budget.ts';
 
 export type Quality = 'low' | 'medium' | 'high';
 
-/** Day is sunlit and open; the night's storm drains the colour so fire, eyes and spells carry the picture. */
+/** Day is sunlit and open; the night is deep moonlit blue, against which the orange fires, eyes and spells burn. */
 const DAY = { sky: new Color(0x9fd0ee), sun: new Color(0xfff0cf), sunPower: 2.7, up: new Color(0xd4e8ff), down: new Color(0x8a7aa0), hemi: 1.25, fog: new Color(0xbcd9e4), shade: 0.4 };
-const NIGHT = { sky: new Color(0x3c4a58), sun: new Color(0xd6e2ff), sunPower: 1.5, up: new Color(0x8ba2c0), down: new Color(0x4c4258), hemi: 0.68, fog: new Color(0x64757f), shade: 0.55 };
+const NIGHT = { sky: new Color(0x26395f), sun: new Color(0xaecaff), sunPower: 1.45, up: new Color(0x638bda), down: new Color(0x463a6e), hemi: 0.95, fog: new Color(0x435f8c), shade: 0.55 };
 
 // Three builds its shaders from shared text, so the bands must be in place before any material is used.
 installComicBands();

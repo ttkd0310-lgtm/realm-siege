@@ -13,12 +13,15 @@ export const HIT = 0, HEAVY_HIT = 1, KILL = 2;
 
 const POOL = 24, LIFE = 0.75, MERGE_SECONDS = 0.35;
 const STREAK_SECONDS = 1.6;
+/** Sideways and upward shifts in pixels, nearest first. */
+const SPOTS = [0, 30, 60, 90, 120].flatMap(up => [0, -64, 64].map(side => [side, up] as const));
+const SWING_SECONDS = 0.15, SWING_NUMBERS = 4;
 /** Metres per second a shot is taken to fly, so that its number does not appear before it lands. */
 const SHOT_SPEED = 60, CLOSE = 7;
 const HURT_SHARE = 0.05, LOW_SHARE = 0.3;
 const KEY = 'realm-siege-numbers';
 
-interface Mark { el: HTMLElement; target: number; x: number; y: number; z: number; age: number; sum: number; kind: number; lean: number; lift: number }
+interface Mark { el: HTMLElement; target: number; x: number; y: number; z: number; age: number; sum: number; kind: number; lean: number; lift: number; sx: number; sy: number }
 interface Blow { at: number; target: number; x: number; z: number; amount: number; kind: number }
 
 export class HitFeedback {
@@ -34,6 +37,7 @@ export class HitFeedback {
   private lost = 0;
   private hurtAt = 0;
   private at = new Vector3();
+  private eye: PerspectiveCamera | null = null;
   private state: GameState;
   private vfx: VfxManager;
   private camera: CameraController;
@@ -47,7 +51,7 @@ export class HitFeedback {
     for (let i = 0; i < POOL; i++) {
       const el = h('b', {});
       this.root.append(el);
-      this.marks.push({ el, target: -1, x: 0, y: 0, z: 0, age: LIFE, sum: 0, kind: HIT, lean: 0, lift: 0 });
+      this.marks.push({ el, target: -1, x: 0, y: 0, z: 0, age: LIFE, sum: 0, kind: HIT, lean: 0, lift: 0, sx: 0, sy: 0 });
     }
   }
 
@@ -83,22 +87,42 @@ export class HitFeedback {
     // Quick blows on one target add up instead of covering it with numbers.
     let m = this.marks.find(o => o.target === b.target && o.age < MERGE_SECONDS);
     if (m) { m.sum += b.amount; m.kind = Math.max(m.kind, b.kind); }
+    // One swing through a crowd shows its heaviest blows only; the server sends those first.
+    else if (this.marks.filter(o => o.age < SWING_SECONDS).length >= SWING_NUMBERS) return;
     else {
       m = this.marks.reduce((a, o) => (o.age > a.age ? o : a));
       m.sum = b.amount;
       m.kind = b.kind;
       m.target = b.target;
-      // Neighbours in the pool lean to different sides, so a blow on a crowd fans out.
-      m.lean = [0, -52, 52, -26, 26, -78, 78, 0][this.marks.indexOf(m) % 8];
-      m.lift = (this.marks.indexOf(m) % 3) * 20;
+      m.x = x; m.y = y; m.z = z;
+      this.findRoom(m);
     }
-    m.x = x; m.y = y; m.z = z;
     m.age = 0;
     m.el.textContent = String(Math.max(1, Math.round(m.sum)));
     m.el.className = m.kind === KILL ? 'kill' : m.kind === HEAVY_HIT ? 'heavy' : '';
   }
 
+  /** Picks the nearest spot around the target that no other number covers. */
+  private findRoom(m: Mark): void {
+    if (!this.eye) return;
+    const [x, y] = this.onScreen(m);
+    const taken = this.marks.filter(o => o !== m && o.age < LIFE);
+    for (const [lean, lift] of SPOTS) {
+      m.lean = lean;
+      m.lift = lift;
+      if (!taken.some(o => Math.abs(o.sx - x - lean) < 58 && Math.abs(o.sy - y + lift) < 28)) break;
+    }
+    m.sx = x + m.lean;
+    m.sy = y - m.lift;
+  }
+
+  private onScreen(m: Mark): [number, number] {
+    this.at.set(m.x, m.y, m.z).project(this.eye!);
+    return [(this.at.x * 0.5 + 0.5) * innerWidth, (0.5 - this.at.y * 0.5) * innerHeight];
+  }
+
   update(dt: number, camera: PerspectiveCamera): void {
+    this.eye = camera;
     this.clock += dt;
     if (this.waiting.length > 0) {
       const due = this.waiting.filter(b => b.at <= this.clock);
@@ -111,12 +135,13 @@ export class HitFeedback {
       if (m.age >= LIFE) continue;
       m.age += dt;
       const k = m.age / LIFE;
-      this.at.set(m.x, m.y, m.z).project(camera);
+      const [px, py] = this.onScreen(m);
       if (k >= 1 || this.at.z > 1) { m.age = LIFE; m.el.style.opacity = '0'; continue; }
       // Pops up large, settles, drifts away.
       const size = (m.kind === HIT ? 1 : 1.35) * (motion.on ? 1 + 0.7 * Math.max(0, 1 - k * 7) : 1);
-      const sx = (this.at.x * 0.5 + 0.5) * innerWidth + m.lean * (0.6 + 0.4 * k), sy = (0.5 - this.at.y * 0.5) * innerHeight - m.lift - 34 * (1 - (1 - k) ** 2);
-      m.el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -50%) scale(${size.toFixed(2)})`;
+      m.sx = px + m.lean;
+      m.sy = py - m.lift - 24 * (1 - (1 - k) ** 2);
+      m.el.style.transform = `translate(${m.sx.toFixed(1)}px, ${m.sy.toFixed(1)}px) translate(-50%, -50%) scale(${size.toFixed(2)})`;
       m.el.style.opacity = k < 0.6 ? '1' : String(((1 - k) / 0.4).toFixed(2));
     }
   }
@@ -132,7 +157,7 @@ export class HitFeedback {
     if (hp < 0) this.lost = 0;
     if (me && hp >= 0 && this.lost > me.heroMaxHp * HURT_SHARE) {
       this.lost = 0;
-      this.edge.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });
+      this.edge.animate([{ opacity: 0.6 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });
       this.sounds.heroHurt();
       this.camera.addShake(0.3);
     }

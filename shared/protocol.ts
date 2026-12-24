@@ -152,6 +152,8 @@ export interface PlayerView {
   techPoints: number;
   tech: string[];
   kills: number;
+  /** Stars won over all nights, up to three a night. */
+  stars: number;
   autocast: boolean;
   heroAlive: boolean;
   /** Seconds until each hero skill is ready; a dead hero lists only the seconds until respawn. */
@@ -232,7 +234,24 @@ export interface ForecastView {
   elites: number;
 }
 
+/** How the night that just ended went. */
+export interface NightReport {
+  night: number;
+  seconds: number;
+  /** By player id. */
+  players: Array<{
+    /** Keep unhurt, no wall broken, own hero never fell. */
+    stars: [boolean, boolean, boolean];
+    kills: number;
+    heroKills: number;
+    gold: number;
+    best: { unit: string; kills: number } | null;
+  }>;
+}
+
 export interface MatchView {
+  /** The last night survived, or null before the first dawn and after a retry. */
+  report: NightReport | null;
   phase: Phase;
   night: number;
   /** Seconds left of the day, or 0 at night. */
@@ -289,4 +308,4 @@ export type ServerMessage =
   | { t: 'replaced' }   // the same browser opened the game in a newer tab
   | { t: 'error'; msg: string };
 
-export const PROTOCOL_VERSION = '12';
+export const PROTOCOL_VERSION = '13';

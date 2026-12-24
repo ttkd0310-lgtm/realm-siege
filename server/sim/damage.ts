@@ -131,6 +131,7 @@ export function kill(world: World, e: Entity, source: Entity | null, dtype: Dama
   if (player && player.hero === e) {
     player.hero = null;
     player.heroRespawn = HERO_RESPAWN_SECONDS;
+    if (world.nightLog) world.nightLog.heroFalls[player.id] = (world.nightLog.heroFalls[player.id] ?? 0) + 1;
   }
   if (e.def.cls === 'giant' || e.def.cls === 'hero') world.emit(['d', round1(e.x), round1(e.z), e.def.scale]);
 }
@@ -156,6 +157,7 @@ export function damageStructure(world: World, id: number, amount: number, attack
         dealDamage(world, o, blast, 'phys', null);
       });
     }
+    if (world.nightLog) world.nightLog.breaches++;
     world.emit(['w', id]);
     world.emit(['s', 'wallCrater', spot.x, spot.z, spot.isGate ? 5 : 6]);
   }

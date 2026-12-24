@@ -94,5 +94,22 @@
 #hits b { position: absolute; left: 0; top: 0; opacity: 0; font-family: var(--head); font-size: 19px; color: #fff6dc; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; will-change: transform; }
 #hits .heavy { color: #ffc93c; }
 #hits .kill { color: #ff7a4d; }
-#hurt-edge { opacity: 0; box-shadow: inset 0 0 110px 26px rgba(214, 30, 30, .8); }
-#hurt-edge.low { opacity: .35; }
+#hurt-edge { opacity: 0; box-shadow: inset 0 0 58px 6px rgba(214, 30, 30, .75); }
+#hurt-edge.low { opacity: .4; }
+
+/* The card at dawn. A press puts it away. */
+#dawn { position: absolute; top: 84px; left: 50%; width: 430px; margin-left: -215px; padding: 10px 16px 12px; text-align: center; cursor: pointer; border-color: var(--gold); animation: arrive .35s ease-out; }
+#dawn[hidden] { display: none; }
+#dawn h3 { margin: 0 0 4px; font-family: var(--head); font-size: 25px; color: var(--gold); -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+#dawn .stars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+#dawn .stars i { display: block; font-style: normal; font-size: 40px; line-height: 44px; color: #4b4058; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; }
+#dawn .stars span { font-size: 12px; opacity: .6; }
+#dawn .stars .won i { color: var(--gold); animation: star-pop .45s calc(.35s + var(--n) * .22s) backwards; }
+#dawn .stars .won span { opacity: 1; }
+#dawn .haul { display: flex; justify-content: center; gap: 18px; margin-top: 8px; font-size: 14px; }
+#dawn .haul span { display: inline-flex; align-items: center; gap: 4px; }
+#dawn .haul svg, #dawn .haul img { width: 20px; height: 20px; }
+#dawn .best { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 6px; font-size: 13.5px; }
+#dawn .best > :first-child { width: 38px; height: 38px; }
+#dawn p { margin: 6px 0 0; font-size: 13.5px; }
+@keyframes star-pop { 0% { transform: scale(0) rotate(-60deg); } 65% { transform: scale(1.45) rotate(8deg); } 100% { transform: none; } }

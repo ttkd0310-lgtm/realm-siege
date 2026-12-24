@@ -80,7 +80,8 @@ export class WaveDirector {
       + this.bosses.reduce((sum, d) => sum + d.gold, 0);
     this.total = this.queue.length;
     this.interval = wave.spawnSeconds / Math.max(1, this.total);
-    this.timer = 0;
+    // The first pack sets out the moment night falls.
+    this.timer = this.interval * Math.min(this.total, PACK_BASE + night * 2);
     this.bossTimer = 0;
     this.forecast = {
       event, elites, bosses: this.bosses.map(d => d.id),
@@ -125,6 +126,7 @@ export class WaveDirector {
       const side = this.pickSide(world);
       const centre = (world.rng() - 0.5) * 80;
       for (let i = 0; i < pack && world.canSpawn(); i++) this.recruit(world, this.queue.pop()!, side, centre);
+      if (this.queue.length === 0 && this.total > pack) world.emit(['a', `Đợt cuối đang kéo tới mặt ${SIDE_NAMES[side]}!`]);
     }
     if (this.bosses.length > 0 && this.bossTimer <= 0 && this.queue.length <= this.total * 0.6) {
       const boss = this.bosses.shift()!;

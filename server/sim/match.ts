@@ -23,6 +23,7 @@ import { AGES, ageOf, beastStage } from '../../shared/ages.ts';
 import { isBossKind } from '../../shared/actor-catalog.ts';
 import { GOLD_PER_NIGHT, retriesFor } from '../../shared/wave-table.ts';
 import { dropChest, morningRerolls, refreshOffer } from './squad-growth.ts';
+import { closeLog, openLog } from './night-report.ts';
 import { tickMoat } from './tech-rules.ts';
 import { closeLair, openWilds, postAlly, tickStones } from './wilds.ts';
 import { LAIR_DAY_SECONDS, LAIR_NIGHTS } from '../../shared/wilds.ts';
@@ -65,7 +66,7 @@ export class Match {
   addPlayer(name: string, faction: FactionId): PlayerState {
     const p: PlayerState = {
       id: this.world.players.length, name, faction, ready: false, connected: true, gold: START_GOLD, techPoints: TECH_START_POINTS,
-      tech: new Set(), kills: 0, autocast: true, mods: emptyMods(), hero: null, heroRespawn: 0, heroPath: -1, growth: newHeroGrowth(),
+      tech: new Set(), kills: 0, stars: 0, autocast: true, mods: emptyMods(), hero: null, heroRespawn: 0, heroPath: -1, growth: newHeroGrowth(),
       xp: 0, cardLevel: 0, pendingCards: 0, offer: [], rerolls: 0, pinned: -1, chests: 0, sigilMoves: 0,
     };
     this.world.players.push(p);
@@ -103,7 +104,7 @@ export class Match {
   }
 
   private beginDay(night: number, again = false): void {
-    const w = this.world;
+    const w = this.world, keepAtDawn = w.keepHp;
     w.phase = 'day';
     w.night = night;
     this.dayTimer = night === 1 ? FIRST_DAY_SECONDS : DAY_SECONDS + (LAIR_NIGHTS.includes(night) ? LAIR_DAY_SECONDS : 0);
@@ -130,6 +131,7 @@ export class Match {
       for (const e of w.entities) if (e.team === 0) e.hp = e.maxHp;
     }
     for (const p of w.players) { p.ready = false; morningRerolls(w, p); }
+    if (again) { w.nightLog = null; w.report = null; } else closeLog(w, keepAtDawn);
     w.chestDropped = false;
     w.zones = [];
     w.bolts = [];
@@ -150,6 +152,7 @@ export class Match {
     closeLair(this.world);
     postAlly(this.world, this.director.attackSides[0]);
     this.world.phase = 'night';
+    this.world.nightLog = openLog(this.world);
     this.nightSeconds = 0;
     this.stragglerSeconds = 0;
     this.world.frenzy = false;
@@ -268,6 +271,7 @@ export class Match {
     } else if (w.phase === 'night' && this.director.finished && w.monstersAlive <= 0) {
       if (w.night >= TOTAL_NIGHTS) {
         w.phase = 'won';
+        closeLog(w, w.keepHp);
         w.emit(['a', 'Bình minh thứ mười. Các bạn đã giữ được thành!']);
       } else {
         this.beginDay(w.night + 1);
@@ -321,7 +325,7 @@ export class Match {
       hordes: w.hordes, forecast: this.director.forecast,
       players: w.players.map(p => ({
         id: p.id, name: p.name, faction: p.faction, ready: p.ready, connected: p.connected, gold: Math.floor(p.gold),
-        techPoints: p.techPoints, tech: [...p.tech], kills: p.kills, autocast: p.autocast, heroAlive: !!p.hero,
+        techPoints: p.techPoints, tech: [...p.tech], kills: p.kills, stars: p.stars, autocast: p.autocast, heroAlive: !!p.hero,
         heroPath: p.heroPath, heroId: p.hero?.id ?? -1, heroHp: Math.ceil(p.hero?.hp ?? 0), heroMaxHp: p.hero?.maxHp ?? 0,
         heroLevel: p.growth.level, heroXp: Math.round(p.growth.xp * 100) / 100, heroPoints: p.growth.points, heroMastery: p.growth.mastery,
         heroSkills: p.growth.skills, heroEvolutions: p.growth.evolutions, heroEnergy: Math.floor(p.growth.energy), heroRanks: p.growth.ranks,
@@ -331,7 +335,7 @@ export class Match {
         xp: Math.round(p.xp * 100) / 100, cardLevel: p.cardLevel, pendingCards: p.pendingCards, offer: p.offer, rerolls: p.rerolls,
         pinned: p.pinned, chests: p.chests, sigilMoves: p.sigilMoves,
       })),
-      buildings, lair: w.lair && { x: w.lair.x, z: w.lair.z, unit: w.lair.unit, cleared: w.lair.cleared }, stones: w.stones, hostId, difficulty: w.difficulty, retries: this.retriesLeft, paused: w.paused,
+      buildings, lair: w.lair && { x: w.lair.x, z: w.lair.z, unit: w.lair.unit, cleared: w.lair.cleared }, stones: w.stones, hostId, difficulty: w.difficulty, retries: this.retriesLeft, report: w.report, paused: w.paused,
     };
   }
 }

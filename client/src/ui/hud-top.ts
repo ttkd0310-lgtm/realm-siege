@@ -76,7 +76,7 @@ export class HudTop {
       setHtml(this.end, `<div class="box panel ${won ? 'won' : 'lost'}">${icon(won ? 'hero' : 'skull', 'crest')}<h1>${won ? 'Giữ được thành!' : 'Thành thất thủ'}</h1>
         <p>${won ? 'Bình minh thứ mười đã lên. Bầy quái tan rã.' : `Chính điện sụp đổ ở đêm ${view.night}.`}</p>
         ${won && view.difficulty + 1 < DIFFICULTIES.length ? `<p class="gold">Đã mở độ khó ${esc(DIFFICULTIES[view.difficulty + 1].name)}: ${esc(DIFFICULTIES[view.difficulty + 1].desc)}</p>` : ''}
-        <div class="score">${view.players.map(p => `<div class="${p.kills === best && best > 0 ? 'best' : ''}" style="--accent:${hex(FACTIONS[p.faction].color)}">${unitPic(heroOf(p.faction).id)}<b>${esc(p.name)}</b><span>${icon('skull')} ${p.kills}</span></div>`).join('')}</div>
+        <div class="score">${view.players.map(p => `<div class="${p.kills === best && best > 0 ? 'best' : ''}" style="--accent:${hex(FACTIONS[p.faction].color)}">${unitPic(heroOf(p.faction).id)}<b>${esc(p.name)}</b><span>${icon('skull')} ${p.kills}</span> <span class="gold" title="Sao giành được qua các đêm">★ ${p.stars}/${TOTAL_NIGHTS * 3}</span></div>`).join('')}</div>
         ${!won && view.retries > 0 ? `<p>Nhà, vàng và cấp của bạn vẫn còn nguyên. Còn ${view.retries} lần đánh lại.</p><button class="primary big" data-act="retry">Đánh lại đêm ${view.night}</button> ` : ''}
         <button class="${!won && view.retries > 0 ? '' : 'primary'} big" data-act="restart">Về phòng chờ</button></div>`);
     }

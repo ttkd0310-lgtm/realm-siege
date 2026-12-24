@@ -91,40 +91,54 @@ function relicFigure(kind: Relic): Figure {
   return fig;
 }
 
-/** Rings, a star and small strokes, drawn once in white and tinted per cast. */
+/**
+ * Rings, a star and small strokes, drawn once with three pens over each other: red is the wide
+ * ink line, green the colour of the cast inside it, blue the white core.
+ */
 function runeTexture(): CanvasTexture {
   const canvas = document.createElement('canvas'), g = canvas.getContext('2d')!;
   canvas.width = canvas.height = 512;
   g.translate(256, 256);
-  g.strokeStyle = '#fff';
-  g.lineCap = 'round';
-  for (const [r, w] of [[244, 9], [222, 3], [168, 5], [92, 6], [78, 2]] as const) { g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke(); }
-  g.lineWidth = 4;
-  for (const turn of [0, Math.PI / 3]) {
-    g.beginPath();
-    for (let i = 0; i <= 3; i++) { const a = turn + (i / 3) * Math.PI * 2; g.lineTo(Math.sin(a) * 168, -Math.cos(a) * 168); }
-    g.stroke();
+  g.lineCap = g.lineJoin = 'round';
+  const pens: ReadonlyArray<(width: number) => [string, number]> = [w => ['#f00', w + 11], w => ['#ff0', w], w => ['#fff', w * 0.36]];
+  for (const pen of pens) {
+    const line = (width: number, draw: () => void): void => {
+      [g.strokeStyle, g.lineWidth] = pen(width);
+      g.beginPath();
+      draw();
+      g.stroke();
+    };
+    for (const [r, w] of [[238, 15], [166, 9], [84, 11]] as const) line(w, () => g.arc(0, 0, r, 0, Math.PI * 2));
+    for (const turn of [0, Math.PI / 3]) line(8, () => {
+      for (let i = 0; i <= 3; i++) { const a = turn + (i / 3) * Math.PI * 2; g.lineTo(Math.sin(a) * 166, -Math.cos(a) * 166); }
+    });
+    for (let i = 0; i < 12; i++) {
+      g.save();
+      g.rotate((i / 12) * Math.PI * 2);
+      g.translate(0, -202);
+      line(8, () => {
+        g.moveTo(-10, 14); g.lineTo(i % 3 ? -4 : 9, -13); g.lineTo(11, i % 2 ? 13 : -4);
+        if (i % 2) { g.moveTo(-10, 0); g.lineTo(9, -2); }
+      });
+      g.restore();
+    }
   }
-  g.lineWidth = 6;
-  for (let i = 0; i < 18; i++) {
-    g.save();
-    g.rotate((i / 18) * Math.PI * 2);
-    g.translate(0, -195);
-    g.beginPath();
-    g.moveTo(-9, 12); g.lineTo(i % 3 ? -4 : 8, -12); g.lineTo(9, i % 2 ? 11 : -4);
-    if (i % 2) { g.moveTo(-10, 0); g.lineTo(9, -2); }
-    g.stroke();
-    g.restore();
-  }
-  const glow = g.createRadialGradient(0, 0, 0, 0, 0, 90);
-  glow.addColorStop(0, 'rgba(255,255,255,.55)');
-  glow.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = glow;
-  g.fillRect(-256, -256, 512, 512);
   const map = new CanvasTexture(canvas);
   map.anisotropy = 4;
   return map;
 }
+/** The circle lies on the ground like a drawing: ink edge, flat colour, white core and a thin wash inside. */
+const circleMaterial = (): ShaderMaterial => new ShaderMaterial({
+  transparent: true, depthWrite: false, side: DoubleSide, uniforms: { uRunes: { value: runeTexture() } },
+  vertexShader: 'attribute vec3 tint; attribute float fade; varying vec2 vUv; varying vec3 vTint; varying float vFade; void main() { vUv = uv; vTint = tint; vFade = fade; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
+  fragmentShader: `uniform sampler2D uRunes; varying vec2 vUv; varying vec3 vTint; varying float vFade;
+void main() {
+  vec3 pen = texture2D(uRunes, vUv).rgb;
+  float r = length(vUv * 2. - 1.), wash = (r < .33 ? .34 : r < .65 ? .2 : .1) * step(r, .93), a = max(pen.r, wash);
+  vec3 col = mix(vec3(.012, .006, .02), vTint, pen.g);
+  col = mix(vTint, mix(col, vec3(1.), pen.b * .82), pen.r);
+  gl_FragColor = vec4(col, a * vFade);\n#include <colorspace_fragment>\n}`,
+});
 
 const UP = new Vector3(0, 1, 0);
 const additive = { transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide } as const;
@@ -136,29 +150,29 @@ function wardGeometry(): BufferGeometry {
   geo.setAttribute('corner', new BufferAttribute(corner, 3));
   return geo;
 }
-/** Every ward at once: `wardHit` is where it was last struck and how long ago, `wardGrow` how far up it is built. */
+/** Every ward at once, as flat coloured lines with one ink line around the dome: `wardHit` is where it was last struck and how long ago, `wardGrow` how far up it is built. */
 const wardMaterial = (): ShaderMaterial => new ShaderMaterial({
-  ...additive,
-  vertexShader: `attribute vec3 corner; attribute vec3 tint; attribute vec4 wardHit; attribute float wardGrow;
-varying vec3 vCorner; varying vec3 vAt; varying float vRim; varying vec3 vTint; varying vec4 vHit; varying float vGrow;
+  transparent: true, depthWrite: false,
+  vertexShader: `attribute vec3 corner; attribute vec3 tint; attribute vec4 wardHit; attribute float wardGrow; attribute float fade;
+varying float vFade; varying vec3 vCorner; varying vec3 vAt; varying float vRim; varying vec3 vTint; varying vec4 vHit; varying float vGrow;
 void main() {
-  vCorner = corner; vAt = position; vTint = tint; vHit = wardHit; vGrow = wardGrow;
+  vFade = fade; vCorner = corner; vAt = position; vTint = tint; vHit = wardHit; vGrow = wardGrow;
   mat3 turn = mat3(instanceMatrix);
   vec3 flat3 = position / vec3(dot(turn[0], turn[0]), dot(turn[1], turn[1]), dot(turn[2], turn[2]));
   vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.);
   vRim = 1. - abs(dot(normalize(normalMatrix * (turn * flat3)), normalize(mv.xyz)));
   gl_Position = projectionMatrix * mv;
 }`,
-  fragmentShader: `varying vec3 vCorner; varying vec3 vAt; varying float vRim; varying vec3 vTint; varying vec4 vHit; varying float vGrow;
+  fragmentShader: `varying float vFade; varying vec3 vCorner; varying vec3 vAt; varying float vRim; varying vec3 vTint; varying vec4 vHit; varying float vGrow;
 void main() {
-  if (!gl_FrontFacing) discard;
   if (vAt.y < 0. || vAt.y > vGrow) discard;
   float top = max(vCorner.x, max(vCorner.y, vCorner.z)), low = min(vCorner.x, min(vCorner.y, vCorner.z)), mid = 1. - top - low;
-  float line = 1. - smoothstep(.03, .10, top - mid), cell = smoothstep(.2, .9, top - mid);
+  float line = 1. - smoothstep(.07, .11, top - mid), cell = smoothstep(.2, .9, top - mid);
   float wave = exp(-pow((distance(vAt, vHit.xyz) - vHit.w * 1.6) * 7., 2.)) * max(0., 1. - vHit.w);
-  float edge = exp(-abs(vAt.y - vGrow) * 14.) * step(vGrow, .999);
-  float a = line * (.34 + vRim * .5) + (1. - cell) * .03 + .012 + vRim * vRim * vRim * .22 + wave * (.12 + line) + edge * .7;
-  gl_FragColor = vec4(vTint * a, 1.);\n#include <colorspace_fragment>\n}`,
+  float edge = step(abs(vAt.y - vGrow), .03) * step(vGrow, .999), ink = smoothstep(.86, .9, vRim), rim = smoothstep(.7, .74, vRim);
+  float a = max(max(line * (.68 + rim * .3 + wave * .3), .09 + rim * .2 + wave * .3 * cell), max(edge, ink * .8));
+  vec3 col = mix(mix(vTint, vec3(1.), max(line * .28, max(edge, wave) * .7)), vec3(.012, .006, .02), ink);
+  gl_FragColor = vec4(col, a * vFade);\n#include <colorspace_fragment>\n}`,
 });
 const columnMaterial = (): ShaderMaterial => new ShaderMaterial({
   ...additive,
@@ -169,7 +183,7 @@ void main() {
   vFace = abs(dot(normalize(normalMatrix * vec3(normal.x, 0., normal.z)), normalize(mv.xyz)));
   gl_Position = projectionMatrix * mv;
 }`,
-  fragmentShader: 'varying float vUp; varying float vFace; varying vec3 vTint; void main() { gl_FragColor = vec4(vTint * pow(vFace, 1.6) * smoothstep(1., .55, vUp) * (.45 + .55 * vUp), 1.); }',
+  fragmentShader: 'varying float vUp; varying float vFace; varying vec3 vTint; void main() { float core = smoothstep(.78, .8, vFace), body = smoothstep(.42, .44, vFace); gl_FragColor = vec4(vTint * (.07 + body * .27 + core * .4) * smoothstep(1., .55, vUp) * (.45 + .55 * vUp), 1.); }',
 });
 
 interface Circle { x: number; y: number; z: number; color: Color; age: number; life: number; radius: number; turn: number; spin: number }
@@ -201,11 +215,10 @@ export class EpicEffects {
 
   constructor(scene: Scene) {
     this.scene = scene;
-    const plain = (map: CanvasTexture | null): MeshBasicMaterial => new MeshBasicMaterial({ map, ...additive, fog: false });
-    this.circleGlow = new GlowBatch(scene, new PlaneGeometry(2, 2).rotateX(-Math.PI / 2), plain(runeTexture()), MAX_CIRCLES);
-    this.haloGlow = new GlowBatch(scene, new RingGeometry(0.93, 1, 48).rotateX(-Math.PI / 2), plain(null), 24);
+    this.circleGlow = new GlowBatch(scene, new PlaneGeometry(2, 2).rotateX(-Math.PI / 2), circleMaterial(), MAX_CIRCLES, { fade: 1 });
+    this.haloGlow = new GlowBatch(scene, new RingGeometry(0.93, 1, 48).rotateX(-Math.PI / 2), new MeshBasicMaterial({ ...additive, fog: false }), 24);
     this.columnGlow = new GlowBatch(scene, new CylinderGeometry(1, 0.8, 1, 28, 1, true).translate(0, 0.5, 0), columnMaterial(), MAX_COLUMNS, {}, 3);
-    this.wardGlow = new GlowBatch(scene, wardGeometry(), wardMaterial(), MAX_WARDS, { wardHit: 4, wardGrow: 1 }, 4);
+    this.wardGlow = new GlowBatch(scene, wardGeometry(), wardMaterial(), MAX_WARDS, { wardHit: 4, wardGrow: 1, fade: 1 }, 4);
   }
 
   /** A skill goes off. Ultimates get the full descent; everything else a rune circle. */
@@ -261,7 +274,8 @@ export class EpicEffects {
     for (const c of this.circles) {
       const open = c.radius * (1 - (1 - Math.min(1, c.age * 4)) ** 3);
       c.turn += c.spin * dt;
-      this.circleGlow.add(this.p.set(c.x, c.y, c.z), this.q.setFromAxisAngle(UP, c.turn), this.s.setScalar(open), c.color, Math.min(1, (c.life - c.age) * 3) * 0.95);
+      const i = this.circleGlow.add(this.p.set(c.x, c.y, c.z), this.q.setFromAxisAngle(UP, c.turn), this.s.setScalar(open), c.color, 1);
+      this.circleGlow.set('fade', i, Math.min(1, (c.life - c.age) * 3) * 0.92);
     }
     this.circleGlow.end();
 
@@ -274,7 +288,8 @@ export class EpicEffects {
         const a = Math.random() * Math.PI * 2, y = 0.1 + Math.random() * 0.5, r = Math.sqrt(1 - y * y);
         w.at.set(Math.sin(a) * r, y, Math.cos(a) * r);
       }
-      const i = this.wardGlow.add(this.p.set(w.x, 0, w.z), this.q.identity(), this.s.set(w.radius, w.radius * 0.72, w.radius), w.color, Math.min(1, (w.life - w.age) * 2) * 0.62);
+      const i = this.wardGlow.add(this.p.set(w.x, 0, w.z), this.q.identity(), this.s.set(w.radius, w.radius * 0.72, w.radius), w.color, 1);
+      this.wardGlow.set('fade', i, Math.min(1, (w.life - w.age) * 2));
       this.wardGlow.set('wardHit', i, w.at.x, w.at.y, w.at.z, w.hit);
       this.wardGlow.set('wardGrow', i, Math.min(1, w.age * 1.8));
     }

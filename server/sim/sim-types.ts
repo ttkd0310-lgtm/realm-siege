@@ -150,6 +150,7 @@ export interface PlayerState {
   techPoints: number;
   tech: Set<string>;
   kills: number;
+  stars: number;
   autocast: boolean;
   mods: PlayerMods;
   hero: Entity | null;

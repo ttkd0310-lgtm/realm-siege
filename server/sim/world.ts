@@ -6,7 +6,8 @@ import { newWallWatch } from './wall-watch.ts';
 import { STRUCTURE_COUNT, STRUCTURE_SPOTS } from '../../shared/castle-layout.ts';
 import { GATE_HP, WALL_HP } from '../../shared/building-catalog.ts';
 import { KEEP_MAX_HP, MAX_ENTITIES } from '../../shared/game-constants.ts';
-import type { FxEvent, Phase } from '../../shared/protocol.ts';
+import type { FxEvent, NightReport, Phase } from '../../shared/protocol.ts';
+import type { NightLog } from './night-report.ts';
 import { formationBonus } from './formation-effects.ts';
 import { SpatialHash } from './spatial-hash.ts';
 import { STATUS_COUNT, type Building, type Climb, type Entity, type PlayerState, type Structure, type Zone } from './sim-types.ts';
@@ -102,6 +103,9 @@ export class World {
   /** Sides the coming (or current) night attacks. */
   attackSides: readonly Side[] = [];
   readonly wallWatch = newWallWatch();
+  /** Counts of the running night, and the outcome of the last one. */
+  nightLog: NightLog | null = null;
+  report: NightReport | null = null;
   /** Blows the heroes landed this tick, for the feedback their players get. */
   readonly heroHits: Array<{ owner: number; id: number; x: number; z: number; amount: number; kind: number }> = [];
 

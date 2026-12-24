@@ -187,11 +187,11 @@ export class GameRoom {
   private lobbyView(): MatchView {
     return {
       phase: 'lobby', night: 0, timer: 0, enemiesLeft: 0, keepHp: 0, keepMax: 1, structureHp: [], structureMax: [],
-      wallLevel: [1, 1, 1, 1], attackSides: [], buildings: [], hostId: this.hostId, difficulty: this.difficulty, retries: 0, paused: false, lair: null, stones: [],
+      wallLevel: [1, 1, 1, 1], attackSides: [], buildings: [], hostId: this.hostId, difficulty: this.difficulty, report: null, retries: 0, paused: false, lair: null, stones: [],
       hordes: ['undead', 'abyss'], forecast: { event: null, kinds: [], bosses: [], elites: 0 },
       players: this.seats.map(s => ({
         id: s.id, name: s.name, faction: s.faction, ready: s.ready, connected: !!s.socket, gold: 0, techPoints: 0, tech: [],
-        kills: 0, autocast: true, heroAlive: false, heroCooldowns: [], heroPath: -1, heroId: -1, heroHp: 0, heroMaxHp: 0,
+        kills: 0, stars: 0, autocast: true, heroAlive: false, heroCooldowns: [], heroPath: -1, heroId: -1, heroHp: 0, heroMaxHp: 0,
         heroLevel: 1, heroXp: 0, heroPoints: 0, heroMastery: 0, heroSkills: [], heroEvolutions: [], heroEnergy: 0, heroRanks: noRanks(), heroSigils: [], dashIn: 0, heroElements: [], relics: [], relicOffer: [],
         xp: 0, cardLevel: 0, pendingCards: 0, offer: [], rerolls: 0, pinned: -1, chests: 0, sigilMoves: 0,
       })),

@@ -32,9 +32,9 @@ function makeSky(mood: { value: number }): Mesh {
     c.offsetHSL(0, 0, jitter * 0.5);
     day.set([c.r, c.g, c.b, c.r, c.g, c.b, c.r, c.g, c.b], i * 3);
     // Storm: a pale band on the horizon under a heavy lid, torn open to the north.
-    c.setHex(0xa9bcc4).lerp(d.setHex(0x3c4a58), Math.min(1, up * 3.4)).lerp(d.setHex(0x2a3442), Math.max(0, Math.min(1, (cloud - 0.42) * 2.4)) * Math.min(1, up * 5));
+    c.setHex(0x7f9cc4).lerp(d.setHex(0x2b4170), Math.min(1, up * 3.4)).lerp(d.setHex(0x1b2a4c), Math.max(0, Math.min(1, (cloud - 0.42) * 2.4)) * Math.min(1, up * 5));
     const tear = Math.hypot((a - 0.35) * 1.1, (up - 0.42) * 2.1) + (cloud - 0.5) * 0.3;
-    if (tear < 0.42) c.lerp(d.setHex(tear < 0.2 ? 0xd9fbff : 0x7fc6d2), tear < 0.2 ? 0.95 : 0.75);
+    if (tear < 0.42) c.lerp(d.setHex(tear < 0.2 ? 0xe2f6ff : 0x86b8e6), tear < 0.2 ? 0.95 : 0.75);
     c.offsetHSL(0, 0, jitter);
     storm.set([c.r, c.g, c.b, c.r, c.g, c.b, c.r, c.g, c.b], i * 3);
   }

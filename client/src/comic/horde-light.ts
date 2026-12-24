@@ -6,7 +6,7 @@ import { ACTORS } from '../../../shared/actor-catalog.ts';
 import type { GameState } from '../game-state.ts';
 import { GlowBatch } from './glow-batch.ts';
 
-const MOST = 320, LEVEL = new Quaternion(), MOON = new Color(0x9aa79c), FADE_SECONDS = 2.5;
+const MOST = 320, LEVEL = new Quaternion(), MOON = new Color(0x93a9bd), FADE_SECONDS = 2.5;
 
 export class HordeLight {
   private pools: GlowBatch;

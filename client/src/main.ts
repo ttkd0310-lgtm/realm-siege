@@ -21,6 +21,7 @@ import { isBossNight } from '../../shared/wave-table.ts';
 import { FLAG_ATTACKING } from '../../shared/snapshot-codec.ts';
 import type { MatchView } from '../../shared/protocol.ts';
 import { AdvicePanel } from './ui/advice-panel.ts';
+import { DawnReport } from './ui/dawn-report.ts';
 import { CardPanel } from './ui/card-panel.ts';
 import { HeroMarkers } from './comic/hero-marker.ts';
 import { HitFeedback } from './hit-feedback.ts';
@@ -142,10 +143,11 @@ const advice = new AdvicePanel(ctx, step => {
   else if (step.open === 'hero') hero.open();
   else if (step.squad !== undefined) { state.selectedBuilding = step.squad; state.notify(); }
 });
+const dawn = new DawnReport(ctx);
 const left = h('div', { id: 'left' }, hud.players, advice.root, forecast.root, hud.toasts);
 const dock = h('div', { id: 'dock' }, hero.plate, orders.orders);
 const deck = h('div', { id: 'deck' }, hud.errors, skills.root, bar.root);
-uiRoot.append(wilds.signs, left, dock, deck, hud.root, perf, orders.root, hero.sheet, cards.root, tech.root, notebook.root, tooltip, lobby.root);
+uiRoot.append(wilds.signs, left, dock, deck, dawn.root, hud.root, perf, orders.root, hero.sheet, cards.root, tech.root, notebook.root, tooltip, lobby.root);
 
 function setQuality(q: Quality, save = true): void {
   setup.setQuality(q);
@@ -166,6 +168,7 @@ function refreshUi(): void {
   hero.update();
   forecast.update();
   advice.update();
+  dawn.update();
   cards.update();
   tech.update();
   techButton.classList.toggle('ready', (state.me?.techPoints ?? 0) > 0);

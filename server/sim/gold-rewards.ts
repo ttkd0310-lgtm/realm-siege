@@ -7,6 +7,7 @@ import { modOf } from './stat-modifiers.ts';
 import { dropChest, gainXp } from './squad-growth.ts';
 import { isBossKind } from '../../shared/actor-catalog.ts';
 import { heroLearns } from './hero-control.ts';
+import { logGold, logKill } from './night-report.ts';
 import { isElite } from './monster-tricks.ts';
 import { ELITE_VALUE } from './wave-director.ts';
 import type { World } from './world.ts';
@@ -28,8 +29,10 @@ export function awardKill(world: World, monster: Entity, killer: Entity | null, 
     if (p.id === killerOwner && killer) {
       amount += base * factionBonus(p.faction, monster, killer, dtype);
       p.kills++;
+      logKill(world, p.id, killer);
     }
     p.gold += amount;
+    logGold(world, p.id, amount);
   }
 }
 
@@ -54,7 +57,8 @@ export function awardNightSurvived(world: World): void {
     if (intact) intactSides++;
   }
   for (const p of world.players) {
-    p.gold += 60 + 25 * world.night;
-    if (p.faction === 'holy') p.gold += 25 * intactSides;
+    const pay = 60 + 25 * world.night + (p.faction === 'holy' ? 25 * intactSides : 0);
+    p.gold += pay;
+    logGold(world, p.id, pay);
   }
 }
