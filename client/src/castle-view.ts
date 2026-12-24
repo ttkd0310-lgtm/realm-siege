@@ -6,6 +6,7 @@ import { CASTLE_HALF, WALL_HEIGHT } from '../../shared/game-constants.ts';
 import { GATE_CLEAR_RECTS, KEEP_CLEAR_RADIUS } from '../../shared/placement-rules.ts';
 import type { MatchView } from '../../shared/protocol.ts';
 import { cornerBastion, gatePiece, keepTower, rubblePile, wallPiece } from './comic/castle-models.ts';
+import { SiegeMarks } from './comic/siege-marks.ts';
 import { Courtyard } from './comic/courtyard.ts';
 import { bakeNextLighter } from './model-bake.ts';
 import { StaticBatch } from './static-batch.ts';
@@ -37,6 +38,7 @@ export class CastleView {
   private broken: boolean[] = STRUCTURE_SPOTS.map(() => false);
   private tone = new Color();
   private ground = new Courtyard();
+  private marks = new SiegeMarks();
   private yard = new Group();
   private slots: Mesh[] = [];
   /** One metre square, stretched to the ground this age has cleared. */
@@ -44,7 +46,7 @@ export class CastleView {
   private keepGlow = new PointLight(0xffc46b, 0, 70, 1.6);
 
   constructor() {
-    this.root.add(this.ground.mesh);
+    this.root.add(this.ground.mesh, this.marks.mesh);
     this.stone.show([...STRUCTURE_SPOTS.map(spot => wallOf(spot, 1, false, false)), KEEP, ...BASTIONS, ...this.ground.show(0)]);
     this.keepGlow.position.set(0, 9, 0);
     this.root.add(this.stone.root, this.keepGlow);
@@ -90,6 +92,7 @@ export class CastleView {
   /** Returns ids of structures that broke since the last update. */
   update(view: MatchView, night: boolean): number[] {
     bakeNextLighter();
+    this.marks.update(view);
     const fell: number[] = [], health = STRUCTURE_SPOTS.map((_, i) => {
       const max = view.structureMax[i] ?? 1;
       return Math.max(0, (view.structureHp[i] ?? max) / max);

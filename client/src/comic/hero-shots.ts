@@ -1,5 +1,6 @@
 // The skills a hero aims by hand: great missiles that fly straight ahead, the streak left by a
 // charge, and the light that gathers while a bow is drawn. Purely cosmetic.
+import { surfaceY } from './terrain.ts';
 import { Quaternion, Vector3 } from 'three';
 import { ACTORS } from '../../../shared/actor-catalog.ts';
 import type { FactionId } from '../../../shared/actor-types.ts';
@@ -58,7 +59,7 @@ export class HeroShots {
       id, model: look.model, color: burning ? 0xff6a1f : look.color, x, z, dx: dx / span, dz: dz / span, length, speed: Math.max(1, speed), back,
       size: look.size * Math.max(0.7, Math.min(1.8, width / (who === 'wild' ? 1.2 : who === 'ivory' ? 1.4 : 2))), age: 0, marked: 0,
     });
-    this.marks.face('star', x + (dx / span) * 1.2, HEIGHT, z + (dz / span) * 1.2, 1.3, look.color, 0.2);
+    this.marks.face('star', x + (dx / span) * 1.2, HEIGHT + surfaceY(x, z), z + (dz / span) * 1.2, 1.3, look.color, 0.2);
   }
 
   /** The missile struck or was spent. */
@@ -67,7 +68,7 @@ export class HeroShots {
     if (i < 0) return;
     const f = this.flights[i], d = this.distance(f);
     this.flights.splice(i, 1);
-    this.marks.face('star', f.x + f.dx * d, HEIGHT, f.z + f.dz * d, 1.5 * f.size, f.color, 0.28);
+    this.marks.face('star', f.x + f.dx * d, HEIGHT + surfaceY(f.x + f.dx * d, f.z + f.dz * d), f.z + f.dz * d, 1.5 * f.size, f.color, 0.28);
   }
 
   private distance(f: Flight): number {
@@ -110,14 +111,15 @@ export class HeroShots {
       const step = Math.hypot(t.x - run.mx, t.z - run.mz);
       if (step < 1.8) continue;
       const way = Math.atan2(t.x - run.mx, t.z - run.mz), cx = (t.x + run.mx) / 2, cz = (t.z + run.mz) / 2, color = STREAK[def.faction], m = this.marks;
+      const y = surfaceY(cx, cz);
       if (def.faction === 'ivory') {
-        m.bolt(run.mx, 1.5, run.mz, t.x, 1.5, t.z, 1, color, 0.32);
-        if (!run.fast) m.face('star', run.mx, 1.6, run.mz, 1.8, color, 0.3);
+        m.bolt(run.mx, surfaceY(run.mx, run.mz) + 1.5, run.mz, t.x, t.y + 1.5, t.z, 1, color, 0.32);
+        if (!run.fast) m.face('star', run.mx, surfaceY(run.mx, run.mz) + 1.6, run.mz, 1.8, color, 0.3);
       } else {
-        m.swing('thrust', cx, 1.3, cz, way, 0, step * 0.75 + 0.9, color, 0.34);
-        if (def.faction === 'fury') m.face('puff', cx, 0.6, cz, 0.7, 0xd9b48a, 0.45);
-        else if (def.faction === 'wild') m.swing('slash', cx, 1.2, cz, way, 1.2, 1.3, color, 0.34, Math.random() < 0.5);
-        else m.face('star', cx, 1.4, cz, 0.6, 0xfff0a0, 0.26);
+        m.swing('thrust', cx, y + 1.3, cz, way, 0, step * 0.75 + 0.9, color, 0.34);
+        if (def.faction === 'fury') m.face('puff', cx, y + 0.6, cz, 0.7, 0xd9b48a, 0.45);
+        else if (def.faction === 'wild') m.swing('slash', cx, y + 1.2, cz, way, 1.2, 1.3, color, 0.34, Math.random() < 0.5);
+        else m.face('star', cx, y + 1.4, cz, 0.6, 0xfff0a0, 0.26);
       }
       run.mx = t.x; run.mz = t.z; run.fast = true;
     }
@@ -132,7 +134,8 @@ export class HeroShots {
       const total = f.length * (f.back ? 2 : 1), gone = f.age * f.speed;
       if (gone >= total) { this.flights.splice(i, 1); continue; }
       const d = this.distance(f), home = f.back && gone > f.length, x = f.x + f.dx * d, z = f.z + f.dz * d;
-      this.p.set(x, HEIGHT, z);
+      const y = HEIGHT + surfaceY(x, z);
+      this.p.set(x, y, z);
       this.q.setFromAxisAngle(UP, Math.atan2(f.dx, f.dz) + (home ? Math.PI : 0));
       if (f.model === 'greataxe') this.q.multiply(this.spin.setFromAxisAngle(UP, f.age * 22));
       else if (f.model === 'orb') this.q.multiply(this.spin.setFromAxisAngle(AHEAD, f.age * 9));
@@ -141,9 +144,9 @@ export class HeroShots {
       draw(f.model, this.p, this.q, f.size, f.color, axe ? 0 : Math.min(gone, f.model === 'lance' ? 9 : 5), f.model === 'orb' ? 3.4 : 2);
       if (gone - f.marked > (axe ? 2.4 : 4.5)) {
         f.marked = gone;
-        if (axe) this.marks.ground('slash', x, HEIGHT - 0.4, z, 1.7 * f.size, f.color, 0.26);
-        else if (f.model === 'orb') this.marks.face('wave', x, HEIGHT, z, 0.9 * f.size, f.color, 0.24);
-        else if (f.model === 'lance') this.marks.face('wave', x, HEIGHT, z, 0.75 * f.size, f.color, 0.22);
+        if (axe) this.marks.ground('slash', x, y - 0.4, z, 1.7 * f.size, f.color, 0.26);
+        else if (f.model === 'orb') this.marks.face('wave', x, y, z, 0.9 * f.size, f.color, 0.24);
+        else if (f.model === 'lance') this.marks.face('wave', x, y, z, 0.75 * f.size, f.color, 0.22);
       }
     }
   }

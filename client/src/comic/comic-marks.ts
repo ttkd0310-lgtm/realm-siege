@@ -1,5 +1,6 @@
 // Drawn marks of a fight: slashes, stabs, claw lines, impact stars, clouds and bolts, each with
-// an ink edge, a colour and a white core. All of them share one instanced quad and one draw call.
+// an ink edge, a colour and a white core. All of them share one instanced mesh and one draw call.
+import { elevation, heightShader, surfaceY } from './terrain.ts';
 import {
   DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, type Color, type Scene,
 } from 'three';
@@ -14,8 +15,15 @@ const FLAT = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2
 
 const material = (): ShaderMaterial => new ShaderMaterial({
   transparent: true, depthWrite: false, side: DoubleSide,
-  vertexShader: `attribute vec3 tint; attribute vec3 info; varying vec2 vP; varying vec3 vTint; varying vec3 vInfo;
-void main() { vP = position.xy; vTint = tint; vInfo = info; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }`,
+  uniforms: { uElevation: { value: elevation } },
+  vertexShader: `${heightShader}
+attribute vec3 tint; attribute vec3 info; varying vec2 vP; varying vec3 vTint; varying vec3 vInfo;
+void main() {
+  vP = position.xy; vTint = tint; vInfo = info;
+  vec4 p = instanceMatrix * vec4(position, 1.);
+  if (info.z < 0.) { p.y += surface(p.xz); vInfo.z = -info.z - 1.; }
+  gl_Position = projectionMatrix * modelViewMatrix * p;
+}`,
   // v is how deep a point lies inside the shape: 0 on its edge, 1 in its middle.
   fragmentShader: `varying vec2 vP; varying vec3 vTint; varying vec3 vInfo;
 float tri(float x) { return abs(fract(x) * 2. - 1.); }
@@ -82,7 +90,7 @@ export class ComicMarks {
   private side = new Vector3();
 
   constructor(scene: Scene) {
-    const geo = new PlaneGeometry(2, 2);
+    const geo = new PlaneGeometry(2, 2, 7, 7);
     geo.setAttribute('tint', this.tint);
     geo.setAttribute('info', this.info);
     this.mesh = new InstancedMesh(geo, material(), MAX);
@@ -112,7 +120,11 @@ export class ComicMarks {
 
   /** Flat on the ground. */
   ground(shape: Shape, x: number, y: number, z: number, size: number, color: number, life: number, delay = 0): void {
-    this.add(shape, x, y + 0.22, z, size, size, color, life, delay)?.q.copy(FLAT);
+    const k = this.add(shape, x, y - surfaceY(x, z) + 0.22, z, size, size, color, life, delay);
+    if (k) {
+      k.q.copy(FLAT);
+      k.seed = -1 - k.seed; // Sign flags a projected mark without a second instance buffer.
+    }
   }
 
   /** Turned to the viewer and drawn a little in front of the body it is on. */

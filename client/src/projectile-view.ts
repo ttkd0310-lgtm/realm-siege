@@ -1,5 +1,6 @@
 // Everything a common attack shows: the mark of a blow, the missile of a shot, and what both
 // leave where they land. Purely cosmetic: the server has already applied the damage.
+import { surfaceY } from './comic/terrain.ts';
 import {
   AdditiveBlending, Color, ConeGeometry, DynamicDrawUsage, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Scene, Vector3, type BufferGeometry,
 } from 'three';
@@ -162,7 +163,7 @@ export class ProjectileView {
     const [shape, size, life] = s.look.hit;
     m.face(shape, s.x2, s.y2, s.z2, size * k, s.color, life);
     if (s.splash > 0) {
-      m.ground('wave', s.x2, Math.max(0, s.y2 - 1.4), s.z2, s.splash * 1.05, s.color, 0.4);
+      m.ground('wave', s.x2, Math.max(surfaceY(s.x2, s.z2), s.y2 - 1.4), s.z2, s.splash * 1.05, s.color, 0.4);
       m.face('puff', s.x2, s.y2 + 0.3, s.z2, s.splash * 0.42, s.color, 0.45, 0.05);
     }
   }
@@ -181,9 +182,10 @@ export class ProjectileView {
     }
 
     for (const { x, z } of landings) {
-      this.marks.ground('wave', x, 0, z, 1.5, 0xe8d4a8, 0.4);
-      this.marks.face('puff', x - 0.6, 0.5, z, 0.6, 0xd9c4a0, 0.5);
-      this.marks.face('puff', x + 0.6, 0.45, z + 0.3, 0.5, 0xd9c4a0, 0.5, 0.05);
+      const y = surfaceY(x, z);
+      this.marks.ground('wave', x, y, z, 1.5, 0xe8d4a8, 0.4);
+      this.marks.face('puff', x - 0.6, y + 0.5, z, 0.6, 0xd9c4a0, 0.5);
+      this.marks.face('puff', x + 0.6, y + 0.45, z + 0.3, 0.5, 0xd9c4a0, 0.5, 0.05);
     }
     landings.length = 0;
     this.wings.update();
@@ -201,7 +203,10 @@ export class ProjectileView {
       }
       if (sh.age < 0) continue;
       const t = Math.min(1, sh.age / sh.life);
-      const lift = (k: number) => sh.y1 + (sh.y2 - sh.y1) * k + Math.sin(k * Math.PI) * sh.arc;
+      const lift = (k: number) => Math.max(
+        sh.y1 + (sh.y2 - sh.y1) * k + Math.sin(k * Math.PI) * sh.arc,
+        surfaceY(sh.x1 + (sh.x2 - sh.x1) * k, sh.z1 + (sh.z2 - sh.z1) * k) + 0.18,
+      );
       this.p.set(sh.x1 + (sh.x2 - sh.x1) * t, lift(t), sh.z1 + (sh.z2 - sh.z1) * t);
       const t2 = t + 0.05;
       this.d.set(sh.x1 + (sh.x2 - sh.x1) * t2, lift(t2), sh.z1 + (sh.z2 - sh.z1) * t2).sub(this.p).normalize();

@@ -1,5 +1,6 @@
 // The big moments: rune circles under every cast, honeycomb wards, and the hero ultimates,
 // where something enormous comes down out of the sky.
+import { elevation, heightShader, surfaceY } from './terrain.ts';
 import {
   AdditiveBlending, BufferAttribute, CanvasTexture, Color, CylinderGeometry, DoubleSide, Euler, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, PlaneGeometry,
   Quaternion, RingGeometry, ShaderMaterial, TorusGeometry, Vector3, type BufferGeometry, type Scene,
@@ -203,8 +204,15 @@ function runeTexture(): CanvasTexture {
 }
 /** The circle lies on the ground like a drawing: ink edge, flat colour, white core and a thin wash inside. */
 const circleMaterial = (): ShaderMaterial => new ShaderMaterial({
-  transparent: true, depthWrite: false, side: DoubleSide, uniforms: { uRunes: { value: runeTexture() } },
-  vertexShader: 'attribute vec3 tint; attribute float fade; varying vec2 vUv; varying vec3 vTint; varying float vFade; void main() { vUv = uv; vTint = tint; vFade = fade; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
+  transparent: true, depthWrite: false, side: DoubleSide, uniforms: { uElevation: { value: elevation }, uRunes: { value: runeTexture() } },
+  vertexShader: `${heightShader}
+    attribute vec3 tint; attribute float fade; varying vec2 vUv; varying vec3 vTint; varying float vFade;
+    void main() {
+      vUv = uv; vTint = tint; vFade = fade;
+      vec4 p = instanceMatrix * vec4(position, 1.);
+      p.y += surface(p.xz);
+      gl_Position = projectionMatrix * modelViewMatrix * p;
+    }`,
   fragmentShader: `uniform sampler2D uRunes; varying vec2 vUv; varying vec3 vTint; varying float vFade;
 void main() {
   vec3 pen = texture2D(uRunes, vUv).rgb;
@@ -289,7 +297,7 @@ export class EpicEffects {
 
   constructor(scene: Scene) {
     this.scene = scene;
-    this.circleGlow = new GlowBatch(scene, new PlaneGeometry(2, 2).rotateX(-Math.PI / 2), circleMaterial(), MAX_CIRCLES, { fade: 1 });
+    this.circleGlow = new GlowBatch(scene, new PlaneGeometry(2, 2, 18, 18).rotateX(-Math.PI / 2), circleMaterial(), MAX_CIRCLES, { fade: 1 });
     this.haloGlow = new GlowBatch(scene, new RingGeometry(0.93, 1, 48).rotateX(-Math.PI / 2), new MeshBasicMaterial({ ...additive, fog: false }), 24);
     this.columnGlow = new GlowBatch(scene, new CylinderGeometry(1, 0.8, 1, 28, 1, true).translate(0, 0.5, 0), columnMaterial(), MAX_COLUMNS, {}, 3);
     this.wardGlow = new GlowBatch(scene, wardGeometry(), wardMaterial(), MAX_WARDS, { wardHit: 4, wardGrow: 1, fade: 1 }, 4);
@@ -326,7 +334,7 @@ export class EpicEffects {
 
   private descend(omen: Omen, x: number, z: number, radius: number): void {
     const root = new Group();
-    root.position.set(x, 0, z);
+    root.position.set(x, surfaceY(x, z), z);
     const column = this.column(x, z, radius * 0.62, 95, omen.color, HOVER + FALL + STAY + FADE, 0.5);
     let relic: Group | null = null;
     if (omen.relic !== 'none') {
@@ -364,7 +372,7 @@ export class EpicEffects {
         const a = Math.random() * Math.PI * 2, y = 0.1 + Math.random() * 0.5, r = Math.sqrt(1 - y * y);
         w.at.set(Math.sin(a) * r, y, Math.cos(a) * r);
       }
-      const i = this.wardGlow.add(this.p.set(w.x, 0, w.z), this.q.identity(), this.s.set(w.radius, w.radius * 0.72, w.radius), w.color, 1);
+      const i = this.wardGlow.add(this.p.set(w.x, surfaceY(w.x, w.z), w.z), this.q.identity(), this.s.set(w.radius, w.radius * 0.72, w.radius), w.color, 1);
       this.wardGlow.set('fade', i, Math.min(1, (w.life - w.age) * 2));
       this.wardGlow.set('wardHit', i, w.at.x, w.at.y, w.at.z, w.hit);
       this.wardGlow.set('wardGrow', i, Math.min(1, w.age * 1.8));
@@ -384,7 +392,7 @@ export class EpicEffects {
         d.relic.scale.setScalar(size);
         HALOS.forEach(([y, r], k) => {
           this.q.setFromEuler(this.e.set(Math.sin(d.age * 2 + k) * 0.25, 0, Math.cos(d.age * 1.7 + k) * 0.25));
-          this.haloGlow.add(this.p.set(d.x, d.relic!.position.y + y * size, d.z), this.q, this.s.setScalar(r * size), d.column.color, 1);
+          this.haloGlow.add(this.p.set(d.x, d.root.position.y + d.relic!.position.y + y * size, d.z), this.q, this.s.setScalar(r * size), d.column.color, 1);
         });
       }
       if (!d.landed && d.age >= HOVER + FALL) {
@@ -398,7 +406,7 @@ export class EpicEffects {
     this.columns = alive(this.columns);
     this.columnGlow.begin();
     for (const c of this.columns) {
-      this.columnGlow.add(this.p.set(c.x, 0, c.z), this.q.identity(), this.s.set(c.radius, c.height, c.radius), c.color, c.strength * Math.min(1, c.age * 2.5) * Math.min(1, (c.life - c.age) / FADE));
+      this.columnGlow.add(this.p.set(c.x, surfaceY(c.x, c.z), c.z), this.q.identity(), this.s.set(c.radius, c.height, c.radius), c.color, c.strength * Math.min(1, c.age * 2.5) * Math.min(1, (c.life - c.age) / FADE));
     }
     this.columnGlow.end();
   }

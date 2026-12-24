@@ -1,5 +1,6 @@
 // Places the rank and file for the crowd pool, which draws them all together, plus
 // instanced HP bars. Beasts, bosses and other jointed models go to the creature renderer.
+import { surfaceY, WATER } from './comic/terrain.ts';
 import {
   Color, DynamicDrawUsage, InstancedMesh, Matrix4, MeshBasicMaterial, PlaneGeometry, Quaternion, Scene, Vector3,
 } from 'three';
@@ -162,7 +163,8 @@ export class UnitRenderer {
       if (face > Math.PI) face -= Math.PI * 2; else if (face < -Math.PI) face += Math.PI * 2;
       // Moves the fighter as well, so it has to come before anything that uses its place.
       const foot = footing(t, def.behavior === 'climber' && !airborne, y, t.prevFacing + face * Math.min(1, alpha), dt, standing), { facing, pitch } = foot;
-      t.y = y = foot.y;
+      const floor = surfaceY(t.x, t.z);
+      t.y = y = foot.y + floor - (!airborne && floor === WATER ? 0.13 : 0);
       const scale = def.scale * VISUAL_SCALE * rankScale(def.cls, packRank(e.level, e.rank));
       const cast = castPose(e.id), blow = cast ? null : strikePose(e.id);
       if (cast) t.y = y += cast.lift * scale;

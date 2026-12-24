@@ -1,6 +1,7 @@
 // The comic look: light falls in flat bands, bodies carry an ink line, and everything
 // that stands on the ground throws a hard shadow. All three share one small walk and
 // strike animation that runs in the vertex shader, so a crowd needs no skeletons.
+import { elevation, heightShader } from './terrain.ts';
 import {
   BackSide, Color, DoubleSide, EqualStencilFunc, IncrementStencilOp, MeshLambertMaterial, ShaderChunk, ShaderMaterial, UniformsLib, UniformsUtils, Vector3,
 } from 'three';
@@ -98,6 +99,7 @@ const PASS_VERTEX = /* glsl */`
 #include <fog_pars_vertex>
 attribute float glow;
 ${ACT_PARS}
+${heightShader}
 uniform vec3 uSun; uniform float uWidth;
 void main() {
   vec3 objectNormal = normal, transformed = position;
@@ -121,8 +123,10 @@ void main() {
   // Joined models have no place of their own, so there each corner speaks for itself.
   vec2 spot = abs(dot(M[3].xz, M[3].xz) < .01 ? world.xz : M[3].xz);
   float base = M[3].y, floorY = base > 1.2 && base < ${(WALL_HEIGHT + 1.2).toFixed(1)} && abs(max(spot.x, spot.y) - ${CASTLE_HALF.toFixed(1)}) < 3. ? ${WALL_HEIGHT.toFixed(1)} : 0.;
-  world.xz -= uSun.xz / uSun.y * max(world.y - floorY, 0.);
-  world.y = floorY + .14;
+  bool outside = max(abs(world.x), abs(world.z)) > 40.;
+  float localY = outside ? surface(world.xz) : floorY;
+  world.xz -= uSun.xz / uSun.y * max(world.y - localY, 0.);
+  world.y = (outside ? surface(world.xz) : floorY) + .14;
   #endif
   vec4 mvPosition = viewMatrix * world;
   gl_Position = projectionMatrix * mvPosition;
@@ -144,6 +148,7 @@ void main() { gl_FragColor = vec4(uTint, uAlpha);\n#include <colorspace_fragment
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
     }),
   });
+  if (!ink) material.uniforms.uElevation = { value: elevation };
   material.uniforms.uSun = comic.sun;
   material.uniforms.uWidth = { value: width };
   material.uniforms.uTint = ink ? comic.ink : comic.shadow;

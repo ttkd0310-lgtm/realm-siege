@@ -323,7 +323,7 @@ function frame(now: number): void {
   entrance.update(camera.camera);
   endStage.update(dt, camera.camera);
   units.setCameraQuaternion(camera.camera.quaternion);
-  setup.update(dt, night || lobbyView || view?.phase === 'lost');
+  setup.update(dt, night || lobbyView || view?.phase === 'lost', state);
   if (lobbyView) castle.update(SHOWCASE, true);
   else if (view) {
     castle.update(view, night);

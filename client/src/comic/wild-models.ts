@@ -2,6 +2,7 @@
 import { AdditiveBlending, CylinderGeometry, DoubleSide, Group, Mesh, ShaderMaterial } from 'three';
 import type { BufferGeometry } from 'three';
 import { BODY, INK, SHADE } from './comic-shading.ts';
+import { leaf } from './regalia.ts';
 import { Figure, fuse, STILL } from './figure.ts';
 import { block, bone, egg, loft, strand, thorn, turned } from './sculpt.ts';
 
@@ -45,6 +46,13 @@ function torchPoles(f: Figure): void {
 function menace(): Figure {
   const f = new Figure();
   torchPoles(f);
+  // Trail markers are part of the occupied cave, so the reward chest extinguishes them too.
+  for (const z of [6, 11, 16]) for (const s of [-1, 1]) {
+    const x = s * (2.8 - z * 0.049);
+    f.add(bone([x, 0, z], [x, 1.34, z], 0.119, 0.096, 5), WOOD);
+    f.add(loft([[1.18, 0.12], [1.43, 0.273], [1.51, 0.23]], 6).translate(x, 0, z), IRON);
+    f.add(loft([[1.43, 0.16], [1.71, 0.24], [2.2, 0.017, 0.017, 0.12]], 6).translate(x, 0, z), 0x75ff9c, STILL, 1.19);
+  }
   for (const s of [-1, 1]) {
     f.add(turned(egg(0.36, 0.17, 0.12, 7, 3), 0, 0, s * 0.35).translate(s * 0.7, 2.5, -0.35), 0xff5a2a, STILL, 2);
     f.add(loft([[2.85, 0.24], [3.15, 0.32], [3.6, 0.14], [4, 0.01]], 6).translate(s * 3.1, 0, 1.5), 0x74ff8a, STILL, 1.6);
@@ -84,6 +92,7 @@ function songStone(): Figure {
   for (const [y, s] of [[1.42, 1], [1.12, -1], [0.82, 1]] as const) f.add(strand([[0, y, 0.33], [s * 0.13, y + 0.1, 0.33], [s * 0.22, y + 0.02, 0.29]], 0.045, 0.04, 5, 4), RUNE, STILL, 1.6);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + 0.3;
+    f.add(leaf(0.174, 0.82).rotateX(0.81).translate(0, 0.04, 0.57).rotateY(a), i % 2 ? 0x76ffd8 : 0x80ea72, STILL, 0.74);
     f.add(egg(0.2, 0.15, 0.17, 6, 3).translate(Math.sin(a) * 0.95, 0.04, Math.cos(a) * 0.95), 0x8f97a4);
   }
   return f.add(egg(0.75, 0.02, 0.75, 14, 2).translate(0, 0.16, 0), RUNE, STILL, 0.5);

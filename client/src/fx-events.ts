@@ -1,4 +1,5 @@
 // Turns the server's visual event tuples into projectiles, effects, shake and messages.
+import { surfaceY } from './comic/terrain.ts';
 import { STRUCTURE_SPOTS } from '../../shared/castle-layout.ts';
 import { CASTLE_HALF, SIDE_NAMES, WALL_HEIGHT } from '../../shared/game-constants.ts';
 import { ACTORS } from '../../shared/actor-catalog.ts';
@@ -32,7 +33,7 @@ const HEAVY = new Set(['meteor', 'groundSlam', 'fireExplosion', 'boulder', 'ligh
 
 /** Height of a point that sits on the wall line (towers, wall hits) versus the ground. */
 function heightAt(x: number, z: number, onWall: number, onGround: number): number {
-  return Math.abs(Math.max(Math.abs(x), Math.abs(z)) - CASTLE_HALF) < 2 ? onWall : onGround;
+  return Math.abs(Math.max(Math.abs(x), Math.abs(z)) - CASTLE_HALF) < 2 ? onWall : surfaceY(x, z) + onGround;
 }
 
 export function playFxEvents(events: FxEvent[], t: FxTargets): void {
@@ -81,9 +82,9 @@ export function playFxEvents(events: FxEvent[], t: FxTargets): void {
         const [, x1, z1, x2, z2, kind] = ev;
         t.sounds.shot(kind);
         const by = kind < 2 ? t.projectiles.shooterAt(x1, z1) : null;
-        if (kind === 3) t.projectiles.lightning(x1, 1.6, z1, x2, 1.6, z2);
+        if (kind === 3) t.projectiles.lightning(x1, surfaceY(x1, z1) + 1.6, z1, x2, surfaceY(x2, z2) + 1.6, z2);
         else if (by) t.projectiles.fire(attackStyle(by.def), by.def, x1, by.y, z1, x2, heightAt(x2, z2, WALL_HEIGHT * 0.6, 1), z2);
-        else if (kind === 2) t.projectiles.shoot(x1, 3, z1, x2, 0.3, z2, 2);
+        else if (kind === 2) t.projectiles.shoot(x1, surfaceY(x1, z1) + 3, z1, x2, surfaceY(x2, z2) + 0.3, z2, 2);
         else t.projectiles.shoot(x1, heightAt(x1, z1, WALL_HEIGHT + 3, 1.5), z1, x2, heightAt(x2, z2, WALL_HEIGHT * 0.6, 1), z2, kind);
         break;
       }
@@ -91,7 +92,7 @@ export function playFxEvents(events: FxEvent[], t: FxTargets): void {
       case 'd': {
         const [, x, z, scale] = ev;
         t.sounds.death(scale);
-        t.vfx.burst(x, 0, z, scale, 0xd9cdb4, scale >= 3 ? 26 : 5);
+        t.vfx.burst(x, surfaceY(x, z), z, scale, 0xd9cdb4, scale >= 3 ? 26 : 5);
         if (scale >= 3) {
           t.vfx.play('fireExplosion', x, z, scale * 2.2);
           t.camera.addShake(1.3);
