@@ -13,6 +13,8 @@ import { SpatialHash } from './spatial-hash.ts';
 import { STATUS_COUNT, type Building, type Climb, type Entity, type PlayerState, type Structure, type Zone } from './sim-types.ts';
 import { readySkill, type ReadySkill } from '../../shared/sigil-catalog.ts';
 import { difficultyDmg, difficultyHp, monsterDmgScale, monsterHpScale, teamHpScale, type HordeId, type NightEventId } from '../../shared/wave-table.ts';
+import type { StrikeId } from '../../shared/strikes.ts';
+import type { Strike } from './strike-forces.ts';
 import type { Lair } from './wilds.ts';
 import type { Bolt } from './bolts.ts';
 import { modOf, unitStats, type PlayerMods } from './stat-modifiers.ts';
@@ -74,6 +76,15 @@ export class World {
   stones: Array<[x: number, z: number]> = [];
   /** The tree woken by the stones; null until then. */
   ally: Entity | null = null;
+  /** Strike forces of the coming (or current) night, and the measures paid for against them. */
+  strikes: readonly Strike[] = [];
+  readonly preps = new Set<StrikeId>();
+  nextCounter = 0;
+  robbedAt = -99;
+  /** Gold carried off for good over the whole match. */
+  stolen = 0;
+  /** A house has lost a level, so its squad has to be worked out again. */
+  housesChanged = false;
   /** Tonight's twist. */
   event: NightEventId | null = null;
   /** Gold handed to every player per point of monster gold value tonight. */
@@ -185,7 +196,7 @@ export class World {
       tauntBy: null, hurtBy: null, hurtAt: -99, waited: 0, dotSource: null, onWall: standsOnWall(def), home: null, postX: x, postZ: z,
       hasOrder: false, orderX: x, orderZ: z, lifetime: -1, radius: 0.45 * def.scale, casts: 0,
       block: def.block, physRes: def.physRes, magRes: def.magRes, siege: def.siege, flying: def.flying,
-      traits: [], prey: false, trickUsed: false, lifeUsed: false, phase: 0, kneeling: 0, steadyUntil: 0, lair: false,
+      traits: [], prey: false, trickUsed: false, lifeUsed: false, phase: 0, kneeling: 0, steadyUntil: 0, lair: false, strike: null, loot: 0, lootOf: -1,
     };
     this.entities.push(e);
     if (e.team === 1) this.monstersAlive++;

@@ -5,6 +5,7 @@ import { findActor } from '../../shared/actor-catalog.ts';
 import { ELITE_HP, type EliteTrait } from '../../shared/wave-table.ts';
 import { applyStatus, damageStructure, dealDamage, round1 } from './damage.ts';
 import { ST, type Climb, type Entity } from './sim-types.ts';
+import { drumsAwait, scald } from './strike-forces.ts';
 import type { World } from './world.ts';
 
 const HOP_INSIDE = -3;
@@ -38,6 +39,7 @@ export function tickAuras(world: World, e: Entity): void {
   if (aura) {
     const enemies = aura.to === 'enemies';
     world.hash.forEachNear(e.x, e.z, aura.radius, o => {
+      if (enemies && aura.status === 'silence' && world.preps.has('hushers')) return;
       if ((o.team !== e.team) === enemies && o !== e) applyStatus(o, aura.status, aura.seconds, aura.power, e);
     });
   }
@@ -61,6 +63,7 @@ function hopWall(world: World, e: Entity): void {
   [e.x, e.z] = sidePoint(side, Math.max(-27, Math.min(27, tangentOf(side, e.x, e.z))), HOP_INSIDE);
   e.trickUsed = true;
   world.emit(['s', 'boneDust', round1(e.x), round1(e.z), 2]);
+  scald(world, e);
 }
 
 /** A ladder or a kneeling king that lets the horde over the wall. */
@@ -84,7 +87,7 @@ export function wallTrick(world: World, e: Entity): true | [number, number] | nu
   const side = sideFacing(e.x, e.z);
   const t = tangentOf(side, e.x, e.z), out = outwardOf(side, e.x, e.z);
   switch (e.def.behavior) {
-    case 'leaper':
+    case 'leaper': case 'thief':
       if (out > 3) return null;
       hopWall(world, e);
       return true;
@@ -132,7 +135,11 @@ export function wallTrick(world: World, e: Entity): true | [number, number] | nu
 export function burrow(world: World, e: Entity): void {
   e.trickUsed = true;
   const a = world.rng() * Math.PI * 2, d = 11 + world.rng() * 8;
-  const x = round1(Math.cos(a) * d), z = round1(Math.sin(a) * d);
+  let x = round1(Math.cos(a) * d), z = round1(Math.sin(a) * d);
+  // Those sent for the houses come up right beside one.
+  const houses = e.strike === 'moles' ? world.buildings.filter(b => b.alive && b.slot < 0) : [];
+  const house = houses[Math.floor(world.rng() * houses.length)];
+  if (house) { x = round1(house.x + Math.cos(a) * 4); z = round1(house.z + Math.sin(a) * 4); }
   applyStatus(e, 'invuln', BURROW_WARNING, 1, null);
   e.statusTime[ST.root] = BURROW_WARNING;
   world.emit(['s', 'boneDust', round1(e.x), round1(e.z), 3]);
@@ -143,6 +150,7 @@ export function burrow(world: World, e: Entity): void {
     e.z = z;
     world.emit(['s', 'groundSlam', x, z, 3.5]);
     world.hash.forEachNear(x, z, 3.5, o => { if (o.team !== e.team && !o.onWall) dealDamage(world, o, e.dmg, 'phys', e); });
+    drumsAwait(world, e);
   });
 }
 

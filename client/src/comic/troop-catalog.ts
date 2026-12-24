@@ -8,8 +8,9 @@ import { dressSpecialist, makeRankGear } from './rank-details.ts';
 import { Figure } from './figure.ts';
 import { holyCommander } from './holy-commander.ts';
 import { finishHero } from './hero-details.ts';
-import { bomber, demon, gargoyle, ghoul, wraith, zombie } from './horde-models.ts';
+import { bomber, demon, firebat, gargoyle, ghoul, wraith, zombie } from './horde-models.ts';
 import { horse, wolf } from './mounts.ts';
+import { bone, egg } from './sculpt.ts';
 import { flytrap, totem, warEngine } from './summon-models.ts';
 import { banshee, batteringRam, bloater, burrower, headless, ladderBearer, leaper, pallbearer, phylactery, siegeLadder, spider, spitter, stoneThrower, twin } from './war-models.ts';
 import { trooper, type Recipe } from './trooper.ts';
@@ -32,6 +33,17 @@ const riding = (mount: (fig: Figure) => number, recipe: Recipe): Maker => Object
   const fig = new Figure();
   return trooper({ ...recipe, seat: mount(fig) }, fig);
 }, { recipe });
+
+/** A masked runner under a sack bigger than itself. */
+const THIEF: Recipe = { house: 'm', body: 'tunic', cloth: 0x4a3a66, trim: 0xd8a83a, skin: 0xb8a088, head: 'hood', eyes: 0xffe04a, legs: 0x2c2438, right: 'sword', left: 'none', metal: 0xc8d0dc };
+function thief(): Figure {
+  const fig = trooper(THIEF);
+  fig.add(egg(0.42, 0.46, 0.38, 9, 5).translate(0.06, 1.36, -0.5), 0xc08a4a);
+  fig.add(egg(0.15, 0.1, 0.13, 7, 3).translate(0.02, 1.84, -0.42), 0x9a6a34);
+  fig.add(bone([0.02, 1.8, -0.4], [-0.3, 1.32, 0.2], 0.05, 0.05, 5), 0x7a4a24);
+  fig.add(egg(0.2, 0.2, 0.04, 8, 3).translate(0.08, 1.36, -0.88), 0xffcf3a, undefined, 0.6);
+  return fig;
+}
 
 const NAVY = 0x2f4fa8, CREAM = 0xf4ecd8, GOLD = 0xe6b93f, STEEL = 0xc4cddb, BROWN = 0x6b4530, ORC = 0x86a94e, ELF = 0xf3cfa8;
 
@@ -116,6 +128,7 @@ const MODELS: Record<string, Maker> = {
   m_shield: of({ house: 'm', body: 'mail', cloth: 0x3f4654, trim: 0x7a2f34, metal: 0x5d6878, skin: 0xe4dcc4, head: 'skullHelm', shoulders: 'small', right: 'spear', left: 'tower', bulk: 1.1 }),
   m_warlock: of({ house: 'm', body: 'robe', cloth: 0x5a2a78, trim: 0x2a1838, head: 'skullHood', eyes: 0xff6af0, right: 'staffVoid', left: 'orb', glow: 0xff5ae0, shoulders: 'spikes', metal: 0x4a4258 }),
   m_necro: of({ house: 'm', body: 'gown', cloth: 0x2c2440, trim: 0x3f7a5a, head: 'skullHood', eyes: 0x6aff9a, right: 'staffSkull', left: 'book', glow: 0x6aff9a }),
+  m_firebat: firebat, m_thief: Object.assign(thief, { recipe: THIEF }),
   m_ghoul: ghoul, m_zombie: zombie, m_wraith: wraith, m_bomber: bomber, m_gargoyle: gargoyle, m_demon: () => demon(),
   m_pallbearer: pallbearer, m_headless: headless, m_banshee: banshee, m_imp: () => demon(true), m_leaper: leaper, m_twin: twin, m_bloater: bloater,
   m_spider: spider, m_spitter: spitter, m_burrower: burrower, m_ladder: ladderBearer, m_ladderprop: siegeLadder, m_ram: batteringRam,

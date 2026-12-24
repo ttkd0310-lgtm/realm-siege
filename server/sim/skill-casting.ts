@@ -324,6 +324,8 @@ function release(world: World, e: Entity, slot: number, rs: ReadySkill, tx: numb
         enemies(o => { for (const s of BUFF_STATUSES) o.statusTime[ST[s]] = 0; });
         break;
       case 'delay':
+        // The bell drowns out the wailing.
+        if (e.team === 1 && world.preps.has('hushers')) break;
         enemies(o => shiftCooldowns(world, o, op.seconds));
         break;
       case 'refresh':

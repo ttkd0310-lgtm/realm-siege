@@ -12,6 +12,8 @@ export const FLAG_STUNNED = 1 << 6;
 export const FLAG_BUFFED = 1 << 7;
 export const OWNER_MASK = 0b111;
 /** Owner value used for monsters. */
+/** Top bit of the status byte: a thief with somebody's gold on its back. */
+export const STATUS_LOOT = 128;
 export const OWNER_NONE = 7;
 
 export interface SnapshotEntity {

@@ -163,7 +163,7 @@ export function placeBuilding(world: World, p: PlayerState, kind: BuildingKind, 
     id: world.allocBuildingId(), owner: p.id, kind, unit, slot: -1, ...rect, rot: spot.rot, level: 1, hp, maxHp: hp, alive: true,
     side: nearestSide(rect.x, rect.z), pinned: false, stance: 'hold', members: [], refillTimer: 0, attackTimer: 1, spent: cost, reviveNow: true,
     formations: [], clashArmed: true, clashReadyAt: 0, build: unit && unit.cls !== 'giant' ? newBuild(unit.id) : null,
-    mods: p.mods, skills: [], slotReadyAt: [], nights: 0, ralliedOn: 0,
+    mods: p.mods, skills: [], slotReadyAt: [], nights: 0, ralliedOn: 0, razedOn: 0,
   };
   world.buildings.push(b);
   followAttack(world, b);
@@ -195,7 +195,7 @@ export function placeTower(world: World, p: PlayerState, slot: number): Result {
   world.buildings.push({
     id: world.allocBuildingId(), owner: p.id, kind: 'tower', unit: null, slot, x: spot.x, z: spot.z, w: 0, d: 0, rot: 0, level: 1,
     hp: def.hp, maxHp: def.hp, alive: true, side: spot.side, pinned: false, stance: 'hold', members: [], refillTimer: 0, attackTimer: 1,
-    spent: def.cost, reviveNow: false, formations: [], clashArmed: false, clashReadyAt: 0, build: null, mods: emptyMods(), skills: [], slotReadyAt: [], nights: 0, ralliedOn: 0,
+    spent: def.cost, reviveNow: false, formations: [], clashArmed: false, clashReadyAt: 0, build: null, mods: emptyMods(), skills: [], slotReadyAt: [], nights: 0, ralliedOn: 0, razedOn: 0,
   });
   return null;
 }
@@ -243,7 +243,8 @@ export function upgradeWall(world: World, p: PlayerState, side: Side): Result {
 
 /** Removes destroyed buildings from the list once per tick. */
 export function pruneBuildings(world: World): void {
-  let changed = false;
+  let changed = world.housesChanged;
+  world.housesChanged = false;
   for (let i = world.buildings.length - 1; i >= 0; i--) {
     if (!world.buildings[i].alive) { world.buildings.splice(i, 1); changed = true; }
   }
@@ -329,8 +330,8 @@ function fireTower(world: World, b: Building, p: PlayerState): void {
   world.emit(['t', b.x, b.z, round1(target.x), round1(target.z), 0]);
   const dmg = TOWER_STATS.dmg * (0.6 + 0.4 * b.level * b.level) * (1 + modOf(p.mods, 'towerDmg', 'ranged'));
   const { x, z } = target;
-  dealDamage(world, target, dmg * (target.maxHp >= BIG_TARGET_HP ? 1 + ballista : 1), 'phys', null);
-  if (burst > 0) world.hash.forEachNear(x, z, 3, o => { if (o.team === 1 && o !== target) dealDamage(world, o, dmg * burst, 'phys', null); });
+  dealDamage(world, target, dmg * (target.maxHp >= BIG_TARGET_HP ? 1 + ballista : 1), 'phys', null, { by: 'towers' });
+  if (burst > 0) world.hash.forEachNear(x, z, 3, o => { if (o.team === 1 && o !== target) dealDamage(world, o, dmg * burst, 'phys', null, { by: 'towers' }); });
 }
 
 function fireCatapult(world: World, b: Building, p: PlayerState): void {
@@ -348,7 +349,7 @@ function fireCatapult(world: World, b: Building, p: PlayerState): void {
   world.emit(['t', b.x, b.z, round1(x), round1(z), 2]);
   world.hash.forEachNear(x, z, CATAPULT_STATS.splash, o => {
     if (o.team !== 1 || o.flying) return;
-    dealDamage(world, o, CATAPULT_STATS.dmg * b.level, 'phys', null);
+    dealDamage(world, o, CATAPULT_STATS.dmg * b.level, 'phys', null, { by: 'catapults' });
     const fire = modOf(p.mods, 'catapultFire', 'melee');
     if (fire > 0) applyStatus(o, 'dot', 4, CATAPULT_STATS.dmg * b.level * fire);
   });

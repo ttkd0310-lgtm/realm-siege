@@ -80,8 +80,10 @@ export function pickUnitTarget(world: World, e: Entity): Entity | null {
   const sameSide = (o: Entity): boolean => !o.onWall && isInsideCastle(o.x, o.z) === inside;
   if (e.tauntBy?.alive && canTarget(e, e.tauntBy) && (isRanged(e) || isAirborne(e) || sameSide(e.tauntBy))) return e.tauntBy;
 
+  if (behavior === 'burner' || behavior === 'thief') return null;
   if (isAirborne(e) && !isBossKind(e.def)) return best(world, e, FLYER_AGGRO, role, () => true);
   if (inside) {
+    if (e.strike === 'moles') return best(world, e, IN_THE_WAY + e.radius, role, sameSide);
     // Those who came over the wall turn on the shooters up there; the rest fight who is in the yard.
     if (behavior === 'leaper' || behavior === 'climber') return best(world, e, YARD_AGGRO, role, o => o.onWall || sameSide(o));
     const reach = isRanged(e) ? Math.max(e.range + 3, YARD_AGGRO) : YARD_AGGRO;
@@ -105,7 +107,7 @@ export function pickBuilding(world: World, e: Entity): Building | null {
   let pick: Building | null = null;
   let pickD = BUILDING_AGGRO * BUILDING_AGGRO;
   for (const b of world.buildings) {
-    if (!b.alive || b.slot >= 0) continue;
+    if (!b.alive || b.slot >= 0 || b.razedOn === world.night) continue;
     const d = (b.x - e.x) ** 2 + (b.z - e.z) ** 2;
     if (d < pickD) { pick = b; pickD = d; }
   }

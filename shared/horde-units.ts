@@ -46,6 +46,11 @@ export const HORDE_UNITS: ActorSpec[] = [
   { id: 'm_netter', name: 'Thợ săn lưới', cls: M, shape: 'boneArcher', color: 0x8a5a35, scale: 1.2, hp: 280, dmg: 16, range: 20, interval: 1.8, speed: 3.6, gold: 14, reachesWall: true,
     counters: 'Lao của nó với tới quân trên tường, lưới giữ chân thánh thú và tướng: hạ trước tiên',
     skill: skill('Quăng lưới', 10, 'bigTarget', 'roots', 3, [{ op: 'status', to: 'target', status: 'root', seconds: 5 }, { op: 'status', to: 'target', status: 'grounded', seconds: 5 }], { range: 26 }) },
+  // ---- Chỉ đi theo mũi đánh ----
+  { id: 'm_firebat', name: 'Dơi lửa', cls: M, shape: 'gargoyle', color: 0xff7a2f, scale: 0.8, hp: 110, dmg: 22, speed: 8, interval: 1.2, flying: true, gold: 7, behavior: 'burner',
+    counters: 'Bay thẳng vào sân đốt nhà: cung, pháp sư, tháp canh, hoặc lưới bắn chim' },
+  { id: 'm_thief', name: 'Kẻ cướp vàng', cls: M, shape: 'ghoul', color: 0xd8b13a, scale: 0.9, hp: 170, dmg: 12, speed: 6.4, gold: 9, behavior: 'thief',
+    counters: 'Vượt tường lấy vàng rồi chạy: đội cận chiến trong thành, tướng chặn đường ra' },
   // ---- Trùm mới ----
   { id: 'm_broodqueen', name: 'Nữ Hoàng Sâu', cls: M, shape: 'beast', color: 0x8c9a2e, scale: 3.6, hp: 26000, dmg: 190, speed: 3, interval: 1.4, splash: 2.5, range: 3.4,
     physRes: 0.25, block: 8, siege: 2.5, gold: 500, counters: 'Trùm đẻ trứng: dọn sâu con rồi dồn đòn to',
