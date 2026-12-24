@@ -33,6 +33,78 @@ export function patch(g: CanvasRenderingContext2D, x: number, y: number, r: numb
   g.fill();
 }
 
+type Spot = readonly [x: number, z: number];
+/** Footpaths from the places in the corners to the nearest road: start, bend, end. */
+const TRAILS: ReadonlyArray<readonly [Spot, Spot, Spot]> = [
+  [[55, -45], [66, -22], [70, 0]], [[-54, -44], [-70, -24], [-72, 0]], [[-48, 46], [-22, 58], [0, 74]], [[55, 40], [76, 24], [80, 0]],
+];
+/** Ground worn by what stands on it: burnt village, graveyard, old battlefield, farm. The centres follow war-scenery.ts. */
+const PLACES: ReadonlyArray<{ at: Spot; edge: string; fill: string; marks: string }> = [
+  { at: [56, -48], edge: '#668a3c', fill: '#a8905c', marks: '#6f6250' },
+  { at: [-54, -48], edge: '#5c7f40', fill: '#7f8f5e', marks: '#6c7c50' },
+  { at: [-55, 47], edge: '#6b7f3a', fill: '#948053', marks: '#6e5a3f' },
+  { at: [57, 47], edge: '#668a3c', fill: '#b0935a', marks: '#977a48' },
+];
+const PONDS: ReadonlyArray<readonly [x: number, z: number, r: number]> = [[88, -70, 13], [-90, 66, 14], [-86, -84, 9], [84, 82, 10]];
+
+/** Trodden ground under each place, with scorch marks and craters where the siege has been. */
+function paintPlaces(g: CanvasRenderingContext2D): void {
+  PLACES.forEach(({ at: [x, z], edge, fill, marks }, p) => {
+    for (const [grow, color] of [[1.2, edge], [0, fill]] as const) {
+      g.fillStyle = color;
+      for (let i = 0; i < 9; i++) {
+        const a = i * 0.7 + p, r = i === 0 ? 0 : 9 + hash(i, p + 61) * 5;
+        patch(g, x + Math.cos(a) * r, z + Math.sin(a) * r, 7.5 + hash(i, p + 62) * 2.5 + grow, i + p * 20 + 60, 0.9);
+      }
+    }
+    g.fillStyle = marks;
+    for (let i = 0; i < 16; i++) patch(g, x + (hash(i, p + 63) * 2 - 1) * 15, z + (hash(i, p + 64) * 2 - 1) * 13, 0.7 + hash(i, p + 65) * (p === 0 ? 2.6 : 1.3), i + p * 20 + 160, 0.6);
+    if (p !== 2) return;
+    for (let i = 0; i < 6; i++) {
+      const cx = x + (hash(i, 66) * 2 - 1) * 14, cz = z + (hash(i, 67) * 2 - 1) * 12, r = 1.6 + hash(i, 68) * 1.6;
+      g.fillStyle = '#b39c68';
+      patch(g, cx, cz, r * 1.45, i + 260, 0.8);
+      g.fillStyle = '#5b4a38';
+      patch(g, cx + 0.2, cz + 0.2, r, i + 270, 0.8);
+    }
+  });
+}
+
+/** Dark forest floor at the rim, still water, and meadows in flower. */
+function paintWilds(g: CanvasRenderingContext2D): void {
+  for (let i = 0; i < 130; i++) {
+    const r = 8 + hash(i, 71) * 7, reach = MAP_HALF - r * 1.4, a = hash(i, 72) * Math.PI * 2, far = 122 + hash(i, 73) * 50;
+    g.fillStyle = i % 3 ? '#659443' : '#5b8a40';
+    patch(g, Math.max(-reach, Math.min(reach, Math.cos(a) * far)), Math.max(-reach, Math.min(reach, Math.sin(a) * far)), r, i + 300, 0.8);
+  }
+  for (const [x, z, r] of PONDS) {
+    for (const [k, color] of [[1.22, '#5f8c3e'], [1.1, '#c9b27a'], [1, '#2f7fa3'], [0.8, '#48a5c4']] as const) {
+      g.fillStyle = color;
+      patch(g, x, z, r * k, Math.round(r) + 330, 0.72);
+    }
+    g.strokeStyle = '#c4eef2';
+    g.lineWidth = 0.35;
+    g.beginPath();
+    for (let i = 0; i < 4; i++) { const wx = x - r * 0.45 + hash(i, r) * r * 0.6, wz = z + (i - 1.5) * r * 0.2; g.moveTo(wx, wz); g.quadraticCurveTo(wx + 1.2, wz - 0.5, wx + 2.6, wz); }
+    g.stroke();
+  }
+  for (let c = 0; c < 46; c++) {
+    const a = hash(c, 74) * Math.PI * 2, far = 50 + hash(c, 75) * 66, x = Math.cos(a) * far, z = Math.sin(a) * far;
+    if (Math.abs(x) < 11 || Math.abs(z) < 11 || Math.max(Math.abs(x), Math.abs(z)) < CASTLE_HALF + 14) continue;
+    g.fillStyle = '#93c25c';
+    patch(g, x, z, 4.5, c + 350, 0.7);
+    for (let i = 0; i < 22; i++) {
+      const b = hash(i, c + 76) * Math.PI * 2, d = Math.sqrt(hash(i, c + 77)) * 4.2, fx = x + Math.cos(b) * d, fz = z + Math.sin(b) * d * 0.7;
+      g.fillStyle = '#4f7d35';
+      g.fillRect(fx - 0.12, fz, 0.24, 0.55);
+      g.fillStyle = ['#fff6dc', '#ffd84f', '#ef6a50', '#b8a0ec'][c % 4];
+      g.beginPath();
+      g.arc(fx, fz, 0.2 + hash(i, c + 78) * 0.16, 0, 6.3);
+      g.fill();
+    }
+  }
+}
+
 /** Paints grass, trampled earth and the four roads as flat shapes, like a comic background. */
 function paintMap(size: number): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
@@ -48,6 +120,16 @@ function paintMap(size: number): HTMLCanvasElement {
     const r = 5 + hash(i, 21) * 11, reach = MAP_HALF - r * 1.4;
     patch(g, (hash(i, 22) * 2 - 1) * reach, (hash(i, 23) * 2 - 1) * reach, r, i, 0.75);
   }
+  paintWilds(g);
+  paintPlaces(g);
+  const trail = (width: number, color: string): void => {
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    g.lineCap = 'round';
+    g.beginPath();
+    for (const [a, b, c] of TRAILS) { g.moveTo(...a); g.quadraticCurveTo(...b, ...c); }
+    g.stroke();
+  };
   // Roads leave every gate and wander a little on the way to the woods.
   const road = (width: number, color: string): void => {
     g.strokeStyle = color;
@@ -72,10 +154,13 @@ function paintMap(size: number): HTMLCanvasElement {
       patch(g, x, y, 5.2 + hash(i, 32) * 2.4 + grow, i + 400);
     }
   };
+  trail(4.6, '#6a8c40');
   road(ROAD_WIDTH + 2.6, '#6a8c40');
   churn(1.1, '#6a8c40');
+  trail(3.2, '#b3915e');
   road(ROAD_WIDTH + 1, '#b3915e');
   churn(0, '#a8875a');
+  trail(1.5, '#c3a270');
   road(ROAD_WIDTH - 2, '#c3a270');
   for (let i = 0; i < 90; i++) {
     const a = hash(i, 41) * Math.PI * 2, r = CASTLE_HALF + 6 + hash(i, 42) * 9;

@@ -96,16 +96,23 @@ export const GOLD_PER_NIGHT = [260, 340, 440, 560, 700, 840, 980, 1120, 1280, 14
 
 // ---- Difficulty: every step keeps the ones before it ----
 export const DIFFICULTIES: ReadonlyArray<{ name: string; desc: string }> = [
-  { name: 'Tập sự', desc: 'Luật cơ bản. Thua đêm nào được đánh lại đêm đó, tối đa 3 lần mỗi trận.' },
-  { name: 'Dũng sĩ', desc: 'Quái nhiều máu hơn 15%. Chỉ được đánh lại 1 đêm.' },
-  { name: 'Kỳ cựu', desc: 'Mỗi đêm từ đêm 3 thêm một tinh anh.' },
-  { name: 'Anh hùng', desc: 'Đêm có trùm cũng có biến cố.' },
-  { name: 'Huyền thoại', desc: 'Chính điện không tự sửa mỗi sáng.' },
-  { name: 'Ác mộng', desc: 'Quái nhiều máu hơn 40% và đánh đau hơn 20%.' },
+  { name: 'Tập sự', desc: 'Quái yếu ở nửa đầu trận. Thua đêm nào được đánh lại đêm đó với quái yếu hơn, tối đa 3 lần.' },
+  { name: 'Dũng sĩ', desc: 'Quái nhiều máu hơn 25% ngay từ đêm đầu. Chỉ được đánh lại 1 đêm.' },
+  { name: 'Kỳ cựu', desc: 'Quái nhiều máu hơn 60%. Mỗi đêm từ đêm 3 thêm một tinh anh.' },
+  { name: 'Anh hùng', desc: 'Quái nhiều máu gấp đôi. Đêm có trùm cũng có biến cố.' },
+  { name: 'Huyền thoại', desc: 'Quái nhiều máu gấp 2,4 lần. Chính điện không tự sửa mỗi sáng.' },
+  { name: 'Ác mộng', desc: 'Quái nhiều máu gấp ba và đánh đau gần gấp đôi.' },
 ];
 /** How often a lost night may be fought again, so that one bad night does not end an evening. */
 export const retriesFor = (level: number): number => (level === 0 ? 3 : level === 1 ? 1 : 0);
-export const difficultyHp = (level: number): number => (level >= 5 ? 1.4 : level >= 1 ? 1.15 : 1);
+const LEVEL_HP = [1, 1.25, 1.6, 2, 2.4, 3], LEVEL_DMG = [1, 1.1, 1.3, 1.45, 1.6, 1.8];
+/** The first difficulty starts gently, so that a newcomer who misses half of what the game offers still sees the later nights. */
+const GENTLE = [0.5, 0.5, 0.5, 0.55, 0.6, 0.7, 0.8, 0.9, 1, 1];
+const gentle = (level: number, night: number): number => (level === 0 ? GENTLE[Math.max(0, Math.min(GENTLE.length, night) - 1)] : 1);
+export const difficultyHp = (level: number, night: number): number => LEVEL_HP[level] * gentle(level, night);
+export const difficultyDmg = (level: number, night: number): number => LEVEL_DMG[level] * gentle(level, night);
+/** Each further try at the same night meets a horde this much weaker. */
+export const RETRY_EASE = 0.8;
 
 // ---- Night events ----
 export type NightEventId = 'iron' | 'blue_moon' | 'wings' | 'fog' | 'tunnels' | 'hunt';

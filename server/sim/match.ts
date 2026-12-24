@@ -21,7 +21,7 @@ import { emptyMods, modOf, squadSize } from './stat-modifiers.ts';
 import { slotCooldown } from './skill-casting.ts';
 import { AGES, ageOf, beastStage } from '../../shared/ages.ts';
 import { isBossKind } from '../../shared/actor-catalog.ts';
-import { GOLD_PER_NIGHT, retriesFor } from '../../shared/wave-table.ts';
+import { GOLD_PER_NIGHT, RETRY_EASE, retriesFor } from '../../shared/wave-table.ts';
 import { dropChest, morningRerolls, refreshOffer } from './squad-growth.ts';
 import { closeLog, openLog } from './night-report.ts';
 import { tickMoat } from './tech-rules.ts';
@@ -107,6 +107,7 @@ export class Match {
     const w = this.world, keepAtDawn = w.keepHp;
     w.phase = 'day';
     w.night = night;
+    w.retryEase = again ? w.retryEase * RETRY_EASE : 1;
     this.dayTimer = night === 1 ? FIRST_DAY_SECONDS : DAY_SECONDS + (LAIR_NIGHTS.includes(night) ? LAIR_DAY_SECONDS : 0);
     if (night > 1 || again) {
       // Nobody goes without: a night whose elite was never slain still leaves its chest.
@@ -145,7 +146,7 @@ export class Match {
     w.nightValue = Math.max(1, this.director.goldValue);
     w.xpPerValue = CARDS_PER_NIGHT[night - 1] / Math.max(1, this.director.goldValue);
     if (!again && night > 1 && ageOf(night) > ageOf(night - 1)) w.emit(['a', `Thời đại mới: ${AGES[ageOf(night)].name}!`]);
-    w.emit(['a', again ? `Đánh lại đêm ${night}. Lần này chuẩn bị kỹ hơn!` : night === 1 ? 'Bình minh. Dựng quân trước khi đêm xuống!' : `Đã qua đêm ${night - 1}. Chuẩn bị cho đêm ${night}!`]);
+    w.emit(['a', again ? `Đánh lại đêm ${night}. Lần này quái yếu hơn, hãy dùng hết vàng và thẻ!` : night === 1 ? 'Bình minh. Dựng quân trước khi đêm xuống!' : `Đã qua đêm ${night - 1}. Chuẩn bị cho đêm ${night}!`]);
   }
 
   private beginNight(): void {

@@ -6,7 +6,7 @@ import { sidePoint } from '../../shared/castle-layout.ts';
 import { SIDE_NAMES, SPAWN_RADIUS, CASTLE_HALF, type Side } from '../../shared/game-constants.ts';
 import type { ForecastView } from '../../shared/protocol.ts';
 import {
-  bossHpScale, difficultyHp, ELITE_TRAITS, elitesFor, eliteTraitCount, HORDE_IDS, hordeScale, NIGHT_EVENTS, waveFor, type EliteTrait, type HordeId, type NightEventId,
+  bossHpScale, ELITE_TRAITS, elitesFor, eliteTraitCount, HORDE_IDS, hordeScale, NIGHT_EVENTS, waveFor, type EliteTrait, type HordeId, type NightEventId,
 } from '../../shared/wave-table.ts';
 import { makeElite } from './monster-tricks.ts';
 import type { Entity } from './sim-types.ts';
@@ -131,7 +131,7 @@ export class WaveDirector {
     if (this.bosses.length > 0 && this.bossTimer <= 0 && this.queue.length <= this.total * 0.6) {
       const boss = this.bosses.shift()!;
       const side = this.pickSide(world);
-      this.place(world, boss, side, (world.rng() - 0.5) * 30, bossHpScale(world.night, world.players.length) * difficultyHp(world.difficulty));
+      this.place(world, boss, side, (world.rng() - 0.5) * 30, bossHpScale(world.night, world.players.length) * world.levelHp).dmg *= world.levelDmg;
       this.bossTimer = BOSS_GAP;
       world.emit(['a', `${boss.name} xuất hiện ở mặt ${SIDE_NAMES[side]}!`]);
     }

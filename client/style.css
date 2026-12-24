@@ -123,7 +123,8 @@ button small { display: block; font-size: 11px; font-weight: 600; opacity: .8; }
 #players .kills { font-weight: 800; font-variant-numeric: tabular-nums; }
 #players .away { opacity: .5; }
 #toasts, #errors { display: flex; flex-direction: column; gap: 5px; pointer-events: none !important; }
-#toasts { align-items: flex-start; }
+/* News stands beside the column, so it never squeezes the forecast. */
+#toasts { position: absolute; top: 72px; left: calc(100% + 10px); width: max-content; max-width: 205px; align-items: flex-start; }
 .toast { padding: 5px 12px; font-weight: 600; font-size: 13px; background: var(--bg); border: 2.5px solid var(--ink); border-radius: 9px; box-shadow: var(--drop); animation: toast 4s forwards; }
 .toast.error { background: #b23a2c; color: #fff; animation: toast 4s forwards, refuse .3s; }
 @keyframes toast { 0% { opacity: 0; } 5%, 85% { opacity: 1; } 100% { opacity: 0; } }
@@ -182,6 +183,19 @@ select { font: inherit; font-weight: 700; padding: 5px 8px; width: 100%; backgro
 .empty-note { display: flex; align-items: center; gap: 10px; color: var(--dim); font-weight: 600; }
 .empty-note .ico { width: 44px; height: 44px; }
 
+/* While houses are being placed the yard matters more than the skills. */
+#deck:has(> #buildbar:not(.folded)) #skillbar { zoom: .72; }
+
+/* ---------------------------------------------------------------- The big panels: gilded frame, cloth header that stays put */
+#ui > #tech, #ui > #notebook, #ui > #hero-sheet, #card-table, #end .box, #ui > #dawn { border-color: var(--ink); background: var(--bg);
+  box-shadow: 0 0 0 3px #c98d24, 0 0 0 6px var(--ink), 0 12px 0 4px rgba(10, 5, 16, .55); }
+#ui::before { content: ''; position: absolute; inset: 0; z-index: 17; pointer-events: none; background: rgba(12, 6, 20, .58); opacity: 0; transition: opacity .16s; }
+#ui:has(> #tech:not([hidden]), > #notebook:not([hidden]), > #hero-sheet:not([hidden]), #card-table:not([hidden]))::before { opacity: 1; }
+#ui .table-head, #ui .notebook-head { position: sticky; top: -18px; z-index: 5; margin: -18px -22px 14px; padding: 13px 22px 12px;
+  background: linear-gradient(#5b2a68, #41204f); border-bottom: 3px solid var(--ink); box-shadow: inset 0 -3px 0 #c98d24, inset 0 2px 0 rgba(255, 255, 255, .12); }
+#ui .table-head .dim, #ui .notebook-head .dim { color: #dccbe6; }
+#ui #hero-sheet .table-head { top: -16px; margin-top: -16px; }
+
 /* ---------------------------------------------------------------- Battle: the selected building */
 #selection { position: absolute; top: 118px; right: 8px; width: 286px; padding: 11px 13px; max-height: calc(100vh - 290px); overflow-y: auto; }
 .sel-head { display: flex; gap: 10px; align-items: center; margin-bottom: 7px; }
@@ -231,6 +245,8 @@ select { font: inherit; font-weight: 700; padding: 5px 8px; width: 100%; backgro
 @media (max-width: 1080px) {
   #top { left: 206px; transform: none; gap: 8px; }
   #phase .ico, #keep .ico { display: none; }
+  #ui #xpbar { top: 66px; }
+  #perf { top: 122px; }
   .factions { grid-template-columns: repeat(2, 1fr); row-gap: 82px; }
 }
 @media (max-height: 720px) {

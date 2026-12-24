@@ -90,10 +90,15 @@ export interface SquadRef { id: number; unit: ActorDef; level: number; build: Sq
 /** Every card that could help a squad right now. */
 export function cardsFor(s: SquadRef): Card[] {
   const cards: Card[] = [];
+  const school = schoolOf(s.unit.id), keys = school?.advanced.map(a => a.catalyst) ?? [];
   s.build.slots.forEach((slot, i) => {
+    // The last mark of the main skill is kept for one that opens an advanced job, or the squad could never rise.
+    // It is offered even while the tech tree still withholds that mark.
+    const last = i === 0 && s.build.tier <= 1 && slot.sigils.length === s.rules.mainSigils - 1 && !keys.some(k => slot.sigils.includes(k));
+    if (last && !school) return;
     if (slot.sigils.length >= (i === 0 ? s.rules.mainSigils : MAX_SIGILS) || (i > 0 && slot.evo !== undefined)) return;
-    for (const sigil of SIGILS) if (s.rules.sigils.has(sigil.id) && !slot.sigils.includes(sigil.id)) cards.push({ t: 'sigil', squad: s.id, slot: i, sigil: sigil.id });
-    if (i === 0 && schoolOf(s.unit.id) && !slot.sigils.includes('own')) cards.push({ t: 'sigil', squad: s.id, slot: 0, sigil: 'own' });
+    for (const sigil of SIGILS) if ((last ? keys.includes(sigil.id) : s.rules.sigils.has(sigil.id)) && !slot.sigils.includes(sigil.id)) cards.push({ t: 'sigil', squad: s.id, slot: i, sigil: sigil.id });
+    if (i === 0 && !last && school && !slot.sigils.includes('own')) cards.push({ t: 'sigil', squad: s.id, slot: 0, sigil: 'own' });
   });
   if (learnedSlots(s.build).length < slotLimit(s.level, s.rules)) {
     const known = new Set(s.build.slots.map(x => x.source));

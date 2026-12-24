@@ -12,7 +12,7 @@ import { formationBonus } from './formation-effects.ts';
 import { SpatialHash } from './spatial-hash.ts';
 import { STATUS_COUNT, type Building, type Climb, type Entity, type PlayerState, type Structure, type Zone } from './sim-types.ts';
 import { readySkill, type ReadySkill } from '../../shared/sigil-catalog.ts';
-import { difficultyHp, monsterDmgScale, monsterHpScale, teamHpScale, type HordeId, type NightEventId } from '../../shared/wave-table.ts';
+import { difficultyDmg, difficultyHp, monsterDmgScale, monsterHpScale, teamHpScale, type HordeId, type NightEventId } from '../../shared/wave-table.ts';
 import type { Lair } from './wilds.ts';
 import type { Bolt } from './bolts.ts';
 import { modOf, unitStats, type PlayerMods } from './stat-modifiers.ts';
@@ -97,8 +97,16 @@ export class World {
     }
   }
 
-  get monsterHp(): number { return monsterHpScale(this.night) * difficultyHp(this.difficulty) * teamHpScale(this.players.length); }
-  get monsterDmg(): number { return monsterDmgScale(this.night) * (this.difficulty >= 5 ? 1.2 : 1); }
+  /** When the keep was last struck, and when its alarm last rang. */
+  keepHitAt = -99;
+  keepAlarmAt = -99;
+  /** Below 1 while a lost night is being fought again. */
+  retryEase = 1;
+  get monsterHp(): number { return monsterHpScale(this.night) * this.levelHp * teamHpScale(this.players.length); }
+  get monsterDmg(): number { return monsterDmgScale(this.night) * this.levelDmg; }
+  /** What the difficulty and earlier defeats make of any monster, bosses included. */
+  get levelHp(): number { return difficultyHp(this.difficulty, this.night) * this.retryEase; }
+  get levelDmg(): number { return difficultyDmg(this.difficulty, this.night) * this.retryEase; }
   /** Fog shortens the reach of everyone on the walls, but only while the night lasts. */
   /** Sides the coming (or current) night attacks. */
   attackSides: readonly Side[] = [];

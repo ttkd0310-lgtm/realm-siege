@@ -46,6 +46,28 @@
 .build-card .loss { font-size: 13px; color: #ff9d8f; margin-top: 3px; }
 .build-card .hint { font-size: 12px; margin-top: 7px; }
 .build-card .key { position: absolute; bottom: -10px; left: 50%; margin-left: -15px; width: 30px; border: 2.5px solid var(--ink); border-radius: 9px; background: #fff6e3; color: #2a1503; font-weight: 900; }
+.chest-list:empty::before { content: 'Chưa có đội nào để lên nghề. Hãy dựng một đội trước, hoặc đổi rương lấy thẻ.'; grid-column: 1 / -1; padding: 16px; color: var(--dim); text-align: center; border: 2px dashed var(--rim); border-radius: 11px; }
+/* A rare card: gold rim, and a gleam that passes over it. */
+.build-card.rare { box-shadow: 0 0 0 3px var(--gold), 0 7px 0 3px rgba(10, 5, 16, .55); }
+.build-card.rare::after { content: ''; position: absolute; inset: 0; border-radius: 11px; pointer-events: none; background: linear-gradient(115deg, transparent 42%, rgba(255, 240, 190, .55) 50%, transparent 58%) 100% 0/300% 100% no-repeat; animation: gleam 2.8s .5s ease-in-out infinite; }
+@keyframes gleam { 0% { background-position: 100% 0; } 45%, 100% { background-position: 0 0; } }
+#card-table .head-pic { width: 58px; height: 58px; margin: -4px 0; animation: star-pop .45s backwards; }
+#card-table .table-head > div { flex: 1; }
+
+/* The reward show */
+#reward { position: absolute; left: 50%; bottom: 26px; z-index: 27; width: 420px; margin-left: -210px; display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none; }
+#reward b { position: relative; font-family: var(--head); font-size: 24px; line-height: 1.1; color: var(--gold); -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; animation: arrive .3s .08s backwards; }
+#reward > span { position: relative; margin-top: 4px; padding: 2px 14px; font-size: 13.5px; font-weight: 700; background: var(--bg); border: 2.5px solid var(--ink); border-radius: 9px; animation: arrive .3s .16s backwards; }
+.reward-pic { position: relative; width: 84px; height: 84px; }
+.reward-pic .ico, .reward-pic .pic { position: absolute; inset: 0; width: 100%; height: 100%; animation: star-pop .5s backwards; }
+.reward-pic i { position: absolute; inset: -58px; background: repeating-conic-gradient(#ffd34d 0 10deg, transparent 10deg 24deg); -webkit-mask: radial-gradient(circle, #000 28%, transparent 68%); mask: radial-gradient(circle, #000 28%, transparent 68%); animation: rays 9s linear infinite, arrive .35s backwards; }
+@keyframes rays { to { rotate: 360deg; } }
+#reward.grand { bottom: auto; top: 20%; width: 640px; margin-left: -320px; }
+#reward.grand .reward-pic { width: 210px; height: 210px; }
+#reward.grand .reward-pic i { inset: -130px; }
+#reward.grand b { margin-top: 6px; font-size: 52px; -webkit-text-stroke-width: 11px; text-shadow: 0 6px 0 rgba(10, 5, 16, .7); }
+#reward.grand > span { margin-top: 10px; font-size: 17px; }
+
 .table-foot { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; margin-top: 20px; }
 .table-foot button { font-size: 13px; }
 .chest-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px; }
@@ -102,35 +124,53 @@
 .points { font-weight: 700; white-space: nowrap; }
 .points .ico { width: 32px; height: 32px; }
 .points b { font-size: 22px; margin-left: 5px; }
-.branches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
-.branch h4 { margin: 0 0 4px; text-align: center; font-size: 16px; }
-.tier-label { font-size: 11px; font-weight: 700; color: var(--dim); margin: 6px 0 3px; }
-.tier.choice { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.node { position: relative; display: flex; gap: 8px; align-items: center; min-height: 58px; padding: 6px 8px; border: 2.5px solid var(--ink); border-radius: 10px; background: #372c49; font-size: 11.8px; line-height: 1.25; }
+/* One grid for all branches: a tier is one row, and a cord runs down each branch, golden as far as it is learned. */
+.branches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 14px; min-width: 860px; }
+.branches h4 { margin: 0; text-align: center; font-size: 17px; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
+.tier-label { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; height: 22px; font-size: 11.5px; font-weight: 700; color: var(--dim); }
+.tier-label::before, .tier-label::after { content: ''; flex: 1; height: 2px; border-radius: 1px; background: var(--rim); opacity: .55; }
+.tier { position: relative; display: grid; gap: 6px; }
+.tier.choice { grid-template-columns: 1fr 1fr; }
+.tier:not(.first)::before { content: ''; position: absolute; left: 50%; bottom: 100%; width: 8px; height: 22px; margin-left: -4px; background: #6b5d80; border: solid var(--ink); border-width: 0 2px; z-index: 1; }
+.tier.fed::before { background: var(--gold); }
+.node { position: relative; display: flex; gap: 8px; align-items: center; min-height: 58px; padding: 6px 8px; border: 2.5px solid var(--ink); border-radius: 10px; background: #40345a; font-size: 11.8px; line-height: 1.25; }
 .node .ico:not(.tag .ico), .node .pic { width: 40px; height: 40px; }
 .node b { display: block; font-size: 13px; padding-right: 30px; }
 .node .tag { position: absolute; top: 4px; right: 7px; font-weight: 800; font-size: 11.5px; }
 .node .tag .ico { width: 15px; height: 15px; margin-right: 2px; }
-.tier.choice .node { flex-direction: column; text-align: center; padding-top: 10px; }
+.tier.choice .node { flex-direction: column; gap: 3px; text-align: center; padding-top: 8px; }
+.tier.choice .node .ico:not(.tag .ico), .tier.choice .node .pic { width: 34px; height: 34px; }
 .tier.choice .node b { padding: 0; }
 .node.unlock { background: #5a4214; }
 .node.doctrine { background: #7a2f1c; }
 .node.owned { background: #2c7a45; }
 .node.open { cursor: pointer; box-shadow: 0 0 0 2.5px var(--gold); }
 .node.open:hover { filter: brightness(1.18); }
-.node.closed { opacity: .62; }
-.node.barred { opacity: .32; }
+.node.closed { background: color-mix(in srgb, var(--tone, #40345a) 45%, var(--bg-deep)); color: #cfc3da; }
+.node.closed.unlock { --tone: #5a4214; }
+.node.closed.doctrine { --tone: #7a2f1c; }
+.node.closed .ico:not(.tag .ico), .node.closed .pic { filter: saturate(.55) brightness(.82); }
+.node.barred { opacity: .38; }
 .node.barred .tag { position: static; }
 
 /* Notebook */
 #notebook { width: min(1120px, 96vw); z-index: 21; }
+.notebook-head .count { width: 240px; margin-top: 5px; }
+.notebook-head .count .fill { background: linear-gradient(#ffe08a 45%, #e0a11e 46%); }
+#notebook .row button { border-bottom-width: 3px; }
+#notebook .row button.on { background: color-mix(in srgb, var(--accent) 70%, #2a2238); box-shadow: inset 0 0 0 2px var(--gold); }
 .entries { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 9px; }
-.entry { padding: 7px 11px 9px; border: 2.5px solid var(--ink); border-radius: 11px; background: var(--bg-deep); font-size: 12.5px; }
-.entry .pics { display: flex; align-items: center; gap: 2px; margin-bottom: 3px; }
-.entry .pics .ico { width: 32px; height: 32px; margin-left: auto; }
-.entry > b { font-size: 14.5px; }
-.entry:not(.known) .pic { filter: saturate(.7) brightness(.85); }
+.entry { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; align-content: center; align-items: center; min-height: 82px; padding: 7px 10px 7px 8px; border: 2.5px solid var(--ink); border-radius: 11px; background: var(--bg-deep); font-size: 12.5px; }
+.entry .pics { display: flex; }
+.entry .pics .pic { width: 62px; height: 62px; border: 2.5px solid var(--ink); border-radius: 50%; background-color: color-mix(in srgb, var(--accent) 45%, #2a2238); background-size: 94%; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 75%, transparent); }
+.entry .pics .pic + .pic { margin-left: -20px; }
+.entry .pics .ico { position: absolute; right: 6px; top: 6px; width: 20px; height: 20px; }
+.entry.known .pics .ico { width: 30px; height: 30px; }
+.entry b { padding-right: 24px; }
+.entry b { display: block; font-size: 14.5px; line-height: 1.15; }
+.entry:not(.known) .pic { filter: saturate(.45) brightness(.72); }
 .entry.known { background: #2c5a3c; }
+.entry.known .pics .pic { border-color: var(--gold); }
 
 #forecast, #card-table, #selection, #tech, #notebook, .cards { scrollbar-width: thin; scrollbar-color: #6d5a94 transparent; }
 @media (max-width: 760px) { .card-row, .chest-list, .branches { grid-template-columns: repeat(2, 1fr) !important; } }

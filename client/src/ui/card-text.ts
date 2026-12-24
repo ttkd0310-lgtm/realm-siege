@@ -5,7 +5,7 @@ import { schoolOf, slotSkill, jobName, squadRules, type Card, type SkillSlot, ty
 import { sigilDef, type SigilId } from '../../../shared/sigil-catalog.ts';
 import type { BuildingView, PlayerView } from '../../../shared/protocol.ts';
 
-export interface CardText { kind: string; /** Name of the drawing in the icon set. */ icon: string; title: string; squad: string; gain: string; loss: string; hint: string; color: number }
+export interface CardText { kind: string; /** Name of the drawing in the icon set. */ icon: string; title: string; squad: string; gain: string; loss: string; hint: string; color: number; /** Opens a job or belongs to one job only. */ rare?: boolean }
 
 export function sigilName(id: SigilId, unit: ActorDef | undefined): string {
   return id === 'own' ? schoolOf(unit?.id)?.own.name ?? 'Ấn riêng' : sigilDef(id).name;
@@ -48,6 +48,6 @@ export function cardText(card: Card, buildings: ReadonlyArray<BuildingView>): Ca
   const { gain, loss } = sigilText(card.sigil, unit);
   return {
     kind: card.sigil === 'own' ? 'Ấn riêng của nghề' : 'Khắc ấn', icon: `sigil-${card.sigil}`, title: sigilName(card.sigil, unit),
-    squad: `${squad} · ${slot ? slotName(slot) : ''}`, gain, loss, hint: branch ? `Ấn xúc tác: mở đường tới ${branch.job}` : '', color: unit?.color ?? 0xffffff,
+    squad: `${squad} · ${slot ? slotName(slot) : ''}`, gain, loss, hint: branch ? `Ấn xúc tác: mở đường tới ${branch.job}` : '', color: unit?.color ?? 0xffffff, rare: !!branch || card.sigil === 'own',
   };
 }

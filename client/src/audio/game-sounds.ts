@@ -121,6 +121,18 @@ export class GameSounds {
     for (const [i, f] of [659, 784, 988, 1319].entries()) this.s.tone({ from: f, duration: 1.4, gain: 0.1, attack: 0.02, delay: i * 0.16 });
   }
 
+  /** A card taken: two bright notes. A new job: a drum and a rising fanfare. */
+  reward(grand: boolean): void {
+    if (!grand) {
+      for (const [i, f] of [784, 1175].entries()) this.s.tone({ from: f, duration: 0.35, gain: 0.1, type: 'triangle', attack: 0.005, delay: i * 0.07 });
+      return;
+    }
+    this.s.tone({ from: 120, to: 48, duration: 0.5, gain: 0.4, type: 'triangle', attack: 0.004 });
+    for (const [i, f] of [392, 523, 659, 1047].entries()) {
+      this.s.tone({ from: f, duration: i === 3 ? 1.5 : 0.3, gain: 0.15, type: 'sawtooth', cutoff: 1800, attack: 0.015, delay: 0.06 + i * 0.11 });
+    }
+  }
+
   victory(): void {
     for (const [i, f] of [392, 523, 659, 784, 1047].entries()) {
       this.s.tone({ from: f, duration: i === 4 ? 2.4 : 0.5, gain: 0.2, type: 'sawtooth', cutoff: 1400, attack: 0.03, delay: i * 0.2 });

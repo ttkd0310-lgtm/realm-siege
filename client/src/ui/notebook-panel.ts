@@ -38,8 +38,7 @@ export class NotebookPanel {
     const known = knownJobs();
     const entry = (id: string, job: string, recipe: string, skill: { name: string; desc: string; fx: string }, from: ReadonlyArray<string>): string => {
       const has = known.has(id);
-      return `<div class="entry ${has ? 'known' : ''}"><div class="pics">${from.map(id => unitPic(id)).join('')}${icon(has ? skill.fx : 'lock')}</div><b>${esc(job)}</b><div class="dim">${esc(recipe)}</div>
-        <div>${has ? `${esc(skill.name)}: ${esc(skill.desc)}` : 'Chưa từng lên nghề này'}</div></div>`;
+      return `<div class="entry ${has ? 'known' : ''}"><div class="pics">${from.map(id => unitPic(id)).join('')}${icon(has ? skill.fx : 'lock')}</div><div><b>${esc(job)}</b><div class="dim">${esc(recipe)}</div>${has ? `<div>${esc(skill.name)}: ${esc(skill.desc)}</div>` : ''}</div></div>`;
     };
     const mine = SCHOOLS.filter(s => findActor(s.id)?.faction === this.faction);
     const ids = new Set(mine.map(s => s.id));
@@ -49,9 +48,10 @@ export class NotebookPanel {
       .map(f => entry(f.id, f.job, f.schools.map(name).join(' và '), f.skill, f.schools)).join('');
     const total = SCHOOLS.length * 2 + FUSIONS.length;
     const tabs = FACTION_IDS.map(id => `<button class="${id === this.faction ? 'on' : ''}" data-act="faction" data-arg="${id}" style="--accent:${hex(FACTIONS[id].color)}">${esc(FACTIONS[id].name)}</button>`).join('');
-    setHtml(this.root, `<div class="notebook-head"><h2>Sổ tay nghề · ${known.size}/${total}</h2><button data-act="close">Đóng (N)</button></div>
+    setHtml(this.root, `<div class="notebook-head"><div><h2>Sổ tay nghề</h2><div class="dim">Lên một nghề trong trận bất kỳ để mở khóa và xem chiêu của nghề đó.</div>
+      <div class="bar count"><div class="fill" style="width:${(known.size / total) * 100}%"></div><span>${known.size}/${total}</span></div></div><button data-act="close">Đóng (N)</button></div>
       <div class="row">${tabs}</div>
-      <h4>Nghề cao cấp (nhà cấp 3, đủ 3 ấn, 1 rương)</h4><div class="entries">${advanced}</div>
-      <h4>Nghề huyền thoại do hai đội dung hợp (từ đêm 8, 1 rương)</h4><div class="entries">${fused}</div>`);
+      <h4>Nghề cao cấp (nhà cấp 3, đủ 3 ấn, 1 rương)</h4><div class="entries" style="--accent:${hex(FACTIONS[this.faction].color)}">${advanced}</div>
+      <h4>Nghề huyền thoại do hai đội dung hợp (từ đêm 8, 1 rương)</h4><div class="entries" style="--accent:${hex(FACTIONS[this.faction].color)}">${fused}</div>`);
   }
 }

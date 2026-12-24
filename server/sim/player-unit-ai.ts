@@ -2,7 +2,7 @@
 // posted and whether melee squads hold behind the gate or sortie.
 import { isInsideCastle, sideFacing } from '../../shared/castle-layout.ts';
 import { standsOnWall } from '../../shared/actor-catalog.ts';
-import type { Side } from '../../shared/game-constants.ts';
+import { KEEP_RADIUS, type Side } from '../../shared/game-constants.ts';
 import { HANDS_ON_SECONDS, OWN_SKILLS_SECONDS } from '../../shared/hero-growth.ts';
 import { attackEntity, attackReady, canTarget, distance, isRanged } from './combat.ts';
 import { driveHero } from './hero-control.ts';
@@ -19,6 +19,8 @@ const SORTIE_LEASH = 30;
 const FLYER_LEASH = 34;
 const HOLD_SEARCH = 60;
 const HERO_AURA_RADIUS = 10;
+/** So long after the last order a hero goes to the defence of the castle by itself. */
+const HERO_IDLE_SECONDS = 4;
 
 function pickTarget(world: World, e: Entity): Entity | null {
   if (e.onWall) return world.hash.nearest(e.x, e.z, e.range, o => canTarget(e, o));
@@ -28,7 +30,11 @@ function pickTarget(world: World, e: Entity): Entity | null {
     // Steering away frees the hero to strike others until the chosen one is in reach again.
     if (g?.focus && (g.steerX === 0 && g.steerZ === 0 || distance(e, g.focus) <= e.range + g.focus.radius)) return g.focus;
     const reach = e.hasOrder && !g?.hunting || isRanged(e) ? e.range : Math.max(e.range, 12);
-    return world.hash.nearest(e.x, e.z, reach, o => canTarget(e, o));
+    const idle = !e.hasOrder && (!g || world.time > g.handsOnUntil + HERO_IDLE_SECONDS);
+    // Left to itself, the hero saves the keep first, then looks for whatever else got into the castle.
+    const saving = idle && world.time - world.keepHitAt < 3 ? world.hash.nearest(0, 0, KEEP_RADIUS + 12, o => canTarget(e, o)) : null;
+    return saving ?? world.hash.nearest(e.x, e.z, reach, o => canTarget(e, o))
+      ?? (idle && world.phase === 'night' ? world.hash.nearest(e.x, e.z, HOLD_SEARCH + 30, o => canTarget(e, o) && isInsideCastle(o.x, o.z, -0.5)) : null);
   }
   // Shooters whose wall has fallen fight on in the courtyard, whatever the orders.
   const hold = e.home ? e.home.stance === 'hold' || standsOnWall(e.def) : false;

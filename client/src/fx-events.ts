@@ -114,7 +114,8 @@ export function playFxEvents(events: FxEvent[], t: FxTargets): void {
         else if (/^Đợt cuối/.test(text)) t.sounds.horn(131, 123.5);
         else if (/nổi điên/.test(text)) t.sounds.horn(98, 92.5);
         else if (/^Đêm \d+ bắt đầu/.test(text)) t.sounds.horn();
-        if (/^Đêm \d+ bắt đầu|xuất hiện|nổi điên/.test(text)) t.banner(text);
+        else if (/^Chính điện đang bị/.test(text)) t.sounds.horn(196, 185);
+        if (/^Đêm \d+ bắt đầu|xuất hiện|nổi điên|^Chính điện đang bị/.test(text)) t.banner(text);
         else t.toast(text);
         break;
       }

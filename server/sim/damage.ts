@@ -18,6 +18,7 @@ import { ST, type Building, type Entity } from './sim-types.ts';
 import type { World } from './world.ts';
 
 const LONG_SHOT = 18;
+const KEEP_ALARM_SECONDS = 20;
 /** A blow worth this many plain ones feels heavy. */
 const HEAVY_BLOW = 1.9;
 const WALL_BLAST_RADIUS = 9;
@@ -175,6 +176,10 @@ export function damageBuilding(world: World, b: Building, amount: number): void 
 
 export function damageKeep(world: World, amount: number): void {
   world.keepHp = Math.max(0, world.keepHp - amount);
+  world.keepHitAt = world.time;
+  if (world.time - world.keepAlarmAt < KEEP_ALARM_SECONDS) return;
+  world.keepAlarmAt = world.time;
+  world.emit(['a', 'Chính điện đang bị đánh!']);
 }
 
 /** Ticks status timers and damage over time for one entity. */

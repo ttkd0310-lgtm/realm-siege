@@ -132,6 +132,7 @@ hud = new HudTop(ctx);
 const bar = new ConstructionBar(ctx);
 const orders = new OrdersSelection(ctx);
 const cards = new CardPanel(ctx);
+cards.reward.onShow = grand => sounds.reward(grand);
 const skills = new SkillBar(ctx);
 const hero = new HeroPanel(ctx);
 skills.openSheet = () => hero.open();

@@ -45,15 +45,15 @@ export class TechPanel {
       return `<div class="node ${state} ${n.unlocks.length > 0 ? 'unlock' : ''} ${n.tier === DOCTRINE_TIER ? 'doctrine' : ''}" ${state === 'open' ? `data-act="learn" data-arg="${n.id}"` : ''}>
         ${nodePic(n)}<div><b>${esc(n.name)}</b>${esc(n.desc)}</div><span class="tag">${tag}</span></div>`;
     };
-    const branches = BRANCH_NAMES[me.faction].map((name, branch) => {
-      const mine = TECH_NODES.filter(n => n.faction === me.faction && n.branch === branch);
-      const tiers = TIER_LABELS.map((label, tier) => {
-        const nodes = mine.filter(n => n.tier === tier);
-        return `<div class="tier-label">${tier + 1}. ${label}</div>
-          <div class="tier ${nodes.length > 1 ? 'choice' : ''}">${nodes.map(nodeHtml).join('')}</div>`;
-      }).join('');
-      return `<div class="branch"><h4>${esc(name)}</h4>${tiers}</div>`;
-    }).join('');
+    // Tiers are rows across all branches, so the same tier lines up everywhere and is named once.
+    const mine = TECH_NODES.filter(n => n.faction === me.faction);
+    const names = BRANCH_NAMES[me.faction];
+    const branches = names.map(name => `<h4>${esc(name)}</h4>`).join('') + TIER_LABELS.map((label, tier) =>
+      `<div class="tier-label">${tier + 1}. ${label}</div>${names.map((_, branch) => {
+        const nodes = mine.filter(n => n.branch === branch && n.tier === tier);
+        const fed = mine.some(n => n.branch === branch && n.tier === tier - 1 && owned.has(n.id));
+        return `<div class="tier ${nodes.length > 1 ? 'choice' : ''} ${tier === 0 ? 'first' : fed ? 'fed' : ''}">${nodes.map(nodeHtml).join('')}</div>`;
+      }).join('')}`).join('');
     setHtml(this.root, `<div class="table-head"><div><h2>Cây công nghệ · ${FACTIONS[me.faction].name}</h2>
         <div class="dim">Mỗi sáng nhận 2 điểm, thêm 1 điểm cho mỗi cấp Học viện. Học từ trên xuống. Bậc "Chọn 1 trong 2" và Đại đạo: chọn một thì hướng kia đóng lại đến hết trận.</div></div>
         <div class="points">${icon('tech')}<b>${me.techPoints}</b> điểm</div><button data-act="close">Đóng (T)</button></div>
