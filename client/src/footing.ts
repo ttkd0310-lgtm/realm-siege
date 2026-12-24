@@ -2,6 +2,7 @@
 // them goes, climb back when it stands again, and spiders cling to the outside while they bite.
 // Monsters that get over the wall climb, crawl or leap it, and winged ones come low in the yard.
 // Cosmetic only; the rules move everyone in an instant.
+import { surfaceY } from './comic/terrain.ts';
 import { ACTORS, isBossKind } from '../../shared/actor-catalog.ts';
 import type { ActorDef } from '../../shared/actor-types.ts';
 import { packRank, rankScale } from '../../shared/ages.ts';
@@ -119,7 +120,7 @@ export function footing(t: EntityTrack, climbs: boolean, y: number, facing: numb
       // High over the wall, low over the yard.
       const k = smooth(part(CASTLE_HALF - Math.max(Math.abs(t.x), Math.abs(t.z)), 1.5, 7));
       out.y = mix(y, HOVER + Math.sin(clock * 3 + e.id) * 0.1, k);
-      if (!def.flying) borne.push({ x: t.x, y: out.y, z: t.z, facing, scale: def.scale * rankScale(def.cls, packRank(e.level, e.rank)), beat: clock * 11 + e.id });
+      if (!def.flying) borne.push({ x: t.x, y: out.y + surfaceY(t.x, t.z), z: t.z, facing, scale: def.scale * rankScale(def.cls, packRank(e.level, e.rank)), beat: clock * 11 + e.id });
       return out;
     }
     if (def?.id === 'm_ladderprop') {

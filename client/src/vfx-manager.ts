@@ -1,6 +1,7 @@
 // Skill and impact effects. The main picture of each skill comes from an Eteru
 // preset; drawn marks always go with it and show the real radius, so the area stays
 // readable even on the lowest quality, where the presets are skipped entirely.
+import { surfaceY } from './comic/terrain.ts';
 import {
   Color, DynamicDrawUsage, IcosahedronGeometry, InstancedMesh, Matrix4, MeshLambertMaterial,
   Quaternion, Scene, Vector3, type Camera, type WebGLRenderer,
@@ -94,10 +95,11 @@ export class VfxManager {
     this.shots = new HeavyShots(scene);
     this.volleys = new Volleys(scene);
     this.epic.onLand = (x, z, radius, color) => {
-      this.ring(x, 0, z, radius * 1.25, color);
-      this.ring(x, 0.2, z, radius * 0.7, 0xffffff);
-      this.burst(x, 0, z, 3.4, 0x8d8378, 40);
-      this.burst(x, 0, z, 2.2, color, 26);
+      const y = surfaceY(x, z);
+      this.ring(x, y, z, radius * 1.25, color);
+      this.ring(x, y + 0.2, z, radius * 0.7, 0xffffff);
+      this.burst(x, y, z, 3.4, 0x8d8378, 40);
+      this.burst(x, y, z, 2.2, color, 26);
       this.onUltimateLand(x, z, radius);
     };
     console.info('visual.vfx_ready', { presets: Object.keys(presets).length });
@@ -169,7 +171,7 @@ export class VfxManager {
   }
 
   /** Plays a named skill effect centred on the ground point, sized to the real radius. */
-  play(name: string, x: number, z: number, radius: number, y = 0): void {
+  play(name: string, x: number, z: number, radius: number, y = surfaceY(x, z)): void {
     const r = Math.max(1.2, radius);
     if (this.marks) skillMarks(this.marks, name, x, y, z, r, RING_COLORS[name] ?? 0xffffff);
     if (name === 'heavyShot') {
@@ -218,8 +220,8 @@ export class VfxManager {
       marks.bolt(ax, ay, az, bx, by, bz, wide, 0xbcd4ff, 0.42);
       if (height > 0) {
         const turn = Math.random() * 6.28, d = radius * (0.5 + Math.random() * 0.45), ex = x + Math.sin(turn) * d, ez = z + Math.cos(turn) * d;
-        marks.bolt(bx, by, bz, ex, y, ez, wide * 0.6, 0x8fb8ff, 0.32);
-        marks.ground('star', ex, y, ez, Math.min(3, radius * 0.35), 0xbcd4ff, 0.35, 0.05);
+        marks.bolt(bx, by, bz, ex, surfaceY(ex, ez), ez, wide * 0.6, 0x8fb8ff, 0.32);
+        marks.ground('star', ex, surfaceY(ex, ez), ez, Math.min(3, radius * 0.35), 0xbcd4ff, 0.35, 0.05);
       }
       ax = bx; ay = by; az = bz;
     }
@@ -272,7 +274,8 @@ export class VfxManager {
       ch.age += dt;
       ch.vy -= 16 * dt;
       ch.x += ch.vx * dt; ch.y += ch.vy * dt; ch.z += ch.vz * dt;
-      if (ch.y < 0.05) { ch.y = 0.05; ch.vy *= -0.3; ch.vx *= 0.5; ch.vz *= 0.5; }
+      const ground = surfaceY(ch.x, ch.z) + 0.05;
+      if (ch.y < ground) { ch.y = ground; ch.vy *= -0.3; ch.vx *= 0.5; ch.vz *= 0.5; }
       if (ch.age > 1.4) continue;
       if (n !== i) {
         this.chips[n] = ch;

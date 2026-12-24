@@ -1,4 +1,5 @@
 // Mouse and keyboard on the 3D view: placing buildings, picking, hero orders, skill targeting.
+import { followTerrain, pickTerrain } from './comic/terrain.ts';
 import {
   AdditiveBlending, Mesh, MeshBasicMaterial, Plane, PlaneGeometry, Raycaster, RingGeometry, Scene, Vector2, Vector3, type Camera,
 } from 'three';
@@ -66,11 +67,16 @@ export class InputController {
     ring.rotateX(-Math.PI / 2);
     this.aim = new Mesh(ring, new MeshBasicMaterial({ color: 0xffd76b, transparent: true, opacity: 0.95, blending: AdditiveBlending, depthWrite: false }));
     this.order = new Mesh(ring, new MeshBasicMaterial({ color: 0x7dff9a, transparent: true, blending: AdditiveBlending, depthWrite: false }));
-    const strip = new PlaneGeometry(1, 1);
+    const strip = new PlaneGeometry(1, 1, 6, 40);
     strip.rotateX(-Math.PI / 2);
     strip.translate(0, 0, 0.5);
     this.lane = new Mesh(strip, new MeshBasicMaterial({ color: 0xffd76b, transparent: true, opacity: 0.3, depthWrite: false }));
-    for (const m of [this.aim, this.order, this.lane]) { m.visible = false; scene.add(m); }
+    for (const m of [this.aim, this.order, this.lane]) {
+      followTerrain(m.material as MeshBasicMaterial);
+      m.frustumCulled = false;
+      m.visible = false;
+      scene.add(m);
+    }
 
     // A press also refreshes the cursor position: touch screens and pens press without moving first.
     const track = (ev: PointerEvent): void => {
@@ -95,7 +101,7 @@ export class InputController {
   private pointOn(plane: Plane): Vector3 | null {
     if (Math.abs(this.ndc.x) > 1 || Math.abs(this.ndc.y) > 1) return null;
     this.ray.setFromCamera(this.ndc, this.camera);
-    return this.ray.ray.intersectPlane(plane, this.hit);
+    return plane === this.ground ? pickTerrain(this.ray.ray, this.hit) : this.ray.ray.intersectPlane(plane, this.hit);
   }
 
   private towerSlotUnderCursor(): number {

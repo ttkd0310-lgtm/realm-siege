@@ -3,6 +3,8 @@ import {
   BufferGeometry, CanvasTexture, Color, Group, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3,
 } from 'three';
 import { CASTLE_HALF, GATE_HALF_WIDTH, ROAD_WIDTH } from '../../../shared/game-constants.ts';
+import { CELLS, CROSSING, groundY, HALF, PONDS, REGIONS, STEP, WATER } from './terrain.ts';
+export { PONDS, REGIONS } from './terrain.ts';
 import { BODY, INK } from './comic-shading.ts';
 import { fuse, STILL } from './figure.ts';
 import type { Part } from './figure.ts';
@@ -15,7 +17,7 @@ export function hash(x: number, z: number): number {
 }
 
 /** Half-size in metres of the painted map; beyond it the plain grass colour goes on. */
-const MAP_HALF = 150;
+const MAP_HALF = HALF;
 const GRASS = '#7fae4e';
 
 /** Fills a lumpy closed patch with a crisp edge. */
@@ -45,7 +47,33 @@ const PLACES: ReadonlyArray<{ at: Spot; edge: string; fill: string; marks: strin
   { at: [-55, 47], edge: '#6b7f3a', fill: '#948053', marks: '#6e5a3f' },
   { at: [57, 47], edge: '#668a3c', fill: '#b0935a', marks: '#977a48' },
 ];
-const PONDS: ReadonlyArray<readonly [x: number, z: number, r: number]> = [[88, -70, 13], [-90, 66, 14], [-86, -84, 9], [84, 82, 10]];
+/** Feather the four colours into the meadow before the roads are painted over them. */
+function paintRegions(g: CanvasRenderingContext2D): void {
+  const tones = [
+    ['#446e65bd', '#37575ab3', '#708573b3'], ['#896443bd', '#4d4442b3', '#755343b3'],
+    ['#9e6f48bd', '#875f48b3', '#b48d64b3'], ['#bb8c3bbd', '#9ea845b3', '#d4ac54b3'],
+  ];
+  REGIONS.forEach(([x, z], t) => {
+    for (let i = 0; i < 27; i++) {
+      const a = i * 2.4, d = 12 + hash(i, t) * 7;
+      g.fillStyle = tones[t][0];
+      patch(g, x + Math.cos(a) * d, z + Math.sin(a) * d * 0.86, 6 + hash(i, t + 21) * 3, i, 0.77);
+    }
+    for (let i = 0; i < 90; i++) {
+      const a = i * 2.4, d = Math.sqrt(hash(i, 41)) * 20;
+      g.fillStyle = tones[t][1 + i % 2];
+      patch(g, x + Math.cos(a) * d, z + Math.sin(a) * d * 0.8, 1.1 + hash(i, 38) * 4.5, i, 0.77);
+    }
+    // Twin, broken cart tracks leading away from each landmark.
+    g.fillStyle = '#48362956';
+    for (let j = 0; j < 22; j++) for (const s of [-1, 1]) {
+      patch(g, x + s * 1.26 + Math.sin(j / 4) * 1.34 + hash(j, s) * 0.46, z - 3 + j * 0.96, 0.79, j, 0.77);
+    }
+  });
+  g.fillStyle = '#382c2fbb';
+  patch(g, 50, -48, 5.3, 7, 0.77);
+  patch(g, 65, -41, 5.3, 7, 0.77);
+}
 
 /** Trodden ground under each place, with scorch marks and craters where the siege has been. */
 function paintPlaces(g: CanvasRenderingContext2D): void {
@@ -70,27 +98,18 @@ function paintPlaces(g: CanvasRenderingContext2D): void {
   });
 }
 
-/** Dark forest floor at the rim, still water, and meadows in flower. */
+/** Dark forest floor at the rim and meadows in flower. */
 function paintWilds(g: CanvasRenderingContext2D): void {
   for (let i = 0; i < 130; i++) {
     const r = 8 + hash(i, 71) * 7, reach = MAP_HALF - r * 1.4, a = hash(i, 72) * Math.PI * 2, far = 122 + hash(i, 73) * 50;
     g.fillStyle = i % 3 ? '#659443' : '#5b8a40';
     patch(g, Math.max(-reach, Math.min(reach, Math.cos(a) * far)), Math.max(-reach, Math.min(reach, Math.sin(a) * far)), r, i + 300, 0.8);
   }
-  for (const [x, z, r] of PONDS) {
-    for (const [k, color] of [[1.22, '#5f8c3e'], [1.1, '#c9b27a'], [1, '#2f7fa3'], [0.8, '#48a5c4']] as const) {
-      g.fillStyle = color;
-      patch(g, x, z, r * k, Math.round(r) + 330, 0.72);
-    }
-    g.strokeStyle = '#c4eef2';
-    g.lineWidth = 0.35;
-    g.beginPath();
-    for (let i = 0; i < 4; i++) { const wx = x - r * 0.45 + hash(i, r) * r * 0.6, wz = z + (i - 1.5) * r * 0.2; g.moveTo(wx, wz); g.quadraticCurveTo(wx + 1.2, wz - 0.5, wx + 2.6, wz); }
-    g.stroke();
-  }
   for (let c = 0; c < 46; c++) {
     const a = hash(c, 74) * Math.PI * 2, far = 50 + hash(c, 75) * 66, x = Math.cos(a) * far, z = Math.sin(a) * far;
     if (Math.abs(x) < 11 || Math.abs(z) < 11 || Math.max(Math.abs(x), Math.abs(z)) < CASTLE_HALF + 14) continue;
+    if (REGIONS.some(([u, v]) => Math.hypot(x - u, z - v) < 22) ||
+        PONDS.some(([u, v, r]) => Math.hypot(x - u, z - v) < r + 4)) continue;
     g.fillStyle = '#93c25c';
     patch(g, x, z, 4.5, c + 350, 0.7);
     for (let i = 0; i < 22; i++) {
@@ -122,6 +141,7 @@ function paintMap(size: number): HTMLCanvasElement {
   }
   paintWilds(g);
   paintPlaces(g);
+  paintRegions(g);
   const trail = (width: number, color: string): void => {
     g.strokeStyle = color;
     g.lineWidth = width;
@@ -177,6 +197,16 @@ function paintMap(size: number): HTMLCanvasElement {
     for (const d of [-0.35, 0, 0.35]) { g.moveTo(x + d, y); g.lineTo(x + d * 1.9, y - 0.75 + Math.abs(d) * 0.6); }
     g.stroke();
   }
+  // Worn seams on the four main roads. Reuse the road curves, including their bends.
+  g.save();
+  g.setLineDash([1.5, 0.45, 0.6, 1.8]);
+  for (const offset of [-1.15, 1.15]) {
+    g.save();
+    g.translate(offset, offset);
+    road(0.23, '#76502f66');
+    g.restore();
+  }
+  g.restore();
   // Contact shade is painted once. Leave the gates and the roads clear.
   g.fillStyle = 'rgba(42,29,59,.22)';
   for (let i = 0; i < 4; i++) {
@@ -189,10 +219,21 @@ function paintMap(size: number): HTMLCanvasElement {
   return canvas;
 }
 
-export function makeGround(anisotropy: number): Mesh<PlaneGeometry, MeshLambertMaterial> {
-  const half = 340, geo = new PlaneGeometry(half * 2, half * 2, 8, 8).rotateX(-Math.PI / 2);
+export function landGeometry(): PlaneGeometry {
+  // One extra ring stretches the level perimeter to the horizon.
+  const geo = new PlaneGeometry(2 * (HALF + STEP), 2 * (HALF + STEP), CELLS + 2, CELLS + 2).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position, uv = geo.attributes.uv;
-  for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / (MAP_HALF * 2) + 0.5, 0.5 - pos.getZ(i) / (MAP_HALF * 2));
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    pos.setXYZ(i, Math.abs(x) > HALF ? Math.sign(x) * 340 : x, groundY(x, z), Math.abs(z) > HALF ? Math.sign(z) * 340 : z);
+    uv.setXY(i, x / (MAP_HALF * 2) + 0.5, 0.5 - z / (MAP_HALF * 2));
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+export function makeGround(anisotropy: number): Mesh<PlaneGeometry, MeshLambertMaterial> {
+  const geo = landGeometry();
   const map = new CanvasTexture(paintMap(2048));
   map.colorSpace = SRGBColorSpace;
   map.anisotropy = Math.min(4, anisotropy);
@@ -200,8 +241,24 @@ export function makeGround(anisotropy: number): Mesh<PlaneGeometry, MeshLambertM
   // In the storm the meadow turns to ash and dark earth; one number fades it over.
   material.onBeforeCompile = shader => {
     shader.uniforms.uAsh = ash;
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uAsh;')
-      .replace('#include <map_fragment>', `#include <map_fragment>
+    shader.vertexShader = 'varying vec3 vLand; varying float vSlope;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = position; vSlope = normal.y;');
+    shader.fragmentShader = 'varying vec3 vLand; varying float vSlope;\nuniform float uAsh;\n' + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  vec3 n = normalize(cross(dFdx(vLand), dFdy(vLand)));
+  float h = vLand.y;
+  float light = dot(n, normalize(vec3(-.6, .82, .54)));
+  diffuseColor.rgb *= .60 + .65 * light + .12 * smoothstep(0., 5., h);
+  if (vSlope < .81 && h > 2.) {
+    float stratum = .205 * h + .024 * vLand.x + .031 * vLand.z + .10 * sin(vLand.x * .46 + vLand.z * .41);
+    float seam = fract(stratum);
+    float crack = fract(dot(vLand.xz, vec2(.117, .14)) + .043 * h + floor(stratum) * .34);
+    vec3 rock = mix(vec3(.12,.10,.13), vec3(.36,.31,.28), step(.08, seam) * step(.035, crack));
+    rock *= .83 + .24 * step(.52, crack) + .21 * step(.89, seam);
+    diffuseColor.rgb = vSlope > .76 ? vec3(.16,.23,.073) : rock * (.82 + .52 * light);
+  }
+  if (h < -.02) {
+    vec3 bank = h < -.61 ? vec3(.39,.25,.12) : h < -.19 ? vec3(.75,.58,.29) : vec3(.13,.26,.073);
+    diffuseColor.rgb = bank * (.7 + .45 * light);
+  }
   float tone = dot(diffuseColor.rgb, vec3(.35, .5, .15));
   diffuseColor.rgb = mix(diffuseColor.rgb * vec3(.87, .95, 1.),
     (vec3(.47, .48, .50) * tone + diffuseColor.rgb * .16) * vec3(.49, .66, 1.), uAsh);`);
@@ -242,28 +299,59 @@ function scatter(root: Group, s: Scatter): void {
   const m = new Matrix4(), q = new Quaternion(), p = new Vector3(), k = new Vector3(), up = new Vector3(0, 1, 0), tone = new Color();
   for (let sector = 0; sector < sectors; sector++) {
     const n = Math.round(s.count / sectors), body = new InstancedMesh(geo, BODY, n);
+    let count = 0;
     for (let i = 0; i < n; i++) {
       const id = sector * 1000 + i;
       const a = ((sector + hash(id, s.seed)) / sectors) * Math.PI * 2, r = s.near + Math.sqrt(hash(id, s.seed + 1)) * (s.far - s.near);
       const size = s.size * (1 - s.vary + hash(id, s.seed + 2) * s.vary * 2);
       p.set(Math.cos(a) * r, -0.05, Math.sin(a) * r);
+      const y = groundY(p.x, p.z);
+      if (y < WATER + 0.6 || (Math.abs(Math.abs(p.x) - CROSSING) < 10 && Math.abs(p.z) < 8)) continue;
+      if (s.near >= 120 && Math.min(Math.abs(p.x), Math.abs(p.z)) < 50 && Math.max(Math.abs(p.x), Math.abs(p.z)) < 130) continue;
+      p.y += y - (s.near >= 120 ? 0.32 : 0);
       k.set(size, size * (0.85 + hash(id, s.seed + 3) * 0.35), size);
-      body.setMatrixAt(i, m.compose(p, q.setFromAxisAngle(up, hash(id, s.seed + 4) * 6.28), k));
-      body.setColorAt(i, tone.setScalar(0.86 + hash(id, s.seed + 5) * 0.24));
+      if (s.near < 120 && (Math.min(Math.abs(p.x), Math.abs(p.z)) < 8 ||
+        PONDS.some(([x, z, r]) => Math.hypot(p.x - x, (p.z - z) / 0.72) < r * 1.06) ||
+        REGIONS.some(([x, z]) => Math.hypot(p.x - x, p.z - z) < 15))) continue;
+      body.setMatrixAt(count, m.compose(p, q.setFromAxisAngle(up, hash(id, s.seed + 4) * 6.28), k));
+      body.setColorAt(count++, tone.setScalar(0.86 + hash(id, s.seed + 5) * 0.24));
     }
+    body.count = count;
     body.computeBoundingSphere();
     root.add(body);
     if (!s.lined) continue;
     const ink = new InstancedMesh(geo, INK, 0);
     ink.instanceMatrix = body.instanceMatrix;
-    ink.count = n;
+    ink.count = count;
     ink.boundingSphere = body.boundingSphere;
     root.add(ink);
   }
 }
 
+/** Broken spurs at the lip of the high shelves. Keep the approaches free of tall props. */
+function outcrops(root: Group): void {
+  const parts: Part[] = [];
+  for (let i = 0; i < 260; i++) {
+    const side = i % 2 ? -1 : 1, along = (56 + hash(i, 74) * 68) * (i % 4 < 2 ? 1 : -1);
+    const edge = side * (98 + hash(i, 75) * 34);
+    const x = i % 8 < 4 ? along : edge, z = i % 8 < 4 ? edge : along, y = groundY(x, z);
+    if (y < 5 || y > 21 || hash(i, 42) < 0.29) continue;
+    const w = 1.8 + hash(i, 73) * 3.8, h = w * (0.5 + hash(i, 76) * 1.3);
+    const angle = hash(i, 77) * 3;
+    const rock = loft([[-7, 1.25, 1.16], [0, 1, 0.82], [h * 0.81, 0.81, 0.68, 0.18], [h, 0.62, 0.52, 0.1]], 6, 0.63);
+    parts.push(part(rock.scale(w, 1, w).rotateY(angle).translate(x, y, z), [0x93857b, 0x817878, 0xa69884][i % 3]));
+    if (i % 3) {
+      const turf = loft([[h - 0.36, 0.75, 0.61, 0.1], [h + 0.14, 0.77, 0.63, 0.1], [h + 0.47, 0.58, 0.49, 0.1]], 6, 0.63);
+      parts.push(part(turf.scale(w, 1, w).rotateY(angle).translate(x, y, z), i % 2 ? 0x739f49 : 0x609045));
+    }
+  }
+  const geo = fuse(parts, 'static');
+  root.add(new Mesh(geo, BODY), new Mesh(geo, INK));
+}
+
 export function makeWilds(): Group {
   const root = new Group();
+  outcrops(root);
   scatter(root, { model: pine, count: 440, near: 126, far: 250, size: 1.15, vary: 0.35, seed: 1, lined: true });
   scatter(root, { model: oak, count: 200, near: 122, far: 215, size: 1.2, vary: 0.3, seed: 11, lined: true });
   scatter(root, { model: boulder, count: 120, near: 50, far: 125, size: 0.9, vary: 0.6, seed: 21, lined: true });

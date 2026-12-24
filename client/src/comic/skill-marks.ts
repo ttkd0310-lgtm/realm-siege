@@ -1,5 +1,6 @@
 // The drawn part of every skill. It goes with the Eteru effect of the same name, gives each one
 // a silhouette of its own, and is all there is on the lowest quality, where Eteru is off.
+import { surfaceY } from './terrain.ts';
 import type { ComicMarks, Shape } from './comic-marks.ts';
 
 type Lay = 'ground' | 'face';
@@ -51,8 +52,8 @@ export function skillMarks(marks: ComicMarks, name: string, x: number, y0: numbe
       // The golden angle spreads any number of copies evenly.
       const a = turn + i * 2.4, d = copies > 1 ? r * 0.85 * Math.sqrt((i + 0.6) / copies) : 0;
       const wait = delay + (copies > 1 ? i * 0.045 : 0);
-      if (lay === 'ground') marks.ground(shape, x + Math.sin(a) * d, y, z + Math.cos(a) * d, size, tint, life, wait);
-      else marks.face(shape, x + Math.sin(a) * d, y, z + Math.cos(a) * d, size, tint, life, wait);
+      const u = x + Math.sin(a) * d, v = z + Math.cos(a) * d;
+      marks[lay](shape, u, d ? y + surfaceY(u, v) - surfaceY(x, z) : y, v, size, tint, life, wait);
     }
   }
 }

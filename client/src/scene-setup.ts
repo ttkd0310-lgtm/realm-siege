@@ -5,7 +5,9 @@ import {
 import { Backdrop } from './comic/backdrop.ts';
 import { comic, installComicBands, setComicPasses } from './comic/comic-shading.ts';
 import { ash, makeGround, makeWilds } from './comic/landscape.ts';
-import { makeScenery } from './comic/war-scenery.ts';
+import { makeRivers } from './comic/riverland.ts';
+import { LivingWorld } from './comic/living-world.ts';
+import type { GameState } from './game-state.ts';
 import { NightTorches } from './night-torches.ts';
 import { PixelBudget } from './pixel-budget.ts';
 
@@ -28,6 +30,9 @@ export class SceneSetup {
   private torches = new NightTorches();
   private backdrop = new Backdrop();
   private ground = makeGround(4);
+  private rivers = makeRivers();
+  private richBanks = true;
+  private outdoors = new LivingWorld();
   private sky = new Color();
   private pixels = new PixelBudget();
 
@@ -43,10 +48,12 @@ export class SceneSetup {
     this.sun.position.set(-60, 120, 70);
     comic.sun.value.copy(this.sun.position).normalize();
     this.scene.add(this.sun, this.hemi, new AmbientLight(0xffffff, 0.18));
-    this.scene.add(this.ground, makeWilds(), makeScenery(27.6), this.torches.root, this.backdrop.root);
+    this.scene.add(this.ground, this.rivers.root, makeWilds(), this.outdoors.root, this.torches.root, this.backdrop.root);
     // Haze starts behind whatever the camera looks at, so the field stays crisp at any zoom.
     this.scene.onBeforeRender = (_r, _s, camera) => {
       const down = Math.max(0.2, camera.matrixWorld.elements[9]), reach = Math.min(260, camera.matrixWorld.elements[13] / down);
+      this.outdoors.setDistance(reach);
+      this.rivers.detail(this.richBanks && reach < 150);
       this.fog.near = reach + 10;
       this.fog.far = reach + Math.max(90, reach * 1.65);
     };
@@ -60,6 +67,8 @@ export class SceneSetup {
     this.renderer.setPixelRatio(this.pixels.reset(Math.min(devicePixelRatio, cap), q === 'high' ? 1 : 0.85));
     setComicPasses(q !== 'low');
     this.torches.setHalos(q === 'high');
+    this.outdoors.setQuality(q);
+    this.richBanks = q !== 'low';
     this.backdrop.setRich(q !== 'low');
   }
 
@@ -68,10 +77,11 @@ export class SceneSetup {
   }
 
   /** Eases toward day (0) or night (1). */
-  update(dt: number, night: boolean): void {
+  update(dt: number, night: boolean, state?: GameState): void {
     const ratio = this.pixels.frame(performance.now());
     if (ratio !== null) this.renderer.setPixelRatio(ratio);
     const want = night ? 1 : 0;
+    this.rivers.update(dt, state);
     this.backdrop.update(dt);
     if (this.nightAmount !== want) {
       const step = dt / 3;
@@ -79,6 +89,7 @@ export class SceneSetup {
       this.applyMood(this.nightAmount);
     }
     this.torches.update(dt, this.nightAmount);
+    this.outdoors.update(dt, this.nightAmount, state);
   }
 
   private applyMood(n: number): void {

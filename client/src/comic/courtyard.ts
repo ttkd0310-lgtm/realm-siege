@@ -8,7 +8,7 @@ import { CASTLE_HALF, GATE_HALF_WIDTH, KEEP_RADIUS, ROAD_WIDTH } from '../../../
 import type { Placed } from '../static-batch.ts';
 import { Figure } from './figure.ts';
 import { hash, patch } from './landscape.ts';
-import { block, bone, egg, plate, thorn, turned } from './sculpt.ts';
+import { block, bone, egg, loft, plate, thorn, turned } from './sculpt.ts';
 
 const SIZE = 2048, SPAN = CASTLE_HALF * 2, PLAZA = 8.6;
 const LINE = 'rgba(58,38,44,', EARTH = '#c2ab84';
@@ -213,9 +213,36 @@ const stake = (): Figure => new Figure().add(turned(block(0.2, 1.2, 0.2, 0.2), 0
 
 const LITTER: ReadonlyArray<[string, (n: number) => Figure]> = [['heap', heap], ['weeds', weeds], ['beams', beams], ['weeds', weeds]];
 
+/** Road markers stand just outside each gate and change with the castle's age. */
+export function gatePost(age: number): Figure {
+  const f = new Figure(), timber = age < 2, trim = age === 4 ? 0xecbd54 : 0x506076;
+  const h = 1.25 + age * 0.46, r = timber ? 0.29 : 0.47;
+  f.add(loft([[0, r * 1.4], [0.35, r * 1.35], [0.46, r], [h, r * 0.89]], timber ? 6 : 8), timber ? 0x845635 : 0x9ea5af);
+  f.add(loft([[h - 0.23, r], [h - 0.13, r * 1.26], [h, r * 1.23]], 8), trim);
+  if (timber) f.add(thorn(r, 0.6, 5).translate(0, h, 0), 0xc28650);
+  if (age === 1) f.add(plate([[0, 0], [1.12, -0.17], [0, -0.58]], 0.064).translate(0, h - 0.17, 0), 0x345598);
+  if (age === 2) f.add(block(0.69, 0.45, 0.69, 0.25).translate(0, h + 0.15, 0), 0xd2d4ce);
+  if (age >= 3) {
+    f.add(egg(0.36, 0.53, 0.36, 6, 3).translate(0, h + 0.39, 0), 0xffc352, undefined, 0.94);
+    f.add(thorn(0.66, 0.71, 6).translate(0, h + 0.72, 0), trim);
+    for (const s of [-1, 1]) f.add(bone([s * 0.37, h, 0], [s * 0.33, h + 0.82, 0], 0.066, 0.057), trim);
+  }
+  if (age === 4) for (const z of [-0.44, 0.44]) {
+    f.add(plate([[0, 0.67], [0.31, 0], [0, -0.67], [-0.31, 0]], 0.064).translate(0, 1.58, z), trim);
+    f.add(egg(0.145, 0.29, 0.11, 5, 3).translate(0, 1.58, z), 0x55c6ff, undefined, 0.91);
+  }
+  return f;
+}
+
 /** What lies on the ground this age has not cleared, and the stakes that mark where it begins. */
 function litter(age: number): Placed[] {
   const yard = AGES[age].yard, list: Placed[] = [];
+  for (const s of [-1, 1]) for (const k of [-1, 1]) {
+    const across = s * (GATE_HALF_WIDTH + 2.6), out = k * (CASTLE_HALF + 5.8);
+    const post = { key: 'gate-post:' + age, make: () => gatePost(age).parts, y: 0 };
+    list.push({ ...post, x: across, z: out, turn: s < 0 ? Math.PI : 0 },
+      { ...post, x: out, z: across, turn: -s * Math.PI / 2 });
+  }
   if (yard >= CASTLE_HALF - 2.5) return list;
   for (let s = 0; s < 4; s++) {
     const put = (key: string, make: () => Figure, along: number, out: number, turn: number): void => {

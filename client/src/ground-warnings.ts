@@ -1,5 +1,6 @@
 // Red rings that fill up before something heavy lands: boss blows and tunnelling worms.
-import { CircleGeometry, DoubleSide, Mesh, MeshBasicMaterial, RingGeometry, type Scene } from 'three';
+import { followTerrain } from './comic/terrain.ts';
+import { DoubleSide, Mesh, MeshBasicMaterial, RingGeometry, type Scene } from 'three';
 
 const MAX_WARNINGS = 12;
 interface Warning { ring: Mesh; fill: Mesh; radius: number; left: number; total: number }
@@ -10,11 +11,14 @@ export class GroundWarnings {
   constructor(scene: Scene) {
     const ringMat = new MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 0.9, depthWrite: false, side: DoubleSide });
     const fillMat = new MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 0.32, depthWrite: false, side: DoubleSide });
-    const ringGeo = new RingGeometry(0.93, 1, 48), fillGeo = new CircleGeometry(1, 40);
+    followTerrain(ringMat);
+    followTerrain(fillMat);
+    const ringGeo = new RingGeometry(0.93, 1, 48), fillGeo = new RingGeometry(0, 1, 48, 10);
     for (let i = 0; i < MAX_WARNINGS; i++) {
       const ring = new Mesh(ringGeo, ringMat), fill = new Mesh(fillGeo, fillMat);
       for (const m of [ring, fill]) {
         m.rotation.x = -Math.PI / 2;
+        m.frustumCulled = false;
         m.position.y = 0.2;
         m.visible = false;
         scene.add(m);

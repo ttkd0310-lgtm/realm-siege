@@ -1,5 +1,6 @@
 // RTS camera: fixed heading, pan with keys / middle-drag, wheel zoom. Far out it looks down like
 // a map; closing in, it tilts toward the horizon. F drops to a low, cinematic angle.
+import { surfaceY } from './comic/terrain.ts';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { motion } from './motion.ts';
 
@@ -114,11 +115,20 @@ export class CameraController {
       this.camera.updateProjectionMatrix();
     }
     this.shake = Math.max(0, this.shake - dt * 2.4);
+    // Keep the focus on the ground and lift low views clear of the southern slopes.
+    const y = surfaceY(this.target.x, this.target.z), reach = Math.cos(this.pitch) * this.distance;
+    let rise = Math.sin(this.pitch) * this.distance;
+    if (this.pitch < 0.65 || this.target.z > 55) {
+      for (let d = reach; d > 4; d -= 2) {
+        const terrain = surfaceY(this.target.x, this.target.z + d);
+        rise = Math.max(rise, (terrain - y) * reach / d + 2);
+      }
+    }
     this.camera.position.set(
       this.target.x + sx,
-      Math.sin(this.pitch) * this.distance + sy,
-      this.target.z + Math.cos(this.pitch) * this.distance,
+      y + rise + sy,
+      this.target.z + reach,
     );
-    this.camera.lookAt(this.target.x + sx, sy, this.target.z);
+    this.camera.lookAt(this.target.x + sx, y + sy, this.target.z);
   }
 }
