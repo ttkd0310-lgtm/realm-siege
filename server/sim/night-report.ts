@@ -21,6 +21,7 @@ export interface NightLog {
 }
 
 export function openLog(world: World): NightLog {
+  world.keepWounds.clear();
   const zeros = (): number[] => world.players.map(() => 0);
   return {
     night: world.night, startedAt: world.time, keepHp: world.keepHp, breaches: 0,
@@ -38,6 +39,25 @@ export function logKill(world: World, playerId: number, killer: Entity): void {
   log.kills[playerId] = (log.kills[playerId] ?? 0) + 1;
   if (killer.def.cls === 'hero') log.heroKills[playerId] = (log.heroKills[playerId] ?? 0) + 1;
   else if (killer.home?.unit) log.squads.set(killer.home.id, (log.squads.get(killer.home.id) ?? 0) + 1);
+}
+
+/** Who brought the keep down, worst first, as shares of all its wounds of the night. */
+export function keepBreakers(world: World): Array<[unit: string, percent: number]> {
+  const all = [...world.keepWounds.values()].reduce((a, b) => a + b, 0);
+  return [...world.keepWounds].sort((a, b) => b[1] - a[1]).slice(0, 3)
+    .map(([id, n]): [string, number] => [id, Math.round((n / all) * 100)]).filter(x => x[1] > 0);
+}
+
+/** One line per player for the server log: enough to see why a real match went the way it did. */
+export function describePlayers(world: World): object[] {
+  return world.players.map(p => {
+    const own = world.buildings.filter(b => b.alive && b.owner === p.id);
+    return {
+      faction: p.faction, gold: Math.round(p.gold), kills: p.kills, stars: p.stars, heroLevel: p.growth.level, heroPoints: p.growth.points,
+      cards: p.pendingCards, techPoints: p.techPoints, tech: p.tech.size, chests: p.chests,
+      houses: own.map(b => `${b.unit?.id ?? b.kind}:${b.level}`).join(' '),
+    };
+  });
 }
 
 /** Closes the night that was just survived. `keepHp` is the keep as the night left it, before repairs. */

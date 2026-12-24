@@ -1,11 +1,15 @@
 // Top bar, player list, toasts, the big banner and the end-of-match screen.
-import { FACTIONS, heroOf } from '../../../shared/actor-catalog.ts';
+import { FACTIONS, findActor, heroOf } from '../../../shared/actor-catalog.ts';
+import { nextSteps } from '../../../shared/advice.ts';
 import { SIDE_NAMES, TOTAL_NIGHTS, type Side } from '../../../shared/game-constants.ts';
 import { DIFFICULTIES } from '../../../shared/wave-table.ts';
 import { unitPic } from './art.ts';
 import { esc, h, hex, onAction, setHtml } from './dom-helpers.ts';
 import { icon } from './icon-set.ts';
 import type { UiContext } from './ui-context.ts';
+
+/** How long the button asks for a second press before it forgets the first. */
+const SURE_MS = 6000;
 
 export class HudTop {
   readonly root = h('div', {});
@@ -19,14 +23,30 @@ export class HudTop {
   private banner = h('div', { id: 'banner' });
   private end = h('div', { id: 'end', hidden: true });
 
+  /** Until when a second press calls the night although there is room and gold for more squads. */
+  private sureUntil = 0;
+
   constructor(ctx: UiContext) {
     this.ctx = ctx;
     this.root.append(this.top, this.banner, this.end);
     onAction(this.root, act => {
-      if (act === 'night') ctx.send({ t: 'skipDay' });
+      if (act === 'night') this.callNight();
       else if (act === 'restart') ctx.send({ t: 'restart' });
       else if (act === 'retry') ctx.send({ t: 'retry' });
     });
+  }
+
+  /** Too few squads is the usual way to lose early, so that night takes two presses. */
+  private callNight(): void {
+    const { view, me, myId } = this.ctx.state, now = performance.now();
+    if (view && me && !me.ready && now > this.sureUntil && nextSteps(view, myId).some(s => s.id === 'squad')) {
+      this.sureUntil = now + SURE_MS;
+      setTimeout(() => this.update(), SURE_MS + 50);
+      this.update();
+      return;
+    }
+    this.sureUntil = 0;
+    this.ctx.send({ t: 'skipDay' });
   }
 
   toast(text: string, error = false): void {
@@ -48,14 +68,17 @@ export class HudTop {
     const { view, me, myId } = this.ctx.state;
     const playing = !!view && view.phase !== 'lobby';
     this.root.hidden = this.players.hidden = !playing;
+    // The style sheet hides everything else, the lobby too, for as long as the end screen is not hidden.
+    if (!playing) this.end.hidden = true;
     if (!view || !playing) return;
     const night = view.phase === 'night';
     const keepPct = Math.max(0, Math.round((view.keepHp / view.keepMax) * 100));
     const waiting = view.players.filter(p => p.connected && !p.ready).length;
     const ended = view.phase === 'won' || view.phase === 'lost';
-    const clock = ended ? 'Trận đã kết thúc' : night ? `Còn <b>${view.enemiesLeft}</b> quái` : `Trời tối sau <b>${view.timer}</b>s`;
+    const clock = ended ? 'Trận đã kết thúc' : night ? `Còn <b>${view.enemiesLeft}</b> quái` : view.timer < 0 ? 'Không giới hạn giờ' : `Trời tối sau <b>${view.timer}</b>s`;
+    const unsure = performance.now() < this.sureUntil;
     const readyButton = night || ended ? '' : `<button class="ready-btn ${me?.ready ? 'on' : 'primary'}" data-act="night">${
-      me?.ready ? `Đã sẵn sàng<small>chờ ${waiting} người</small>` : 'Đón đêm<small>gọi quái ngay</small>'}</button>`;
+      me?.ready ? `Đã sẵn sàng<small>chờ ${waiting} người</small>` : unsure ? 'Còn dựng được quân!<small>bấm lần nữa để vẫn đón đêm</small>' : 'Đón đêm<small>gọi quái ngay</small>'}</button>`;
     // A small plan of the castle; the sides under attack burn red.
     const wall: Record<string, string> = { 'Bắc': 'M7 7h34v6H7z', 'Nam': 'M7 35h34v6H7z', 'Tây': 'M7 7h6v34H7z', 'Đông': 'M35 7h6v34h-6z' };
     const plan = SIDE_NAMES.map((n, i) => `<path class="${view.attackSides.includes(i as Side) ? 'hot' : ''}" d="${wall[n]}"/>`).join('');
@@ -73,12 +96,19 @@ export class HudTop {
     if (ended) {
       const won = view.phase === 'won';
       const best = Math.max(...view.players.map(p => p.kills));
-      setHtml(this.end, `<div class="box panel ${won ? 'won' : 'lost'}">${icon(won ? 'hero' : 'skull', 'crest')}<h1>${won ? 'Giữ được thành!' : 'Thành thất thủ'}</h1>
-        <p>${won ? 'Bình minh thứ mười đã lên. Bầy quái tan rã.' : `Chính điện sụp đổ ở đêm ${view.night}.`}</p>
+      // What a lost player can still do about it, most useful first.
+      const unused = !me || won ? [] : [
+        me.pendingCards > 0 ? `${me.pendingCards} lượt chọn thẻ` : '', me.heroPoints > 0 ? `${me.heroPoints} điểm chiêu của tướng` : '',
+        me.techPoints > 1 ? `${me.techPoints} điểm công nghệ` : '', me.chests > 0 ? `${me.chests} rương` : '', me.gold >= 150 ? `${me.gold} vàng` : '',
+      ].filter(Boolean);
+      const fall = view.breakers.length === 0 ? '' : `<p>Phá Chính điện: ${view.breakers.map(([id, n]) => `<b>${esc(findActor(id)?.name ?? id)}</b> ${n}%`).join(', ')}.</p>`;
+      setHtml(this.end, `<div class="ending ${won ? 'won' : 'lost'}"><div class="title">${icon(won ? 'hero' : 'skull', 'crest')}<h1>${won ? 'Giữ được thành!' : 'Thành thất thủ'}</h1></div>
+        <div class="strip panel"><div class="tale"><p class="lead">${won ? 'Bình minh thứ mười đã lên. Bầy quái tan rã.' : `Chính điện sụp đổ ở đêm ${view.night}.`}</p>${fall}${unused.length > 0 ? `<p class="gold">Bạn còn chưa dùng: ${unused.join(', ')}.</p>` : ''}
         ${won && view.difficulty + 1 < DIFFICULTIES.length ? `<p class="gold">Đã mở độ khó ${esc(DIFFICULTIES[view.difficulty + 1].name)}: ${esc(DIFFICULTIES[view.difficulty + 1].desc)}</p>` : ''}
+        ${!won && view.retries > 0 ? `<p>Nhà, vàng và cấp vẫn còn nguyên, quái đêm đó sẽ yếu hơn. Còn ${view.retries} lần đánh lại.</p>` : ''}</div>
         <div class="score">${view.players.map(p => `<div class="${p.kills === best && best > 0 ? 'best' : ''}" style="--accent:${hex(FACTIONS[p.faction].color)}">${unitPic(heroOf(p.faction).id)}<b>${esc(p.name)}</b><span>${icon('skull')} ${p.kills}</span> <span class="gold" title="Sao giành được qua các đêm">★ ${p.stars}/${TOTAL_NIGHTS * 3}</span></div>`).join('')}</div>
-        ${!won && view.retries > 0 ? `<p>Nhà, vàng và cấp vẫn còn nguyên, quái đêm đó sẽ yếu hơn. Còn ${view.retries} lần đánh lại.</p><button class="primary big" data-act="retry">Đánh lại đêm ${view.night}</button> ` : ''}
-        <button class="${!won && view.retries > 0 ? '' : 'primary'} big" data-act="restart">Về phòng chờ</button></div>`);
+        <div class="choices">${!won && view.retries > 0 ? `<button class="primary big" data-act="retry">Đánh lại đêm ${view.night}</button> ` : ''}
+        <button class="${!won && view.retries > 0 ? '' : 'primary'} big" data-act="restart">Về phòng chờ</button></div></div></div>`);
     }
   }
 }

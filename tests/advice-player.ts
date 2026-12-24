@@ -14,6 +14,7 @@ export function followAdvice(m: Match, id: number): string[] {
     const view = m.view(id), me = view.players[id];
     const step = nextSteps(view, id).find(a => !stuck.has(a.id));
     if (!step) break;
+    if (!step.run && !step.open) { stuck.add(step.id); continue; } // Only says to wait and save.
     const choices: Command[] = step.run ? [step.run]
       : step.open === 'cards' ? [{ t: 'card', index: 0 }]
       : step.open === 'tech' ? TECH_NODES.filter(n => n.faction === me.faction && !me.tech.includes(n.id)).map(n => ({ t: 'tech', node: n.id }))

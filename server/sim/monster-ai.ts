@@ -96,13 +96,10 @@ export function actMonster(world: World, e: Entity, dt: number): void {
   } else if (air || isInsideCastle(e.x, e.z)) {
     const reach = KEEP_RADIUS + e.range;
     if (Math.hypot(e.x, e.z) <= reach) {
-      if (bomber) { damageKeep(world, e.dmg); explode(world, e); return; }
-      // A boss already hits hard; its wall-breaking bonus does not apply to the keep,
+      if (bomber) { damageKeep(world, e.dmg, e.def.id); explode(world, e); return; }
+      // The wall-breaking bonus of rams, ogres, spitters and bosses does not apply to the keep,
       // so the defenders get a real last stand instead of losing in seconds.
-      if (attackReady(e)) {
-        const hit = attackObject(world, e, 0, 0);
-        damageKeep(world, isBossKind(e.def) ? hit / e.siege : hit);
-      }
+      if (attackReady(e)) damageKeep(world, attackObject(world, e, 0, 0) / e.siege, e.def.id);
     } else {
       stepToward(e, 0, 0, dt, reach * 0.9);
     }

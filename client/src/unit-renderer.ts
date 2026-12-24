@@ -157,9 +157,9 @@ export class UnitRenderer {
         else if (e.status & 4) this.c.lerp(POISON_TINT, 0.6);
         if (cast) this.c.lerp(FLARE, cast.flare);
         this.pool.place(kind, level, t.x + Math.sin(facing) * lunge, y, t.z + Math.cos(facing) * lunge, facing, pitch, cast ? scale * cast.wide : scale, cast ? scale * cast.tall : scale,
-          airborne ? this.time * 7 + e.id : cast ? cast.swing : blow ? blow.swing : phase, moving && !cast && !blow ? 1 : 0, cast ? 1.3 : blow ? 1.25 : 0, this.c);
+          airborne ? this.time * 7 + e.id : cast ? cast.swing : blow ? blow.swing : phase, moving && !cast && !blow ? 1 : 0, cast ? 1.3 : blow ? 1.25 : 0, this.c, e.owner === OWNER_NONE);
       } else {
-        top = this.creatures.place(e.id, def, t.x, y, t.z, facing, scale * (cast?.tall ?? 1), this.time, moving, attacking || !!cast, airborne, pixels) + 0.2;
+        top = this.creatures.place(e.id, def, t.x, y, t.z, facing, scale * (cast?.tall ?? 1), this.time, moving, attacking || !!cast, airborne, pixels, e.owner === OWNER_NONE) + 0.2;
       }
 
       if (barCount < BAR_CAPACITY && (e.hp < 250 || def.hp >= 10000)) {

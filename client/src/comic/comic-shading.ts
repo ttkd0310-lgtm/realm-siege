@@ -25,6 +25,8 @@ export const comic = {
   ink: { value: new Color(0x1d1226) },
   shadow: { value: new Color(0x1c1440) },
   shadowAlpha: { value: 0.42 },
+  /** How strongly fighters are set off from the ground: a little by day, fully at night. */
+  relief: { value: 0.4 },
 };
 
 /**
@@ -47,14 +49,23 @@ void enact(inout vec3 p, inout vec3 n) {
 #endif
 `;
 
-/** Banded body colour with glow; `crowd` turns on the shared walk and strike. */
-export function bodyMaterial(crowd: boolean): MeshLambertMaterial {
+/**
+ * Vertex code that sets a fighter off from the ground; `foe` is 1 for the horde and 0 for our side.
+ * Near-black cloth is lifted enough to show its folds; the rim tells the sides apart.
+ */
+export const RELIEF = /* glsl */`
+  vColor.rgb += max(0., .13 - dot(vColor.rgb, vec3(.3, .55, .15))) * mix(vec3(.75, .95, 1.3), vec3(1.15, .92, 1.0), foe) * uRelief;
+  vRim = mix(vec3(.30, .55, .95), vec3(1., .30, .12), foe) * .42 * uRelief;`;
+
+/** Banded body colour with glow; `crowd` turns on the shared walk and strike, `rim` makes room for RELIEF: broad on small bodies, thin and faint on big ones. */
+export function bodyMaterial(crowd: boolean, rim = crowd): MeshLambertMaterial {
   const material = new MeshLambertMaterial({ vertexColors: true });
   if (crowd) material.defines = { CROWD: 1 };
   material.onBeforeCompile = shader => {
+    shader.uniforms.uRelief = comic.relief;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute float glow;\nvarying float vGlow;${ACT_PARS}`)
-      .replace('#include <color_vertex>', '#include <color_vertex>\n  vGlow = glow;')
+      .replace('#include <common>', `#include <common>\nattribute float glow;\nvarying float vGlow;${rim ? '\nuniform float uRelief; varying vec3 vRim;' : ''}${ACT_PARS}`)
+      .replace('#include <color_vertex>', `#include <color_vertex>\n  vGlow = glow;${rim ? ' vRim = vec3(0.);' : ''}`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
   vec3 acted = position;
   #ifdef CROWD
@@ -62,10 +73,10 @@ export function bodyMaterial(crowd: boolean): MeshLambertMaterial {
   #endif`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed = acted;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vGlow;')
+      .replace('#include <common>', `#include <common>\nvarying float vGlow;${rim ? '\nvarying vec3 vRim;' : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   float edge = 1. - abs(dot(normal, normalize(vViewPosition)));
-  totalEmissiveRadiance += vColor.rgb * (vGlow * .75 + smoothstep(.66, .72, edge) * .10);`);
+  totalEmissiveRadiance += vColor.rgb * (vGlow * .75 + smoothstep(.66, .72, edge) * .10);${rim ? `\n  totalEmissiveRadiance += vRim * ${crowd ? 'smoothstep(.42, .5, edge)' : '.4 * smoothstep(.64, .72, edge)'};` : ''}`);
   };
   // Without its own key three would hand both variants the same compiled shader.
   material.customProgramCacheKey = () => `comic-body-${crowd}`;

@@ -74,6 +74,8 @@ export class CardPanel {
     this.setOpen(next);
   }
 
+  get isOpen(): boolean { return this.open !== null; }
+
   close(): boolean {
     const was = this.open !== null;
     if (was) this.setOpen(null);

@@ -10,6 +10,7 @@ import type { ComicMarks } from './comic/comic-marks.ts';
 import { EpicEffects } from './comic/epic-effects.ts';
 import { HeavyShots } from './comic/heavy-shot.ts';
 import { skillMarks } from './comic/skill-marks.ts';
+import { Volleys } from './comic/volley.ts';
 import type { Quality } from './scene-setup.ts';
 
 interface Live { name: string; fx: EteruEffect; age: number; life: number; baseScale: number; radius: number }
@@ -17,17 +18,17 @@ interface Chip { x: number; y: number; z: number; vx: number; vy: number; vz: nu
 
 /** Radius in metres that a preset covers at scale 1, measured in the game camera. */
 const NATIVE_RADIUS: Record<string, number> = {
-  fireExplosion: 2.2, fireImpact: 1.4, frostNova: 2.6, chainLightning: 2.2, lightningStrike: 1.6, heal: 1.5, healRain: 2.2,
+  fireExplosion: 2.2, fireImpact: 1.4, frostNova: 2.6, chainLightning: 2.2, heal: 1.5, healRain: 3.2,
   holySmite: 1.6, resurrect: 1.8, poisonCloud: 2.2, shield: 4, meteor: 2.4, boulder: 2, groundSlam: 2.4, roots: 2.4, tornado: 1.8,
-  arrowRain: 2.4, curse: 1.6, summon: 2.4, implosion: 2.4, warCry: 2.4, slash: 1.6, frostBreath: 2.4, wallCrater: 1.8, boneDust: 1.2,
+  curse: 1.6, summon: 2.4, implosion: 2.4, warCry: 2.4, slash: 1.6, frostBreath: 2.4, wallCrater: 1.8, boneDust: 1.2,
 };
 /** What heroes and the first squads can do from night one. Built first, so the opening fights already have their full effects. */
-const FIRST = ['slash', 'groundSlam', 'shield', 'fireImpact', 'frostNova', 'lightningStrike', 'warCry', 'roots', 'tornado', 'arrowRain', 'heal', 'holySmite', 'fireExplosion'];
+const FIRST = ['slash', 'groundSlam', 'shield', 'fireImpact', 'frostNova', 'warCry', 'roots', 'tornado', 'heal', 'holySmite', 'fireExplosion'];
 const RING_COLORS: Record<string, number> = {
   fireExplosion: 0xff7a2b, fireImpact: 0xff7a2b, meteor: 0xff5a1f, slash: 0xff9a3d, frostNova: 0x8fdcff, frostBreath: 0x8fdcff,
-  chainLightning: 0x7fb4ff, lightningStrike: 0x9fc4ff, heal: 0x6dffa8, healRain: 0x6fe9ff, holySmite: 0xffe58a, resurrect: 0xffe58a,
+  chainLightning: 0x7fb4ff, lightningStrike: 0x9fc4ff, heal: 0x6dffa8, healRain: 0x7dffb0, holySmite: 0xffe58a, resurrect: 0xffe58a,
   shield: 0x7fa8ff, poisonCloud: 0x9be33a, curse: 0xb57bff, summon: 0x7f9cff, roots: 0xc98d4a, implosion: 0xc98d4a, tornado: 0xd5f3f7,
-  arrowRain: 0xcfe0ea, warCry: 0xb4b2ff, groundSlam: 0xe3b77a, boulder: 0xc9b99a, wallCrater: 0xc9b99a, boneDust: 0xe8d9bd,
+  arrowRain: 0xc8f08a, warCry: 0xff8a3a, groundSlam: 0xe3b77a, boulder: 0xc9b99a, wallCrater: 0xc9b99a, boneDust: 0xe8d9bd,
   heavyShot: 0xffc24a, shatter: 0x9fe6ff,
 };
 const LIMITS: Record<Quality, { live: number; lod: number }> = { low: { live: 0, lod: 3 }, medium: { live: 6, lod: 2 }, high: { live: 14, lod: 1 } };
@@ -37,7 +38,16 @@ const BIG = 6;
  * Layers left out below high quality, by their order in the effect. Each covers a large part of
  * the screen in light: together they cost more than all the rest and barely change the picture.
  */
-const HEAVY_LAYERS: Record<string, number[]> = { tornado: [0], frostNova: [9], lightningStrike: [5], shield: [0], implosion: [4, 7] };
+const HEAVY_LAYERS: Record<string, number[]> = { tornado: [0], frostNova: [9], shield: [0], implosion: [4, 7] };
+/** Layers that never fit the skill: a war cry is sound, not a pond. */
+const WRONG_LAYERS: Record<string, number[]> = { warCry: [0] };
+/** Colours put in place of the effect's own: dark, middle and light. */
+const RECOLOR: Record<string, [dark: number, middle: number, light: number]> = {
+  warCry: [0x5a1608, 0xff7a2e, 0xffe2a8], healRain: [0x126a10, 0x5ee04a, 0xf4ffd8],
+};
+const DARK = ['deep', 'ink', 'shade', 'base'], MIDDLE = ['tint', 'hue', 'mid'], LIGHT = ['light', 'fire', 'bright', 'tip'];
+/** Skills that lay a glowing disc over the ground and whoever stands there. Two on one spot hide the fight. */
+const DISCS = new Set(['heal', 'healRain', 'curse', 'shield', 'resurrect', 'summon']);
 const LOOP_SECONDS = 2.6;
 const MAX_CHIPS = 700;
 const POOL_PER_EFFECT = 5;
@@ -66,6 +76,7 @@ export class VfxManager {
   private c = new Color();
   private epic: EpicEffects;
   private shots: HeavyShots;
+  private volleys: Volleys;
   /** Called when the relic of an ultimate strikes the ground, for shake and sound. */
   onUltimateLand: (x: number, z: number, radius: number) => void = () => {};
 
@@ -81,6 +92,7 @@ export class VfxManager {
     scene.add(this.chipMesh);
     this.epic = new EpicEffects(scene);
     this.shots = new HeavyShots(scene);
+    this.volleys = new Volleys(scene);
     this.epic.onLand = (x, z, radius, color) => {
       this.ring(x, 0, z, radius * 1.25, color);
       this.ring(x, 0.2, z, radius * 0.7, 0xffffff);
@@ -135,9 +147,14 @@ export class VfxManager {
 
   private make(name: string, lod: number): EteruEffect {
     const fx = createNamedEffect(name, { lod });
-    const heavy = this.quality === 'high' ? undefined : HEAVY_LAYERS[name];
+    const off = [...(WRONG_LAYERS[name] ?? []), ...(this.quality === 'high' ? [] : HEAVY_LAYERS[name] ?? [])], colors = RECOLOR[name];
     let i = 0;
-    if (heavy) fx.group.traverse(o => { if (('isMesh' in o || 'isPoints' in o) && heavy.includes(i++)) o.layers.disableAll(); });
+    fx.group.traverse(o => {
+      if (!('isMesh' in o || 'isPoints' in o)) return;
+      if (off.includes(i++)) o.layers.disableAll();
+      const uniforms = colors && (o as unknown as { material?: { uniforms?: Record<string, { value: unknown }> } }).material?.uniforms;
+      if (uniforms) [DARK, MIDDLE, LIGHT].forEach((names, k) => { for (const n of names) if (uniforms[n]?.value instanceof Color) uniforms[n].value.setHex(colors[k]); });
+    });
     return fx;
   }
 
@@ -161,10 +178,16 @@ export class VfxManager {
       this.burst(x, y, z, 1.4, 0x8d8378, 12);
       return;
     }
+    if (name === 'arrowRain') { this.volleys.loose(x, y, z, r, this.quality === 'low' ? 0.5 : 1); return; }
+    if (name === 'lightningStrike') { this.thunder(x, y, z, r); return; }
     const limit = LIMITS[this.quality];
     if (limit.live === 0 || this.broken.has(name) || !this.ready.has(name)) return;
     // Layers of light on one spot cost the most and show the least: the second of two alike stays a drawing.
     if (this.live.some(l => l.name === name && l.age < l.life * 0.6 && Math.hypot(l.fx.group.position.x - x, l.fx.group.position.z - z) < Math.max(l.radius, r) * 0.8)) return;
+    // A disc over another disc, or a small skill where two already play, stays a drawing too, so bodies keep showing.
+    const near = this.live.filter(l => l.age < l.life * 0.75 && Math.hypot(l.fx.group.position.x - x, l.fx.group.position.z - z) < Math.max(l.radius, r) * 0.8);
+    if (r < BIG && near.length >= 2) return;
+    if (DISCS.has(name) && near.some(l => DISCS.has(l.name) && l.radius > r * 0.7)) return;
     // The last places are kept for big skills; those push out the oldest small one.
     if (r < BIG && this.live.length >= limit.live * 0.7) return;
     if (this.live.length >= limit.live) this.release(this.live.splice(Math.max(0, this.live.findIndex(l => l.radius < BIG)), 1)[0]);
@@ -181,6 +204,24 @@ export class VfxManager {
     } catch (err) {
       this.broken.add(name);
       console.warn('visual.vfx_failed', { name, error: String(err) });
+    }
+  }
+
+  /** One great bolt out of the sky, broken twice on its way, with side strokes over the area. */
+  private thunder(x: number, y: number, z: number, radius: number): void {
+    const marks = this.marks;
+    if (!marks) return;
+    const off = (n: number): number => (Math.random() - 0.5) * n, wide = Math.min(2.6, 1.3 + radius * 0.1);
+    let ax = x + off(12), ay = y + 40, az = z + off(6);
+    for (const [height, sway] of [[25, 7], [11, 4], [0, 0]] as const) {
+      const bx = x + off(sway), by = y + height, bz = z + off(sway);
+      marks.bolt(ax, ay, az, bx, by, bz, wide, 0xbcd4ff, 0.42);
+      if (height > 0) {
+        const turn = Math.random() * 6.28, d = radius * (0.5 + Math.random() * 0.45), ex = x + Math.sin(turn) * d, ez = z + Math.cos(turn) * d;
+        marks.bolt(bx, by, bz, ex, y, ez, wide * 0.6, 0x8fb8ff, 0.32);
+        marks.ground('star', ex, y, ez, Math.min(3, radius * 0.35), 0xbcd4ff, 0.35, 0.05);
+      }
+      ax = bx; ay = by; az = bz;
     }
   }
 
@@ -210,6 +251,7 @@ export class VfxManager {
   update(dt: number): void {
     this.epic.update(dt);
     this.shots.update(dt);
+    this.volleys.update(dt);
     for (let i = this.live.length - 1; i >= 0; i--) {
       const l = this.live[i];
       l.age += dt;
@@ -253,6 +295,7 @@ export class VfxManager {
     this.chips.length = 0;
     this.epic.clear();
     this.shots.clear();
+    this.volleys.clear();
   }
 
   get stats(): { live: number; marks: number; chips: number; broken: number; ready: number } {

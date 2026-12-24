@@ -5,7 +5,7 @@ import {
   DataTexture, DynamicDrawUsage, FloatType, InstancedBufferAttribute, InstancedMesh, Matrix4, NearestFilter, RGBAFormat,
 } from 'three';
 import type { BufferGeometry, Material, Object3D, Scene } from 'three';
-import { bodyMaterial, INK, inkMaterial, SHADE, shadeMaterial } from '../comic/comic-shading.ts';
+import { bodyMaterial, INK, inkMaterial, RELIEF, SHADE, shadeMaterial } from '../comic/comic-shading.ts';
 
 /** Most creatures of one kind and detail level on screen at once. */
 const CAPACITY = 128;
@@ -63,12 +63,14 @@ function jointed<M extends Material>(material: M, name: string): M {
     inner.call(material, shader, renderer);
     shader.uniforms.uJoints = jointTable.uniform;
     shader.vertexShader = shader.vertexShader
+      .replace('vRim = vec3(0.);', `float foe = jointStart.y;${RELIEF}`)
       .replace('#include <skinning_pars_vertex>', `
 uniform highp sampler2D uJoints;
 attribute vec4 skinIndex;
-attribute float jointStart;
+/** Where the joints start, then 1 for the horde and 0 for our side. */
+attribute vec2 jointStart;
 mat4 jointPlace() {
-  int i = int(jointStart + .5) + int(skinIndex.x + .5) * ${JOINT_TEXELS};
+  int i = int(jointStart.x + .5) + int(skinIndex.x + .5) * ${JOINT_TEXELS};
   vec4 r[3];
   for (int k = 0; k < 3; k++) r[k] = texelFetch(uJoints, ivec2((i + k) % ${TABLE_WIDTH}, (i + k) / ${TABLE_WIDTH}), 0);
   return transpose(mat4(r[0], r[1], r[2], vec4(0., 0., 0., 1.)));
@@ -81,7 +83,7 @@ mat4 jointPlace() {
   return material;
 }
 
-const BEAST_BODY = jointed(bodyMaterial(false), 'body');
+const BEAST_BODY = jointed(bodyMaterial(false, true), 'body');
 const BEAST_INK = jointed(inkMaterial(false, 0.13), 'ink');
 const BEAST_SHADE = jointed(shadeMaterial(false), 'shade');
 
@@ -100,7 +102,7 @@ export class BeastCrowd {
 
   constructor(scene: Scene, source: BufferGeometry) {
     const geo = source.clone();
-    this.start = new InstancedBufferAttribute(new Float32Array(CAPACITY), 1).setUsage(DynamicDrawUsage);
+    this.start = new InstancedBufferAttribute(new Float32Array(CAPACITY * 2), 2).setUsage(DynamicDrawUsage);
     geo.setAttribute('jointStart', this.start);
     this.body = new InstancedMesh(geo, BEAST_BODY, CAPACITY);
     this.body.instanceMatrix.setUsage(DynamicDrawUsage);
@@ -128,9 +130,9 @@ export class BeastCrowd {
   }
 
   /** The joints' own placements must be relative to the creature's spot on the map. */
-  add(joints: ReadonlyArray<Object3D>, x: number, y: number, z: number): void {
+  add(joints: ReadonlyArray<Object3D>, x: number, y: number, z: number, foe: boolean): void {
     if (this.count >= CAPACITY) return;
-    this.start.setX(this.count, jointTable.add(joints));
+    this.start.setXY(this.count, jointTable.add(joints), foe ? 1 : 0);
     this.body.setMatrixAt(this.count++, this.m.makeTranslation(x, y, z));
   }
 

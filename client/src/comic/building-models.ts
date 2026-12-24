@@ -1,6 +1,7 @@
 // Every building a player can put up. Each fits the ground given in shared/placement-rules.ts
 // at all levels, stands on y = 0 and shows its front to +Z. Roofs carry the owner's faction
 // colour, banners the colour of the unit that lives there.
+import { BufferGeometry, Color, Float32BufferAttribute } from 'three';
 import type { FactionId } from '../../../shared/actor-types.ts';
 import type { BuildingKind } from '../../../shared/building-catalog.ts';
 import { Figure, STILL } from './figure.ts';
@@ -26,10 +27,36 @@ function footing(fig: Figure, w: number, d: number, level: number): void {
   }
 }
 
+/** Shine that keeps the ink pass off, so that painted lines stay thin at any zoom. */
+const NO_INK = 0.51;
+/**
+ * A band lying on both slopes of a gabled roof, from `z0` to `z1`, through the given heights (shares of the roof's own).
+ * Each slope is a part of at most eight faces, which the lighter copies leave alone.
+ */
+function onSlopes(fig: Figure, w: number, y: number, h: number, x: number, z0: number, z1: number, shares: number[], lift: number, color: number, glow = 0): void {
+  const profile = (t: number): number => (t < 0.55 ? 0.98 - (t / 0.55) * 0.52 : 0.46 - ((t - 0.55) / 0.45) * 0.36) * (w / 2);
+  for (const s of [-1, 1]) {
+    const pos: number[] = [], index: number[] = [];
+    for (const t of shares) for (const z of [z0, z1]) pos.push(x + s * (profile(t) + lift), y + 0.24 + t * (h - 0.24) + lift * 0.7, z);
+    for (let i = 0; i + 1 < shares.length; i++) {
+      const a = i * 2;
+      index.push(...(s > 0 ? [a, a + 2, a + 1, a + 1, a + 2, a + 3] : [a, a + 1, a + 2, a + 1, a + 3, a + 2]));
+    }
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+    geo.setIndex(index);
+    geo.computeVertexNormals();
+    fig.add(geo, color, STILL, glow);
+  }
+}
+const darker = (color: number, k: number): number => new Color(color).multiplyScalar(k).getHex();
+
 /** A gabled roof with its ridge along Z and soft, slightly sagging slopes. */
 function gable(fig: Figure, w: number, d: number, y: number, h: number, color: number, x = 0, z = 0): void {
   const a = w / 2, b = d / 2;
   fig.add(loft([[0, a * 0.9, b * 0.95], [0.05, a, b], [0.24, a * 0.98, b], [h * 0.55, a * 0.46, b * 0.96], [h, 0.1, b * 0.9], [h + 0.06, 0.03, b * 0.86]], 14, 0.38).translate(x, y, z), color);
+  // Courses of shingles, drawn as a few dark lines.
+  for (const t of [0.14, 0.34, 0.54, 0.74]) onSlopes(fig, w, y, h, x, z - b * 0.9, z + b * 0.9, [t, t + 0.05], 0.03, darker(color, 0.55), NO_INK);
   // The ridge beam sticks out at both ends.
   fig.add(bone([x, y + h, z - b * 0.94], [x, y + h, z + b * 0.94], 0.11, 0.11, 5), BEAM);
 }
@@ -96,6 +123,31 @@ function annex(fig: Figure, calling: Calling, tall: number, roof: number, color:
   }
 }
 
+/** One strong colour for each calling, the same in every faction, so that a house is known at a glance. */
+const CALLING_COLOR: Record<Calling, number> = { melee: 0xc9302c, ranged: 0x2f8f4e, mage: 0x7a45c8 };
+/** A round sign over the front, tilted toward the sky so that it reads from the siege camera. */
+function sign(fig: Figure, calling: Calling, y: number, z: number): void {
+  const lean = 0.62, up = (out: number): [number, number, number] => [0, y + out * Math.sin(lean), z + out * Math.cos(lean)];
+  const disc = (r: number, out: number, c: number): void => {
+    fig.add(turned(loft([[0, r], [0.1, r], [0.14, r * 0.9]], 12), Math.PI / 2 - lean).translate(...up(out)), c);
+  };
+  disc(1.08, 0, GOLD); disc(0.92, 0.08, CALLING_COLOR[calling]);
+  const mark = (outline: Array<[number, number]>): void => { fig.add(turned(plate(outline.map(([px, py]): [number, number] => [px * 1.35, py * 1.35]), 0.1), -lean).translate(...up(0.26)), 0xfff6e2); };
+  if (calling === 'melee') {
+    mark([[-0.08, -0.2], [0.08, -0.2], [0.08, 0.42], [0, 0.56], [-0.08, 0.42]]);
+    mark([[-0.27, -0.2], [0.27, -0.2], [0.27, -0.31], [-0.27, -0.31]]);
+    mark([[-0.06, -0.3], [0.06, -0.3], [0.06, -0.54], [-0.06, -0.54]]);
+  } else if (calling === 'ranged') {
+    mark([[-0.05, -0.5], [0.05, -0.5], [0.05, 0.2], [-0.05, 0.2]]);
+    mark([[-0.24, 0.16], [0.24, 0.16], [0, 0.56]]);
+    mark([[-0.2, -0.56], [0, -0.4], [0.2, -0.56], [0.2, -0.36], [0, -0.2], [-0.2, -0.36]]);
+  } else {
+    // Two crossed slivers: a star cut from one piece would wear down to a diamond in the lighter copies.
+    mark([[0, 0.56], [0.15, 0], [0, -0.56], [-0.15, 0]]);
+    mark([[0, 0.15], [0.56, 0], [0, -0.15], [-0.56, 0]]);
+  }
+}
+
 /** A squad house on 4 x 6 m. */
 export function squadHouse(faction: FactionId, color: number, calling: Calling, level: number): Figure {
   const fig = new Figure(), roof = ROOF[faction], tall = 2 + level * 0.28;
@@ -105,9 +157,9 @@ export function squadHouse(faction: FactionId, color: number, calling: Calling, 
     fig.add(block(2.5, tall, 4, 0.05).translate(0, 0.3 + tall / 2, -0.55), PLASTER);
     for (const x of [-1.2, 1.2]) for (const z of [-2.45, -0.55, 1.36]) fig.add(block(0.2, tall, 0.2, 0.15).translate(x, 0.3 + tall / 2, z), BEAM);
     gable(fig, 3.6, 4.9, tall + 0.2, 1.9, roof, 0, -0.5);
-    lit(fig, 0, tall + 0.75, 1.72, 0.4, 0.5);
-    fig.add(block(0.14, 0.8, 0.12, 0.2).translate(0, tall + 2.6, 1.6), GOLD);
-    fig.add(block(0.5, 0.14, 0.12, 0.2).translate(0, tall + 2.7, 1.6), GOLD);
+    // A runner in the calling's colour over the ridge, hemmed with gold.
+    onSlopes(fig, 3.6, tall + 0.2, 1.9, 0, 0.05, 1.05, [0.04, 0.55, 1], 0.07, CALLING_COLOR[calling]);
+    for (const z of [0.02, 1.02]) onSlopes(fig, 3.6, tall + 0.2, 1.9, 0, z, z + 0.08, [0.02, 0.55, 1], 0.085, GOLD, NO_INK);
     for (const s of [-1, 1]) lit(fig, s * 1.27, 1.6, -1.5, 0.5, 0.6, Math.PI / 2);
     door(fig, 0, 0.3, 1.5, 0.95, 1.5);
   } else if (faction === 'ivory') {
@@ -148,11 +200,14 @@ export function squadHouse(faction: FactionId, color: number, calling: Calling, 
     door(fig, 0, 0.3, 0.62, 0.9, 1.35);
     lit(fig, 0, 2.25, 0.72, 0.4, 0.4);
   }
+  const [signY, signZ] = faction === 'holy' ? [tall + 1.35, 1.95] : faction === 'ivory' ? [tall + 0.45, 0.95] : faction === 'fury' ? [3.35, 1.5] : [tall + 1.1, 1.05];
+  sign(fig, calling, signY, signZ);
   annex(fig, calling, tall, roof, color);
   callingProp(fig, calling, faction === 'wild' ? 1.15 : 1.25, 2.25, color);
   if (level >= 2) crate(fig, -1.35, 0.3, 2.2, 0.55);
   if (level === 3) barrel(fig, -1.3, 0.85, 2.2);
-  banner(fig, 1.68, 0.2, 1.55, 3.9 + level * 0.35, color);
+  // Tall enough for the flag to fly clear of the sign.
+  banner(fig, 1.68, 0.2, 1.55, 4.9 + level * 0.35, color);
   return fig;
 }
 

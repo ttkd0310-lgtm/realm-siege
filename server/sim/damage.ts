@@ -174,7 +174,8 @@ export function damageBuilding(world: World, b: Building, amount: number): void 
   world.emit(['s', 'wallCrater', b.x, b.z, 4]);
 }
 
-export function damageKeep(world: World, amount: number): void {
+export function damageKeep(world: World, amount: number, by: string): void {
+  world.keepWounds.set(by, (world.keepWounds.get(by) ?? 0) + amount);
   world.keepHp = Math.max(0, world.keepHp - amount);
   world.keepHitAt = world.time;
   if (world.time - world.keepAlarmAt < KEEP_ALARM_SECONDS) return;

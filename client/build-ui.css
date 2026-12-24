@@ -174,3 +174,47 @@
 
 #forecast, #card-table, #selection, #tech, #notebook, .cards { scrollbar-width: thin; scrollbar-color: #6d5a94 transparent; }
 @media (max-width: 760px) { .card-row, .chest-list, .branches { grid-template-columns: repeat(2, 1fr) !important; } }
+
+/* A boss walks in: black bars, its name, and nothing else in the way. */
+#ui { transition: opacity .25s; }
+body.boss-show #ui { opacity: 0; transition: none; }
+body.boss-show #ui > * { pointer-events: none; }
+#boss-entrance { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; padding: 0 0 calc(12vh + 22px) 6vw; cursor: pointer; }
+#boss-entrance[hidden] { display: none; }
+#boss-entrance::before, #boss-entrance::after { content: ''; position: absolute; left: 0; right: 0; height: 12vh; background: #0c0614; animation: boss-bar .45s ease-out both; }
+#boss-entrance::before { top: 0; transform-origin: top; }
+#boss-entrance::after { bottom: 0; transform-origin: bottom; }
+#boss-entrance b { font-family: var(--head); font-weight: 900; font-size: clamp(42px, 7.4vw, 104px); line-height: 1.02; color: #ffe9b8; -webkit-text-stroke: 14px var(--ink); paint-order: stroke fill;
+  text-shadow: 0 7px 0 #a3201c; transform: rotate(-3deg); animation: boss-name .5s .45s cubic-bezier(.2, 1.5, .4, 1) both; }
+#boss-entrance span { margin: 14px 0 0 6px; padding: 5px 16px; font-family: var(--head); font-weight: 800; font-size: clamp(16px, 1.7vw, 24px); color: #fff3da; background: #a3201c; border: 3px solid var(--ink); border-radius: 6px;
+  animation: boss-name .4s .75s ease-out both; }
+#boss-entrance.leaving { opacity: 0; transition: opacity .35s; }
+@keyframes boss-bar { from { transform: scaleY(0); } }
+@keyframes boss-name { from { opacity: 0; transform: translateX(-60px) rotate(-3deg) scale(1.25); } }
+
+/* The match ends: the castle fills the screen, the title stands above it and the results lie in one strip below. */
+#ui:has(#end:not([hidden])) > *:not(:has(#end)), #ui:has(#end:not([hidden])) #top { opacity: 0; pointer-events: none; }
+#ui:has(#end:not([hidden])) > *:not(:has(#end)) * { pointer-events: none; }
+#end { display: block; background: none; }
+#end[hidden] { display: none; }
+#end .ending { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 26px 24px; }
+#end .won { background: linear-gradient(rgba(255, 196, 74, .28), transparent 42%, transparent 62%, rgba(12, 6, 20, .5)); }
+#end .lost { background: radial-gradient(ellipse at 50% 45%, transparent 35%, rgba(70, 6, 14, .62) 100%); }
+#end .title { position: relative; display: flex; flex-direction: column; align-items: center; animation: end-title .6s .5s cubic-bezier(.2, 1.4, .4, 1) both; }
+#end .crest { width: 84px; height: 84px; margin: 0 0 -8px; }
+#end h1 { margin: 0; font-size: clamp(44px, 6.4vw, 96px); line-height: 1.05; -webkit-text-stroke: 16px var(--ink); transform: rotate(-2deg); }
+#end .won h1 { color: #ffd23f; text-shadow: 0 7px 0 #b3541e; }
+#end .lost h1 { color: #ff6b5a; text-shadow: 0 7px 0 #5c0f18; }
+#end .strip { display: flex; align-items: center; gap: 26px; max-width: min(1180px, 100%); padding: 14px 24px; text-align: left; border-color: var(--ink); background: var(--bg);
+  box-shadow: 0 0 0 3px #c98d24, 0 0 0 6px var(--ink), 0 10px 0 4px rgba(10, 5, 16, .55); animation: end-strip .45s 1.5s ease-out both; }
+#end .tale { flex: 1 1 380px; }
+#end .tale p { margin: 5px 0; font-size: 14px; }
+#end .tale .lead { font-family: var(--head); font-weight: 800; font-size: 19px; }
+#end .score { margin: 0; }
+#end .score span { display: block; white-space: nowrap; }
+#end .score b { white-space: nowrap; }
+#end .choices { display: flex; flex-direction: column; gap: 9px; flex: none; }
+#end .choices button { white-space: nowrap; }
+@keyframes end-title { from { opacity: 0; transform: scale(1.7); } }
+@keyframes end-strip { from { opacity: 0; transform: translateY(70px); } }
+@media (max-width: 900px) { #end .strip { flex-wrap: wrap; justify-content: center; gap: 12px; } #end .choices { flex-direction: row; } }

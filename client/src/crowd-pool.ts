@@ -3,10 +3,10 @@
 // all fighters one table; a list tells the graphics card which model goes with which rows.
 import { BufferAttribute, BufferGeometry, DataTexture, FloatType, Mesh, NearestFilter, RGBAFormat } from 'three';
 import type { Color, Material, Scene, WebGLRenderer } from 'three';
-import { CROWD_BODY, CROWD_INK, CROWD_SHADE } from './comic/comic-shading.ts';
+import { CROWD_BODY, CROWD_INK, CROWD_SHADE, RELIEF } from './comic/comic-shading.ts';
 
 const TABLE_WIDTH = 1024;
-/** Per fighter: place and turn, then width, height, phase and stride, then tint and strike, then tilt. */
+/** Per fighter: place and turn, then width, height, phase and stride, then tint and strike, then tilt and side. */
 const TEXELS = 4, FLOATS = TEXELS * 4;
 /** The first two rows of the table say where the fighters of each draw start: bodies and ink, then shadows. */
 const HEADER_ROWS = 2;
@@ -111,7 +111,7 @@ export class CrowdPool {
     for (const kind of this.kinds) for (const shape of kind) shape.used = 0;
   }
 
-  place(kind: Kind, level: number, x: number, y: number, z: number, facing: number, pitch: number, wide: number, tall: number, phase: number, stride: number, strike: number, tint: Color): void {
+  place(kind: Kind, level: number, x: number, y: number, z: number, facing: number, pitch: number, wide: number, tall: number, phase: number, stride: number, strike: number, tint: Color, foe: boolean): void {
     let shape = kind[Math.min(level, kind.length - 1)];
     // A lighter copy still waiting to be sent is no reason to send everything now.
     if (shape.first >= this.sent) shape = kind[0];
@@ -121,7 +121,7 @@ export class CrowdPool {
     b[at] = x; b[at + 1] = y; b[at + 2] = z; b[at + 3] = facing;
     b[at + 4] = wide; b[at + 5] = tall; b[at + 6] = phase; b[at + 7] = stride;
     b[at + 8] = tint.r; b[at + 9] = tint.g; b[at + 10] = tint.b; b[at + 11] = strike;
-    b[at + 12] = pitch;
+    b[at + 12] = pitch; b[at + 13] = foe ? 1 : 0;
   }
 
   /** Packs this frame's fighters into the table, those of one kind side by side. */
@@ -191,17 +191,18 @@ export class CrowdPool {
 #define USE_INSTANCING
 uniform highp sampler2D uFighters;
 ${listed ? '#define DRAW gl_DrawID' : 'uniform int uDraw;\n#define DRAW uDraw'}
-mat4 instanceMatrix; vec3 act; vec3 fighterTint;
+mat4 instanceMatrix; vec3 act; vec3 fighterTint; float foe;
 vec4 fighterTexel(int i) { return texelFetch(uFighters, ivec2(i % ${TABLE_WIDTH}, i / ${TABLE_WIDTH} + ${HEADER_ROWS}), 0); }
 void readFighter() {
   int i = (int(texelFetch(uFighters, ivec2(DRAW, ${header}), 0).x + .5) + gl_InstanceID) * ${TEXELS};
   vec4 spot = fighterTexel(i), size = fighterTexel(i + 1), look = fighterTexel(i + 2);
-  float pitch = fighterTexel(i + 3).x, c = cos(spot.w), s = sin(spot.w), cp = cos(pitch), sp = sin(pitch);
+  vec2 rest = fighterTexel(i + 3).xy; foe = rest.y;
+  float pitch = rest.x, c = cos(spot.w), s = sin(spot.w), cp = cos(pitch), sp = sin(pitch);
   instanceMatrix = mat4(vec4(c, 0., -s, 0.) * size.x, vec4(s * sp, cp, c * sp, 0.) * size.y, vec4(s * cp, -sp, c * cp, 0.) * size.x, vec4(spot.xyz, 1.));
   act = vec3(size.zw, look.w); fighterTint = look.rgb;
 }`)
         .replace('void main() {', 'void main() {\n  readFighter();')
-        .replace('vGlow = glow;', 'vGlow = glow; vColor.rgb *= fighterTint;');
+        .replace('vGlow = glow;', `vGlow = glow;${RELIEF}\n  vColor.rgb *= fighterTint;`);
     };
     material.customProgramCacheKey = () => `pool-${header}-${key}`;
   }

@@ -18,6 +18,9 @@ const HELP = `
 <p><b>Góc nhìn:</b> camera bám theo tướng, G để thả camera tự do, lăn chuột để thu phóng, F để hạ thấp góc nhìn như phim. T mở cây công nghệ, N mở sổ tay, Esc huỷ.</p>
 <p><b>Cây công nghệ</b> (phím T) mở khóa nghề mới, công trình mới và thánh thú, và đổi luật chơi theo hướng bạn chọn.</p>`;
 
+/** In measured matches these two forgive a slow player the most. */
+const EASY_FACTIONS: ReadonlyArray<string> = ['holy', 'fury'];
+
 export class LobbyScreen {
   readonly root = h('div', { id: 'lobby' });
   private ctx: UiContext;
@@ -65,9 +68,10 @@ export class LobbyScreen {
       const f = FACTIONS[id];
       const who = view.players.filter(p => p.faction === id).map(p => esc(p.name)).join(', ');
       const beasts = squadKindsOf(id).filter(k => k.cls === 'giant').slice(0, 3).map(k => unitPic(k.id)).join('');
+      const easy = EASY_FACTIONS.includes(id) ? '<div class="easy" title="Tướng và quân trụ vững hơn khi bạn còn lúng túng">Dễ chơi</div>' : '';
       return `<div class="faction ${me?.faction === id ? 'mine' : ''}" data-act="faction" data-arg="${id}" style="--accent:${hex(f.color)}">
         ${unitPic(heroOf(id).id, 'hero')}<h3>${f.name}</h3><div class="tag">${f.tagline}</div><div class="beasts">${beasts}</div>
-        <div class="bonus">${icon('gold')}<span>${f.goldBonus}</span></div>${who ? `<div class="who">${who}</div>` : ''}</div>`;
+        <div class="bonus">${icon('gold')}<span>${f.goldBonus}</span></div>${easy}${who ? `<div class="who">${who}</div>` : ''}</div>`;
     }).join('');
     const host = myId === view.hostId;
     const open = Math.min(DIFFICULTIES.length - 1, wonDifficulty() + 1);

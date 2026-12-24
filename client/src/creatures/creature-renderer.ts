@@ -87,7 +87,7 @@ export class CreatureRenderer {
    * `pixels` is how tall one metre of the unscaled model is on screen.
    */
   place(id: number, def: ActorDef, x: number, y: number, z: number, facing: number, scale: number, time: number,
-    moving: boolean, attacking: boolean, airborne: boolean, pixels: number): number {
+    moving: boolean, attacking: boolean, airborne: boolean, pixels: number, foe: boolean): number {
     let entry = this.live.get(id);
     // The server reuses ids, so the same id can come back as a different creature.
     if (!entry || entry.actor !== def.id) {
@@ -111,7 +111,7 @@ export class CreatureRenderer {
     for (const animate of rig.animators) animate(pose);
     rig.root.updateMatrixWorld(true);
     const crowds = this.crowdsOf(def.id, rig);
-    crowds[Math.min(entry.level, crowds.length - 1)].add(rig.joints, x, y, z);
+    crowds[Math.min(entry.level, crowds.length - 1)].add(rig.joints, x, y, z, foe);
     return rig.height;
   }
 

@@ -11,6 +11,9 @@ export const MAX_PLAYERS = 4;
 export const TOTAL_NIGHTS = 10;
 export const FIRST_DAY_SECONDS = 75;
 export const DAY_SECONDS = 60;
+/** Day length by difficulty. A learner has no clock: a day ends when the players say so. */
+export const daySeconds = (difficulty: number, night: number): number =>
+  (difficulty === 0 ? Infinity : difficulty === 1 ? 100 : night === 1 ? FIRST_DAY_SECONDS : DAY_SECONDS);
 /** Enough for one squad, one support house and a little over. */
 export const START_GOLD = 300;
 

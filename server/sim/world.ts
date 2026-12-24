@@ -100,6 +100,8 @@ export class World {
   /** When the keep was last struck, and when its alarm last rang. */
   keepHitAt = -99;
   keepAlarmAt = -99;
+  /** Damage to the keep this night, per kind of monster. */
+  keepWounds = new Map<string, number>();
   /** Below 1 while a lost night is being fought again. */
   retryEase = 1;
   get monsterHp(): number { return monsterHpScale(this.night) * this.levelHp * teamHpScale(this.players.length); }

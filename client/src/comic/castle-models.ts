@@ -1,5 +1,6 @@
 // The stonework of the castle: wall pieces and gates at three levels, corner bastions and the keep.
 // Wall pieces lie along X with their outer face toward +Z, and stand on y = 0.
+import { BoxGeometry, PlaneGeometry } from 'three';
 import { KEEP_RADIUS, WALL_HEIGHT } from '../../../shared/game-constants.ts';
 import { Figure, STILL } from './figure.ts';
 import { hash } from './landscape.ts';
@@ -12,6 +13,16 @@ const STONE: ReadonlyArray<readonly [number, number, number]> = [
   [0x9c958c, 0xb0a99e, 0x837c76], [0xb4b0b4, 0xcac6c8, 0x96929c], [0xdcd6cc, 0xf0ebe0, 0xbab2ae],
 ];
 
+/** A rounded block swells this much past its nominal depth in the middle of each face. */
+const BULGE = 1.1;
+const MORTAR = [0x5f5855, 0x68636f, 0x9a8f8c];
+/** A stone set in a wall, without its hidden face. Lighter copies never wear down a part of ten faces or fewer. */
+function stone(w: number, h: number, d: number, front: boolean): BoxGeometry {
+  const geo = new BoxGeometry(w, h, d), all = Array.from(geo.index!.array);
+  geo.setIndex(front ? all.slice(0, 30) : [...all.slice(0, 24), ...all.slice(30)]);
+  return geo;
+}
+
 /** Raised stones scattered over one face, so a flat wall still catches ink and light. */
 function studs(fig: Figure, level: number, len: number, low: number, high: number, z: number, seed: number, count: number): void {
   const tones = STONE[level - 1];
@@ -19,7 +30,23 @@ function studs(fig: Figure, level: number, len: number, low: number, high: numbe
     const w = 0.75 + hash(seed, i) * 0.65, h = 0.42 + hash(seed, i + 40) * 0.16;
     const x = ((i + 0.5) / count - 0.5) * (len - 1.2) + (hash(seed, i + 80) - 0.5) * 0.5;
     const y = low + (((i * 0.618) % 1) * (high - low));
-    fig.add(block(w, h, 0.16, 0.3).translate(x, y, z), tones[i % 3 === 0 ? 2 : 1]);
+    fig.add(stone(w, h, 0.16, z > 0).translate(x, y, z * BULGE), tones[i % 3 === 0 ? 2 : 1]);
+  }
+}
+
+/** Glow above one half keeps the ink pass off, so that joints stay thin lines at any zoom. */
+const NO_INK = 0.51;
+/** Mortar lines through the whole thickness, so one set serves both faces. */
+function courses(fig: Figure, len: number, seed: number, color: number): void {
+  const rows = [1.05, 1.95, 2.85, 3.75, WALL_HEIGHT - 0.4], deep = WALL_THICKNESS * BULGE + 0.03;
+  const line = (w: number, h: number, x: number, y: number): void => {
+    fig.add(new PlaneGeometry(w, h).translate(x, y, deep / 2), color, STILL, NO_INK);
+    fig.add(new PlaneGeometry(w, h).rotateY(Math.PI).translate(x, y, -deep / 2), color, STILL, NO_INK);
+  };
+  rows.slice(1, -1).forEach(y => line(len + 0.04, 0.09, 0, y));
+  for (let r = 0; r < rows.length - 1; r++) for (let i = 0; i < 3; i++) {
+    const x = ((i + (r % 2 ? 0.25 : 0.75)) / 3 - 0.5) * len + (hash(seed + r, i) - 0.5) * 0.5;
+    line(0.09, rows[r + 1] - rows[r], x, (rows[r] + rows[r + 1]) / 2);
   }
 }
 
@@ -35,8 +62,13 @@ export function wallPiece(len: number, level: number, worn: boolean): Figure {
   fig.add(block(len + 0.04, WALL_HEIGHT, WALL_THICKNESS, 0.02).translate(0, WALL_HEIGHT / 2, 0), main);
   fig.add(block(len + 0.04, 0.9, WALL_THICKNESS + 0.7, 0.12).translate(0, 0.45, 0), dark);
   fig.add(block(len + 0.04, 0.3, WALL_THICKNESS + 0.36, 0.15).translate(0, WALL_HEIGHT - 0.24, 0), level === 3 ? GOLD : light);
-  studs(fig, level, len, 1.4, 4.2, half, 3 + level, 9);
-  studs(fig, level, len, 1.4, 4.2, -half, 13 + level, 7);
+  courses(fig, len, level * 7, MORTAR[level - 1]);
+  studs(fig, level, len, 1.4, 4.2, half, 3 + level, 7);
+  studs(fig, level, len, 1.4, 4.2, -half, 13 + level, 5);
+  // A buttress over each seam breaks the long run of wall and throws a shadow on it.
+  fig.add(block(1.25, 3.5, 0.95, 0.08).translate(-len / 2, 1.75, half + 0.3), light);
+  fig.add(turned(block(1.25, 0.3, 1.2, 0.1), 0.75).translate(-len / 2, 3.7, half + 0.28), dark);
+  if (level === 1) for (const [x, y, k] of [[0.18, 0.95, 0.8], [-0.2, 1.15, 0.55], [0.36, 2.2, 0.4]] as const) fig.add(egg(k, k * 0.45, 0.16, 7, 3).translate(x * len, y, half + 0.12), 0x6f8a4a);
   // Teeth along the outer edge; a battered wall has lost some.
   const teeth = 4;
   for (let i = 0; i < teeth; i++) {
@@ -110,6 +142,7 @@ export function cornerBastion(): Figure {
   const fig = new Figure(), h = WALL_HEIGHT, r = 3.3;
   fig.add(loft([[0, r + 0.7], [1, r + 0.6], [1.3, r + 0.15], [h - 0.7, r], [h - 0.3, r + 0.35], [h, r + 0.35], [h + 0.02, r - 0.4]], 14), 0xa9a29a);
   fig.add(loft([[h - 0.42, r + 0.3], [h - 0.38, r + 0.45], [h - 0.12, r + 0.45], [h - 0.08, r + 0.3]], 14), 0xc2bbb0);
+  for (const y of [2.1, 3, 3.9]) fig.add(loft([[y, r + 0.1], [y + 0.02, r + 0.16], [y + 0.09, r + 0.16], [y + 0.11, r + 0.1]], 14), MORTAR[0], STILL, NO_INK);
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2 + 0.15;
     fig.add(block(1.15, 1.05, 0.6, 0.15).rotateY(a).translate(Math.sin(a) * r, h + 0.5, Math.cos(a) * r), i % 2 ? 0xb6afa5 : 0xa9a29a);

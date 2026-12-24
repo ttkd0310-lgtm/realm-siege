@@ -39,6 +39,10 @@ import { SkillBar } from './ui/skill-bar.ts';
 import { TechPanel } from './ui/tech-panel.ts';
 import type { UiContext } from './ui/ui-context.ts';
 import { UnitRenderer } from './unit-renderer.ts';
+import { BossEntrance } from './boss-entrance.ts';
+import { EndStage } from './end-stage.ts';
+import { ThreatSigns } from './threat-signs.ts';
+import { HeroCoach } from './ui/hero-coach.ts';
 import { WildSites } from './wild-sites.ts';
 import { VfxManager } from './vfx-manager.ts';
 
@@ -48,6 +52,8 @@ const uiRoot = document.getElementById('ui') as HTMLElement;
 const state = new GameState();
 const setup = new SceneSetup(canvas);
 const camera = new CameraController(canvas);
+const entrance = new BossEntrance(state);
+const endStage = new EndStage(state, setup.scene);
 const castle = new CastleView();
 const buildings = new BuildingViewLayer();
 setup.scene.add(castle.root, buildings.root);
@@ -90,6 +96,7 @@ leave.addEventListener('click', () => {
 });
 settings.append(controlSelect, qualitySelect, h('label', { class: 'volume', text: 'Âm lượng ' }, volume), h('label', { class: 'volume', text: 'Rung và chớp màn hình ' }, shakeBox), h('label', { class: 'volume', text: 'Số sát thương của tướng ' }, numberBox), perfText, leave);
 
+const coach = new HeroCoach();
 let hud: HudTop;
 const ctx: UiContext = {
   state,
@@ -97,6 +104,8 @@ const ctx: UiContext = {
     if (cmd.t === 'build' || cmd.t === 'move' || cmd.t === 'tower') sounds.place();
     // Sent all the time while the movement keys are held, so they stay silent.
     else if (!['steer', 'dash', 'hero', 'focus', 'halt', 'gather', 'cast'].includes(cmd.t)) sounds.click();
+    // A skill that is not learned yet teaches nothing.
+    if (cmd.t !== 'cast' || (state.me?.heroSkills[cmd.slot] ?? 0) > 0) coach.watch(cmd);
     net.send(cmd);
   },
   toast: (text, error) => {
@@ -136,6 +145,7 @@ cards.reward.onShow = grand => sounds.reward(grand);
 const skills = new SkillBar(ctx);
 const hero = new HeroPanel(ctx);
 skills.openSheet = () => hero.open();
+skills.onUltimate = () => sounds.ultimateReady();
 const forecast = new ForecastPanel(ctx);
 const lobby = new LobbyScreen(ctx, name => net.connect(name));
 const advice = new AdvicePanel(ctx, step => {
@@ -144,11 +154,15 @@ const advice = new AdvicePanel(ctx, step => {
   else if (step.open === 'hero') hero.open();
   else if (step.squad !== undefined) { state.selectedBuilding = step.squad; state.notify(); }
 });
+// Sent past ctx, which would click. With friends in the match the server ignores it.
+// The key that ends the show may have opened the card table, which keeps the match waiting itself.
+entrance.onShow = on => { if (on || !cards.isOpen) net.send({ t: 'pause', on }); };
 const dawn = new DawnReport(ctx);
+const threats = new ThreatSigns(cmd => ctx.send(cmd));
 const left = h('div', { id: 'left' }, hud.players, advice.root, forecast.root, hud.toasts);
 const dock = h('div', { id: 'dock' }, hero.plate, orders.orders);
-const deck = h('div', { id: 'deck' }, hud.errors, skills.root, bar.root);
-uiRoot.append(wilds.signs, left, dock, deck, dawn.root, hud.root, perf, orders.root, hero.sheet, cards.root, tech.root, notebook.root, tooltip, lobby.root);
+const deck = h('div', { id: 'deck' }, hud.errors, coach.root, skills.root, bar.root);
+uiRoot.append(wilds.signs, threats.root, left, dock, deck, dawn.root, hud.root, perf, orders.root, hero.sheet, cards.root, tech.root, notebook.root, tooltip, lobby.root);
 
 function setQuality(q: Quality, save = true): void {
   setup.setQuality(q);
@@ -306,8 +320,10 @@ function frame(now: number): void {
   camera.follow = !lobbyView && state.followHero && state.me ? state.tracks.get(state.me.heroId) ?? null : null;
   camera.letters = controls() === 'wasd';
   camera.update(dt);
+  entrance.update(camera.camera);
+  endStage.update(dt, camera.camera);
   units.setCameraQuaternion(camera.camera.quaternion);
-  setup.update(dt, night || lobbyView);
+  setup.update(dt, night || lobbyView || view?.phase === 'lost');
   if (lobbyView) castle.update(SHOWCASE, true);
   else if (view) {
     castle.update(view, night);
@@ -319,6 +335,8 @@ function frame(now: number): void {
   units.update(state, shown);
   heroMarkers.update(state, time);
   wilds.update(view, camera.camera, state.me ? state.tracks.get(state.me.heroId) ?? null : null, time);
+  threats.update(dt, night, state.tracks, camera.camera);
+  coach.update(view);
   projectiles.update(shown);
   warnings.update(dt);
   vfx.update(shown);

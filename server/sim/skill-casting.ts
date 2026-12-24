@@ -14,6 +14,7 @@ import { blockAtWalls } from './movement.ts';
 import { ST, type Entity } from './sim-types.ts';
 import { perkOf } from './stat-modifiers.ts';
 import { onHeroCast } from './hero-relics.ts';
+import { ULTIMATE } from '../../shared/hero-kits.ts';
 import { canAfford, heroOwner, payForCast } from './hero-kit.ts';
 import { addBolt } from './bolts.ts';
 import { tryReaction } from './tech-rules.ts';
@@ -24,6 +25,8 @@ const BIG_TARGET_HP = 600;
 /** Skills that come back this fast are not saved up for a crowd. */
 const QUICK_SKILL = 8;
 const CLUSTER_SIZE = 4;
+/** A hero left to itself keeps the ultimate for a crowd, for something this tough, or for a keep under attack. */
+const ULTIMATE_CROWD = 8, ULTIMATE_HP = 4000, KEEP_ALARM = 3;
 /** Seconds until a skill is ready again when the echo perk triggers. */
 const ECHO_COOLDOWN = 2;
 const STRIKE_RADIUS = 2.5;
@@ -87,6 +90,9 @@ function tryTrigger(world: World, e: Entity, slot: number, rs: ReadySkill): bool
       const t = enemyInRange();
       if (!t) return false;
       const crowd = world.hash.countNear(t.x, t.z, Math.max(3, sk.radius), o => o.team !== e.team);
+      if (manual && slot === ULTIMATE && e === player?.hero) {
+        return crowd >= ULTIMATE_CROWD || t.maxHp >= ULTIMATE_HP || world.time - world.keepHitAt < KEEP_ALARM ? cast(t) : false;
+      }
       return crowd >= (manual ? sk.cooldown < QUICK_SKILL ? 1 : 3 : CLUSTER_SIZE) || t.maxHp >= BIG_TARGET_HP * 2 ? cast(t) : false;
     }
     case 'bigTarget':

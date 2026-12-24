@@ -133,6 +133,12 @@ export class GameSounds {
     }
   }
 
+  /** Two rising bells over a low swell: the biggest skill is back. */
+  ultimateReady(): void {
+    this.s.tone({ from: 98, to: 196, duration: 0.5, gain: 0.16, type: 'sawtooth', cutoff: 700, attack: 0.12 });
+    for (const [i, f] of [659, 988].entries()) this.s.tone({ from: f, duration: 0.7, gain: 0.12, type: 'triangle', attack: 0.005, delay: 0.16 + i * 0.12 });
+  }
+
   victory(): void {
     for (const [i, f] of [392, 523, 659, 784, 1047].entries()) {
       this.s.tone({ from: f, duration: i === 4 ? 2.4 : 0.5, gain: 0.2, type: 'sawtooth', cutoff: 1400, attack: 0.03, delay: i * 0.2 });

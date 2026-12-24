@@ -1,4 +1,5 @@
 // The single room: lobby, the running match, and fan-out of state to sockets.
+import { describePlayers, keepBreakers } from './sim/night-report.ts';
 import type { WebSocket } from 'ws';
 import { FACTION_IDS, type FactionId } from '../shared/actor-types.ts';
 import { MAX_PLAYERS, SNAPSHOT_EVERY_TICKS, TICK_SECONDS, VIEW_EVERY_TICKS } from '../shared/game-constants.ts';
@@ -168,7 +169,10 @@ export class GameRoom {
       for (const s of this.seats) if (s.socket?.readyState === 1 && s.socket.bufferedAmount < 262144) s.socket.send(snap);
     }
     if (match.tick % VIEW_EVERY_TICKS === 0 || match.world.phase !== before) this.sendView();
-    if (match.world.phase !== before) log('match.phase', { phase: match.world.phase, night: match.world.night });
+    if (match.world.phase !== before) {
+      const w = match.world;
+      log('match.phase', { phase: w.phase, night: w.night, difficulty: w.difficulty, keep: Math.round(w.keepHp), retries: match.retriesLeft, players: describePlayers(w), ...(w.phase === 'lost' ? { breakers: keepBreakers(w) } : {}) });
+    }
   }
 
   private reset(reason: string): void {
@@ -187,7 +191,7 @@ export class GameRoom {
   private lobbyView(): MatchView {
     return {
       phase: 'lobby', night: 0, timer: 0, enemiesLeft: 0, keepHp: 0, keepMax: 1, structureHp: [], structureMax: [],
-      wallLevel: [1, 1, 1, 1], attackSides: [], buildings: [], hostId: this.hostId, difficulty: this.difficulty, report: null, retries: 0, paused: false, lair: null, stones: [],
+      wallLevel: [1, 1, 1, 1], attackSides: [], buildings: [], hostId: this.hostId, difficulty: this.difficulty, report: null, breakers: [], retries: 0, paused: false, lair: null, stones: [],
       hordes: ['undead', 'abyss'], forecast: { event: null, kinds: [], bosses: [], elites: 0 },
       players: this.seats.map(s => ({
         id: s.id, name: s.name, faction: s.faction, ready: s.ready, connected: !!s.socket, gold: 0, techPoints: 0, tech: [],

@@ -2,7 +2,7 @@
 // where something enormous comes down out of the sky.
 import {
   AdditiveBlending, BufferAttribute, CanvasTexture, Color, CylinderGeometry, DoubleSide, Euler, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, PlaneGeometry,
-  Quaternion, RingGeometry, ShaderMaterial, Vector3, type BufferGeometry, type Scene,
+  Quaternion, RingGeometry, ShaderMaterial, TorusGeometry, Vector3, type BufferGeometry, type Scene,
 } from 'three';
 import { ACTORS } from '../../../shared/actor-catalog.ts';
 import { HERO_KITS } from '../../../shared/hero-kits.ts';
@@ -16,7 +16,7 @@ import { Figure, fuse, STILL } from './figure.ts';
 import { GlowBatch } from './glow-batch.ts';
 import { block, bone, egg, loft, plate, strand, thorn, turned } from './sculpt.ts';
 
-type Relic = 'sword' | 'axe' | 'arrow' | 'meteor' | 'totem' | 'none';
+type Relic = 'sword' | 'axe' | 'arrow' | 'meteor' | 'totem' | 'banner' | 'wings' | 'staff' | 'hourglass' | 'horn' | 'stag' | 'trap' | 'none';
 interface Omen { relic: Relic; color: number; ward: boolean }
 
 /** What each ultimate brings down, by the effect named in its data. */
@@ -26,6 +26,11 @@ const OMENS: Record<string, Omen> = {
   implosion: { relic: 'none', color: 0xa78bff, ward: true }, fireExplosion: { relic: 'axe', color: 0xff5a2a, ward: false },
   warCry: { relic: 'axe', color: 0xff6a3a, ward: false }, summon: { relic: 'totem', color: 0xffa04a, ward: false },
   arrowRain: { relic: 'arrow', color: 0x9dff7a, ward: false }, roots: { relic: 'none', color: 0x7dff6a, ward: false },
+};
+/** Ultimates that share an effect with another still bring down a thing of their own. */
+const OWN_RELIC: Record<string, Relic> = {
+  'Thề không lùi': 'banner', 'Hào quang tử đạo': 'wings', 'Hội đồng phép': 'staff', 'Dừng thời gian': 'hourglass',
+  'Tổng tấn công': 'horn', 'Cuộc săn lớn': 'stag', 'Đồng bẫy': 'trap',
 };
 const HANG = 17, HOVER = 0.75, FALL = 0.2, STAY = 1.6, FADE = 0.5;
 const MAX_CIRCLES = 14, MAX_WARDS = 6, MAX_COLUMNS = 16;
@@ -87,6 +92,75 @@ function relicFigure(kind: Relic): Figure {
       fig.add(block(2.8, 0.9, 0.6, 0.2).translate(0, y + 1.6, 2.5 - i * 0.25), 0xf0e6cc);
     }
     for (const s of [-1, 1]) fig.add(plate([[0, 0], [s * 7, 2.4], [s * 8, 5], [s * 5, 4], [0, 3.6]], 0.8), 0xd8602e, STILL, 0.3).add(strand([[s * 1.8, 18, 0], [s * 3.8, 20, 0], [s * 3.6, 23.5, 0]], 0.8, 0.1, 6, 6), 0xf0e6cc);
+  } else if (kind === 'banner') {
+    // The war standard: a spear for a pole and a swallow-tailed cloth with the sun on it.
+    fig.add(bone([0, 0, 0], [0, 27, 0], 0.6, 0.5, 8), 0x8a5a34);
+    fig.add(plate([[0, 25.6], [1.5, 28.4], [0, 32.4], [-1.5, 28.4]], 0.9, 0.2), gold, STILL, 0.35);
+    fig.add(bone([-6.4, 24.6, 0], [6.4, 24.6, 0], 0.5, 0.5, 7), gold, STILL, 0.3);
+    fig.add(plate([[-6, 24.2], [6, 24.2], [5.7, 7], [2.9, 10.4], [0, 7.6], [-2.9, 10.4], [-5.7, 7]], 0.6, 0.1).translate(0, 0, 0.8), 0x2f56b0);
+    fig.add(plate([[-5, 23.2], [5, 23.2], [5, 21.9], [-5, 21.9]], 0.5).translate(0, 0, 1.15), gold, STILL, 0.35);
+    for (let i = 0; i < 8; i++) fig.add(plate([[0, 5], [0.75, 2.6], [-0.75, 2.6]], 0.5).rotateZ((i / 8) * Math.PI * 2).translate(0, 16.4, 1.3), 0xffdf84, STILL, 0.6);
+    fig.add(egg(2.3, 2.3, 0.7, 10, 5).translate(0, 16.4, 1.3), gold, STILL, 0.6);
+  } else if (kind === 'wings') {
+    // A shield between two open wings under a halo.
+    fig.add(plate([[0, 1], [4.2, 6.5], [4.6, 14], [0, 15.8], [-4.6, 14], [-4.2, 6.5]], 1.6), gold, STILL, 0.3);
+    fig.add(plate([[0, 2.8], [3.2, 7], [3.5, 13], [0, 14.3], [-3.5, 13], [-3.2, 7]], 0.8).translate(0, 0, 0.9), 0xd83a34, STILL, 0.3);
+    fig.add(plate([[0.7, 13], [-0.7, 13], [-0.7, 4.8], [0.7, 4.8]], 0.6).translate(0, 0, 1.4), 0xfff6e4, STILL, 0.45).add(plate([[2.6, 10.9], [-2.6, 10.9], [-2.6, 9.5], [2.6, 9.5]], 0.6).translate(0, 0, 1.4), 0xfff6e4, STILL, 0.45);
+    for (const s of [-1, 1]) for (let i = 0; i < 5; i++) {
+      const reach = 13 - i * 1.7, up = 23 - i * 3.9;
+      fig.add(plate([[s * 3.6, 12.6 - i * 1.5], [s * reach * 0.62, up - 0.4], [s * reach, up + 1.6], [s * (reach - 1.4), up - 2.6], [s * 3.8, 9.8 - i * 1.3]], 0.7, 0.1).translate(0, 0, -0.5 - i * 0.12), i % 2 ? 0xffe9b0 : 0xfffaf0, STILL, 0.45);
+    }
+    fig.add(new TorusGeometry(3.4, 0.4, 6, 20).rotateX(Math.PI / 2.5).translate(0, 20.4, 0), 0xffd84a, STILL, 1.2);
+  } else if (kind === 'staff') {
+    // The council's staff: a crystal held in a claw, with three lesser ones around it.
+    fig.add(bone([0, 0, 0], [0, 17, 0], 0.55, 0.8, 8), 0x4a3f8c);
+    for (const y of [5, 9.5, 14]) fig.add(loft([[-0.4, 0.8], [0, 1.1], [0.4, 0.8]], 8).translate(0, y, 0), gold, STILL, 0.3);
+    for (const s of [-1, 1]) fig.add(strand([[s * 0.5, 16.4, 0], [s * 4, 18.6, 0], [s * 4.4, 23, 0], [s * 2.2, 26.6, 0]], 0.95, 0.15, 6, 9), gold, STILL, 0.3);
+    fig.add(loft([[17.4, 0.1], [21, 2.3], [23.4, 2.3], [28.6, 0.1]], 6), 0x6fc4ff, STILL, 1);
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + 0.5;
+      fig.add(loft([[-2.6, 0.05], [0, 1.1], [2.6, 0.05]], 5).translate(Math.sin(a) * 6.4, 17 + i * 1.7, Math.cos(a) * 6.4), 0xd9f1ff, STILL, 0.9);
+    }
+  } else if (kind === 'hourglass') {
+    const dark = 0x4a3a7c;
+    for (const y of [0, 23.4]) fig.add(loft([[y, 4.5], [y + 0.4, 5], [y + 1.2, 5], [y + 1.6, 4.4]], 10), gold, STILL, 0.25);
+    for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + Math.PI / 4; fig.add(bone([Math.sin(a) * 4.6, 1, Math.cos(a) * 4.6], [Math.sin(a) * 4.6, 23.6, Math.cos(a) * 4.6], 0.4, 0.4, 6), dark); }
+    fig.add(loft([[2.2, 4], [5, 4.3], [8.4, 3.1], [12, 0.75], [13.6, 0.75], [17.2, 3.1], [20.6, 4.3], [23.4, 4]], 12), 0xb9a2ff, STILL, 0.8);
+    // Sand lies on the glass, or the solid bulb would hide it.
+    fig.add(loft([[2.3, 4.15], [5, 4.5], [6.6, 3.95], [6.7, 2]], 12), 0xffd05a, STILL, 1).add(loft([[14.6, 1.4], [17.2, 3.3], [18.4, 3.75], [18.5, 2]], 12), 0xffd05a, STILL, 1);
+  } else if (kind === 'horn') {
+    // A war horn, bell to the sky, bound in iron and red cord.
+    fig.add(strand([[-7, 3, 0], [-3, 1.4, 0], [1.6, 3.4, 0], [4.6, 8.6, 0], [5.4, 15, 0]], 0.75, 3.6, 9, 14), 0xf0e2c0);
+    fig.add(loft([[-0.5, 3.5], [0, 4.5], [2.4, 5.5], [2.7, 4.6]], 12).translate(5.5, 15, 0), 0x7c8294);
+    fig.add(loft([[0, 4.3], [0.2, 0.1]], 12).translate(5.5, 17.2, 0), 0xff6a2a, STILL, 1);
+    for (const [x, y, r, lean] of [[-2.4, 1.6, 1.9, 1.5], [2.7, 4.9, 2.7, 0.7], [4.7, 9.6, 3.2, 0.3]] as const) fig.add(loft([[-0.6, r * 0.9], [0, r], [0.6, r * 0.9]], 9).rotateZ(-lean).translate(x, y, 0), 0xb0392e);
+    fig.add(egg(1.1, 1.1, 1.1, 7, 4).translate(-7.2, 3.2, 0), 0x7c8294);
+    // The blast itself: three arcs above the bell.
+    for (let i = 0; i < 3; i++) fig.add(new TorusGeometry(3.4 + i * 2.5, 0.42, 5, 12, 1.7).rotateZ(Math.PI / 2 - 0.85).translate(5.5, 17.6, 0), i % 2 ? 0xffc04a : 0xff7a2a, STILL, 1.1);
+  } else if (kind === 'stag') {
+    // The hunt's own sign: a stag's skull with burning eyes and a full crown of antlers.
+    fig.add(loft([[0, 1.2, 1], [1.4, 1.9, 1.6], [6, 1.9, 1.7], [9, 3.6, 2.6], [12, 3.7, 2.7], [13.6, 2.2, 1.6]], 9), 0xf0ead2);
+    for (const s of [-1, 1]) {
+      fig.add(egg(1, 1.2, 0.6, 7, 4).translate(s * 2.1, 9.9, 2.2), 0x8dff6a, STILL, 1.4);
+      fig.add(egg(0.4, 0.8, 0.4, 5, 3).translate(s * 0.7, 1.9, 1.6), 0x2a3a24);
+      fig.add(strand([[s * 1.8, 13, 0], [s * 5.4, 15.6, -0.4], [s * 8.2, 20, 0], [s * 7.6, 26.5, 0.4]], 1, 0.15, 6, 10), 0xc9b07a);
+      for (const [x0, y0, x1, y1] of [[4.6, 14.9, 4.2, 20.6], [6.9, 17.6, 11, 19.6], [8.1, 20.6, 11.6, 24.6], [8, 23, 4.9, 26.6]]) fig.add(bone([s * x0, y0, 0], [s * x1, y1, 0], 0.62, 0.1, 5), 0xc9b07a);
+      fig.add(plate([[s * 3.4, 11.4], [s * 7, 12.6], [s * 6.4, 10.8]], 0.6), 0x4fae3a, STILL, 0.3);
+    }
+  } else if (kind === 'trap') {
+    // A hunter's trap, jaws standing open around whatever stepped in it. It sits high: relics sink as they land.
+    const iron = 0x7c8294, steel = 0xd6dbe6;
+    fig.add(loft([[1.4, 10.6], [1.9, 11.2], [2.8, 11.2], [3, 9.6], [2.2, 9.2]], 16), 0x5a4030);
+    for (const s of [-1, 1]) {
+      const lean = s * 0.62;
+      fig.add(new TorusGeometry(10.6, 0.95, 6, 18, Math.PI).rotateX(lean).translate(0, 2.8, 0), iron);
+      for (let i = 1; i < 10; i++) {
+        const a = (i / 10) * Math.PI;
+        fig.add(thorn(1.15, 4.8, 5).rotateZ(a - Math.PI / 2).translate(Math.cos(a) * 10.8, Math.sin(a) * 10.8, 0).rotateX(lean).translate(0, 2.8, 0), steel, STILL, 0.4);
+      }
+      fig.add(egg(2, 2, 2, 7, 4).translate(s * 10.8, 2.8, 0), 0x5b6070);
+    }
+    for (let i = 0; i < 6; i++) fig.add(new TorusGeometry(0.95, 0.3, 5, 8).rotateX(i % 2 ? 0 : Math.PI / 2).translate(13.4 + i * 1.5, 2.6, i * 0.4), iron);
   }
   return fig;
 }
@@ -224,8 +298,10 @@ export class EpicEffects {
   /** A skill goes off. Ultimates get the full descent; everything else a rune circle. */
   cast(skill: string, x: number, z: number, radius: number, colorOf: (fx: string) => number): void {
     const def = SKILLS.get(skill), fx = def?.fx ?? '';
-    if (ULTIMATES.has(skill)) this.descend(OMENS[fx] ?? { relic: 'none', color: colorOf(fx), ward: false }, x, z, radius);
-    else this.circle(x, z, Math.max(1.6, Math.min(12, radius)), colorOf(fx), 1.1);
+    if (ULTIMATES.has(skill)) {
+      const omen = OMENS[fx] ?? { relic: 'none', color: colorOf(fx), ward: false };
+      this.descend({ ...omen, relic: OWN_RELIC[skill] ?? omen.relic }, x, z, radius);
+    } else this.circle(x, z, Math.max(1.6, Math.min(12, radius)), colorOf(fx), 1.1);
   }
 
   circle(x: number, z: number, radius: number, color: number, life: number, y = 0.18): void {

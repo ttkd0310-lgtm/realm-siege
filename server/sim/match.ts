@@ -1,7 +1,7 @@
 // One match from first morning to the tenth night: phase flow, the per-tick
 // order of systems, and the views sent to clients.
 import type { FactionId } from '../../shared/actor-types.ts';
-import { CARDS_PER_NIGHT, DAY_SECONDS, FIRST_DAY_SECONDS, START_GOLD, TICK_SECONDS, TOTAL_NIGHTS } from '../../shared/game-constants.ts';
+import { CARDS_PER_NIGHT, DAY_SECONDS, daySeconds, START_GOLD, TICK_SECONDS, TOTAL_NIGHTS } from '../../shared/game-constants.ts';
 import type { BuildingView, Command, FxEvent, MatchView } from '../../shared/protocol.ts';
 import {
   encodeSnapshot, FLAG_AIRBORNE, FLAG_ATTACKING, FLAG_BUFFED, FLAG_ON_WALL, FLAG_STUNNED, OWNER_NONE, type SnapshotEntity,
@@ -23,7 +23,7 @@ import { AGES, ageOf, beastStage } from '../../shared/ages.ts';
 import { isBossKind } from '../../shared/actor-catalog.ts';
 import { GOLD_PER_NIGHT, RETRY_EASE, retriesFor } from '../../shared/wave-table.ts';
 import { dropChest, morningRerolls, refreshOffer } from './squad-growth.ts';
-import { closeLog, openLog } from './night-report.ts';
+import { closeLog, openLog, keepBreakers } from './night-report.ts';
 import { tickMoat } from './tech-rules.ts';
 import { closeLair, openWilds, postAlly, tickStones } from './wilds.ts';
 import { LAIR_DAY_SECONDS, LAIR_NIGHTS } from '../../shared/wilds.ts';
@@ -108,7 +108,7 @@ export class Match {
     w.phase = 'day';
     w.night = night;
     w.retryEase = again ? w.retryEase * RETRY_EASE : 1;
-    this.dayTimer = night === 1 ? FIRST_DAY_SECONDS : DAY_SECONDS + (LAIR_NIGHTS.includes(night) ? LAIR_DAY_SECONDS : 0);
+    this.dayTimer = daySeconds(w.difficulty, night) + (LAIR_NIGHTS.includes(night) ? LAIR_DAY_SECONDS : 0);
     if (night > 1 || again) {
       // Nobody goes without: a night whose elite was never slain still leaves its chest.
       if (!w.chestDropped && !again) { w.night = night - 1; dropChest(w); w.night = night; }
@@ -210,6 +210,8 @@ export class Match {
       this.dayTimer -= dt;
       const active = w.players.filter(p => p.connected);
       const allReady = active.length > 0 && active.every(p => p.ready);
+      // Without a clock, the first player who is ready gives the others a normal day's length to finish.
+      if (this.dayTimer === Infinity && active.some(p => p.ready)) this.dayTimer = DAY_SECONDS;
       if (this.dayTimer <= 0 || allReady) this.beginNight();
     } else {
       this.director.tick(w, dt);
@@ -319,7 +321,7 @@ export class Match {
       };
     });
     return {
-      phase: w.phase, night: w.night, timer: w.phase === 'day' ? Math.max(0, Math.ceil(this.dayTimer)) : 0,
+      phase: w.phase, night: w.night, timer: w.phase !== 'day' ? 0 : this.dayTimer === Infinity ? -1 : Math.max(0, Math.ceil(this.dayTimer)),
       enemiesLeft: w.monstersAlive + this.director.remaining, keepHp: Math.round(w.keepHp), keepMax: w.keepMax,
       structureHp: w.structures.map(s => Math.round(s.hp)), structureMax: w.structures.map(s => s.maxHp),
       wallLevel: [...w.wallLevel], attackSides: [...this.director.attackSides],
@@ -336,7 +338,7 @@ export class Match {
         xp: Math.round(p.xp * 100) / 100, cardLevel: p.cardLevel, pendingCards: p.pendingCards, offer: p.offer, rerolls: p.rerolls,
         pinned: p.pinned, chests: p.chests, sigilMoves: p.sigilMoves,
       })),
-      buildings, lair: w.lair && { x: w.lair.x, z: w.lair.z, unit: w.lair.unit, cleared: w.lair.cleared }, stones: w.stones, hostId, difficulty: w.difficulty, retries: this.retriesLeft, report: w.report, paused: w.paused,
+      buildings, lair: w.lair && { x: w.lair.x, z: w.lair.z, unit: w.lair.unit, cleared: w.lair.cleared }, stones: w.stones, hostId, difficulty: w.difficulty, retries: this.retriesLeft, report: w.report, breakers: w.phase === 'lost' ? keepBreakers(w) : [], paused: w.paused,
     };
   }
 }

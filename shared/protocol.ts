@@ -254,7 +254,7 @@ export interface MatchView {
   report: NightReport | null;
   phase: Phase;
   night: number;
-  /** Seconds left of the day, or 0 at night. */
+  /** Seconds left of the day, 0 at night, -1 on a day without a clock. */
   timer: number;
   enemiesLeft: number;
   keepHp: number;
@@ -275,6 +275,8 @@ export interface MatchView {
   stones: Array<[x: number, z: number]>;
   hostId: number;
   difficulty: number;
+  /** After a defeat: the monsters that brought the keep down and their share of the damage in percent. */
+  breakers: Array<[unit: string, percent: number]>;
   /** Lost nights that may still be fought again. */
   retries: number;
   paused: boolean;
@@ -308,4 +310,4 @@ export type ServerMessage =
   | { t: 'replaced' }   // the same browser opened the game in a newer tab
   | { t: 'error'; msg: string };
 
-export const PROTOCOL_VERSION = '14';
+export const PROTOCOL_VERSION = '18';

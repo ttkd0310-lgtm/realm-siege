@@ -10,6 +10,19 @@ import { icon } from './ui/icon-set.ts';
 /** Room kept for the panels around the free middle of the screen, in pixels. */
 const MARGIN = { left: 350, top: 125, right: 115, bottom: 235 };
 
+const spot = new Vector3();
+/** Where at the edge of the free middle of the screen a sign for a place belongs; null while the place is in sight. */
+export function edgeSpot(x: number, z: number, camera: PerspectiveCamera): { x: number; y: number } | null {
+  const p = spot.set(x, 5, z).project(camera);
+  // Behind the camera the projection is mirrored.
+  const flip = p.z > 1 ? -1 : 1;
+  const midX = (MARGIN.left + innerWidth - MARGIN.right) / 2, midY = (MARGIN.top + innerHeight - MARGIN.bottom) / 2;
+  const halfX = Math.max(40, innerWidth - MARGIN.right - midX), halfY = Math.max(40, innerHeight - MARGIN.bottom - midY);
+  const dx = ((p.x * flip + 1) / 2) * innerWidth - midX, dy = ((1 - p.y * flip) / 2) * innerHeight - midY;
+  const over = Math.max(Math.abs(dx) / halfX, Math.abs(dy) / halfY, 0.01);
+  return flip < 0 || over > 1 ? { x: Math.round(midX + dx / over), y: Math.round(midY + dy / over) } : null;
+}
+
 export class WildSites {
   /** Signs drawn over the scene, below the panels. */
   readonly signs = h('div', { id: 'wild-signs' });
@@ -17,7 +30,6 @@ export class WildSites {
   private lair: ReturnType<typeof makeLair> | null = null;
   private stones: Group[] = [];
   private pool: HTMLElement[] = [];
-  private spot = new Vector3();
 
   constructor(scene: Scene) {
     this.scene = scene;
@@ -63,19 +75,11 @@ export class WildSites {
       el.style.cssText = 'position:absolute;left:0;top:0;padding:3px 9px;display:flex;gap:6px;align-items:center;font-size:12.5px;white-space:nowrap';
       this.signs.append(el);
     }
-    const p = this.spot.set(x, 5, z).project(camera);
-    // Behind the camera the projection is mirrored.
-    const flip = p.z > 1 ? -1 : 1;
-    const midX = (MARGIN.left + innerWidth - MARGIN.right) / 2, midY = (MARGIN.top + innerHeight - MARGIN.bottom) / 2;
-    const halfX = Math.max(40, innerWidth - MARGIN.right - midX), halfY = Math.max(40, innerHeight - MARGIN.bottom - midY);
-    const dx = ((p.x * flip + 1) / 2) * innerWidth - midX, dy = ((1 - p.y * flip) / 2) * innerHeight - midY;
-    const over = Math.max(Math.abs(dx) / halfX, Math.abs(dy) / halfY, 0.01);
-    const away = flip < 0 || over > 1;
-    // A sign is only needed while its place is out of sight.
-    el.hidden = !away;
-    el.style.display = away ? 'flex' : 'none';
-    if (!away) return;
-    el.style.transform = `translate(${Math.round(midX + dx / over)}px, ${Math.round(midY + dy / over)}px) translate(-50%, -50%)`;
+    const at = edgeSpot(x, z, camera);
+    el.hidden = !at;
+    el.style.display = at ? 'flex' : 'none';
+    if (!at) return;
+    el.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -50%)`;
     const metres = hero ? ` · ${Math.round(Math.hypot(x - hero.x, z - hero.z))} m` : '';
     setHtml(el, `${icon(art)}<span><b>${name}</b>${metres}</span>`);
   }

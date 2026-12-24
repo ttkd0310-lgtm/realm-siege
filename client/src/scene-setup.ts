@@ -89,6 +89,7 @@ export class SceneSetup {
     this.hemi.groundColor.copy(DAY.down).lerp(NIGHT.down, n);
     this.hemi.intensity = DAY.hemi + (NIGHT.hemi - DAY.hemi) * n;
     ash.value = n;
+    comic.relief.value = 0.4 + 0.6 * n;
     this.backdrop.setMood(n, this.fog.color);
     comic.shadowAlpha.value = DAY.shade + (NIGHT.shade - DAY.shade) * n;
   }

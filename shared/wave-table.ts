@@ -86,6 +86,10 @@ const DMG_BY_NIGHT = [1, 1.05, 1.1, 1.15, 1.2, 1.3, 1.4, 1.5, 1.6, 1.75];
 export function monsterDmgScale(night: number): number {
   return DMG_BY_NIGHT[Math.max(0, Math.min(DMG_BY_NIGHT.length, night) - 1)];
 }
+/** The first boss is drawn by lot, so whichever comes must be about as strong as the others. */
+const FIRST_BOSS = { hp: 26000, dmg: 200 };
+export const firstBossScale = (night: number, boss: { hp: number; dmg: number }): { hp: number; dmg: number } =>
+  (night === BOSS_NIGHTS[0] ? { hp: Math.min(1, FIRST_BOSS.hp / boss.hp), dmg: Math.min(1, FIRST_BOSS.dmg / boss.dmg) } : { hp: 1, dmg: 1 });
 /** Bosses met early are younger. */
 export function bossHpScale(night: number, players: number): number {
   return (night <= 5 ? 0.45 : night <= 8 ? 0.8 : 1) * (0.5 + 0.5 * players);
@@ -96,7 +100,7 @@ export const GOLD_PER_NIGHT = [260, 340, 440, 560, 700, 840, 980, 1120, 1280, 14
 
 // ---- Difficulty: every step keeps the ones before it ----
 export const DIFFICULTIES: ReadonlyArray<{ name: string; desc: string }> = [
-  { name: 'Tập sự', desc: 'Quái yếu ở nửa đầu trận. Thua đêm nào được đánh lại đêm đó với quái yếu hơn, tối đa 3 lần.' },
+  { name: 'Tập sự', desc: 'Ban ngày không giới hạn giờ. Quái yếu, nhất là mấy đêm đầu. Thua đêm nào được đánh lại đêm đó với quái yếu hơn, tối đa 3 lần.' },
   { name: 'Dũng sĩ', desc: 'Quái nhiều máu hơn 25% ngay từ đêm đầu. Chỉ được đánh lại 1 đêm.' },
   { name: 'Kỳ cựu', desc: 'Quái nhiều máu hơn 60%. Mỗi đêm từ đêm 3 thêm một tinh anh.' },
   { name: 'Anh hùng', desc: 'Quái nhiều máu gấp đôi. Đêm có trùm cũng có biến cố.' },
@@ -107,7 +111,7 @@ export const DIFFICULTIES: ReadonlyArray<{ name: string; desc: string }> = [
 export const retriesFor = (level: number): number => (level === 0 ? 3 : level === 1 ? 1 : 0);
 const LEVEL_HP = [1, 1.25, 1.6, 2, 2.4, 3], LEVEL_DMG = [1, 1.1, 1.3, 1.45, 1.6, 1.8];
 /** The first difficulty starts gently, so that a newcomer who misses half of what the game offers still sees the later nights. */
-const GENTLE = [0.5, 0.5, 0.5, 0.55, 0.6, 0.7, 0.8, 0.9, 1, 1];
+const GENTLE = [0.5, 0.5, 0.5, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8];
 const gentle = (level: number, night: number): number => (level === 0 ? GENTLE[Math.max(0, Math.min(GENTLE.length, night) - 1)] : 1);
 export const difficultyHp = (level: number, night: number): number => LEVEL_HP[level] * gentle(level, night);
 export const difficultyDmg = (level: number, night: number): number => LEVEL_DMG[level] * gentle(level, night);

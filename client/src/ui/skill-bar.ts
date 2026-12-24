@@ -56,6 +56,9 @@ export class SkillBar {
   private ctx: UiContext;
   /** Opens the hero sheet, where evolutions and the path are chosen. */
   openSheet: () => void = () => {};
+  /** Told once each time the ultimate has come back during a night. */
+  onUltimate: () => void = () => {};
+  private charging = false;
 
   constructor(ctx: UiContext) {
     this.ctx = ctx;
@@ -138,7 +141,12 @@ export class SkillBar {
   update(): void {
     const { view, me } = this.ctx.state;
     this.root.hidden = !view || !me || (view.phase !== 'day' && view.phase !== 'night');
-    if (this.root.hidden || !me) return;
+    if (this.root.hidden || !view || !me) { this.charging = false; return; }
+    const learned = (me.heroSkills[ULTIMATE] ?? 0) > 0, wait = me.heroCooldowns[ULTIMATE] ?? 0;
+    if (this.charging && learned && me.heroAlive && wait <= 0) {
+      this.charging = false;
+      if (view.phase === 'night') this.onUltimate();
+    } else if (learned && wait > 0) this.charging = true;
     const place = this.ctx.state.place;
     const troops = aimedSkills(this.ctx).slice(0, 12).map((s, i) => {
       const dead = s.cooldown >= 99, wait = s.cooldown > 0;
