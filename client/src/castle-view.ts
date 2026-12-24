@@ -24,7 +24,10 @@ const KEEP: Placed = { key: 'keep', make: () => keepTower().parts, x: 0, y: 0, z
 function wallOf(spot: typeof STRUCTURE_SPOTS[number], level: number, worn: boolean, broken: boolean): Placed {
   const { x, z, isGate, halfLength: half } = spot, at = { x, y: 0, z, turn: SIDE_TURN[spot.side] };
   if (broken) return { key: `rubble:${half * 2}`, make: () => rubblePile(half * 2).parts, ...at };
-  return { key: `${isGate ? 'gate' : 'wall'}:${half}:${level}:${worn}`, make: () => (isGate ? gatePiece(half, level, worn) : wallPiece(half * 2, level, worn)).parts, ...at };
+  if (isGate) return { key: `gate:${half}:${level}:${worn}`, make: () => gatePiece(half, level, worn).parts, ...at };
+  // Both runs of buttresses start at the gate, even on the two reversed sides.
+  const postSide = level === 1 ? 0 : Math.sign(spot.t) * (spot.side < 2 ? 1 : -1);
+  return { key: `wall:${half}:${level}:${worn}:${postSide}`, make: () => wallPiece(half * 2, level, worn, postSide).parts, ...at };
 }
 
 export class CastleView {
@@ -100,7 +103,7 @@ export class CastleView {
     // Damaged stone darkens toward soot so weak spots can be seen at a glance; rubble keeps its colour.
     health.push(view.keepMax > 0 ? view.keepHp / view.keepMax : 1);
     health.forEach((h, i) => this.stone.tint(i, this.tone.copy(SOUND).lerp(SOOT, this.broken[i] ? 0 : (1 - h) * 0.6)));
-    this.keepGlow.intensity = night ? 90 : 0;
+    this.keepGlow.intensity = night ? 53 : 0;
     return fell;
   }
 }

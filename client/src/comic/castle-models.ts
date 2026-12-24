@@ -57,7 +57,16 @@ function cracks(fig: Figure, len: number): void {
   }
 }
 
-export function wallPiece(len: number, level: number, worn: boolean): Figure {
+/** Short blue pennants share the diamond on the gate. */
+function pennant(fig: Figure, x: number, y: number, z: number): void {
+  fig.add(block(2, 0.16, 0.2).translate(x, y, z), WOOD);
+  fig.add(plate([[-0.83, 0], [0.83, 0], [0.83, -2.24], [0, -2.78], [-0.83, -2.24]], 0.06).translate(x, y, z), GOLD);
+  fig.add(plate([[-0.74, 0], [0.74, 0], [0.74, -2.11], [0, -2.59], [-0.74, -2.11]], 0.06).translate(x, y, z + 0.05), 0x2349a6);
+  fig.add(plate([[0, 0.67], [0.39, 0], [0, -0.67], [-0.39, 0]], 0.08).translate(x, y - 1.25, z + 0.11), GOLD);
+  fig.add(plate([[0, 0.31], [0.16, 0], [0, -0.31], [-0.16, 0]], 0.06).translate(x, y - 1.25, z + 0.18), 0x2349a6);
+}
+
+export function wallPiece(len: number, level: number, worn: boolean, postSide = -1): Figure {
   const fig = new Figure(), [main, light, dark] = STONE[level - 1], half = WALL_THICKNESS / 2;
   fig.add(block(len + 0.04, WALL_HEIGHT, WALL_THICKNESS, 0.02).translate(0, WALL_HEIGHT / 2, 0), main);
   fig.add(block(len + 0.04, 0.9, WALL_THICKNESS + 0.7, 0.12).translate(0, 0.45, 0), dark);
@@ -83,6 +92,14 @@ export function wallPiece(len: number, level: number, worn: boolean): Figure {
     fig.add(block(0.2, 1.1, 0.1, 0.3).translate(s * len * 0.24, 3, half + 0.02), SOOT);
     fig.add(bone([s * len * 0.4, 0.4, -half - 0.5], [s * len * 0.4, 3.6, -half - 0.02], 0.15, 0.15, 5), WOOD);
   }
+  if (level >= 2) {
+    // Each buttress belongs to its own segment and falls with it.
+    const x = postSide * (len / 2 - 0.64);
+    fig.add(block(0.86, 4.6, 0.7, 0.05).translate(x, 2.31, half + 0.17), dark);
+    fig.add(block(1.05, 1.1, 0.9).translate(x, 0.55, half + 0.2), dark);
+    for (const y of [3.85, 4.42]) fig.add(block(1.05, 0.24, 0.9).translate(x, y, half + 0.2), light);
+  }
+  if (level === 2 && !worn) pennant(fig, 0, WALL_HEIGHT - 0.38, half + 0.28);
   if (level === 3) {
     fig.add(cloth(1.5, 1.4, 2.7, 2, 0.05, 0.04).translate(0, WALL_HEIGHT - 0.4, half + 0.14), 0x3a5fc0);
     fig.add(plate([[0, 0.42], [0.3, 0], [0, -0.42], [-0.3, 0]], 0.08).translate(0, 3.5, half + 0.27), GOLD);
@@ -117,8 +134,8 @@ export function gatePiece(half: number, level: number, worn: boolean): Figure {
     for (const x of [-0.8, -0.27, 0.27, 0.8]) fig.add(block(0.07, 3, 0.08, 0.2).translate(x * door, 1.6, z * (t - 0.13)), 0x5a3820);
     for (const y of [0.8, 2.3]) fig.add(block(door * 2, 0.24, 0.1, 0.2).translate(0, y, z * (t - 0.1)), IRON);
     fig.add(egg(0.14, 0.14, 0.1, 6, 3).translate(0.24, 1.55, z * (t - 0.02)), GOLD);
-    fig.add(cloth(1, 0.95, 1.3, 1, 0.03, 0.03).translate(0, WALL_HEIGHT + 0.2, z * (t + 0.08)), level === 1 ? 0xb0392e : level === 2 ? 0x3a5fc0 : 0x7a3ac0);
-    fig.add(plate([[0, 0.3], [0.24, 0], [0, -0.3], [-0.24, 0]], 0.08).translate(0, WALL_HEIGHT - 0.35, z * (t + 0.18)), GOLD);
+    fig.add(cloth(1, 0.95, 1.3, 1, 0.03, 0.03).translate(0, WALL_HEIGHT + 0.2, z * (t + 0.24)), level === 1 ? 0xb0392e : level === 2 ? 0x3a5fc0 : 0x7a3ac0);
+    fig.add(plate([[0, 0.3], [0.24, 0], [0, -0.3], [-0.24, 0]], 0.08).translate(0, WALL_HEIGHT - 0.35, z * (t + 0.34)), GOLD);
   }
   for (let i = -1; i <= 1; i++) fig.add(block(0.62, 0.8, 0.5, 0.16).translate(i * 1.05, WALL_HEIGHT + 0.9, t - 0.26), light);
   if (worn) for (const s of [-1, 1]) fig.add(strand([[s * 2.2, 6.2, t + 0.02], [s * 1.9, 4.6, t + 0.05], [s * 2.4, 3.2, t + 0.05]], 0.15, 0.03, 4, 5), SOOT);
@@ -178,8 +195,10 @@ export function keepTower(): Figure {
   fig.add(loft([[9.6, 2.7], [13.6, 2.5], [14, 2.95], [14.5, 2.95]], 12), stone);
   fig.add(loft([[13.9, 2.9], [13.95, 3.1], [14.2, 3.1], [14.25, 2.9]], 12), GOLD);
   spire(fig, 0, 14.4, 0, 2.95, 6.4, roof);
-  fig.add(turned(cloth(1.7, 1.5, 1.1, 2, 0.06, 0.1), 0, Math.PI / 2, 0).rotateZ(0).translate(0, 23.2, 0.9), 0xd83a34);
-  fig.add(bone([0, 20.6, 0], [0, 23.4, 0], 0.07, 0.05, 5), WOOD);
+  fig.add(bone([0, 20.6, 0], [0, 25.4, 0], 0.09, 0.07, 5), WOOD);
+  fig.add(plate([[0, 0], [2.5, -0.1], [3.9, 0.18], [3.15, -0.71], [4.1, -1.57], [2.1, -1.8], [0, -1.51]], 0.08).translate(0, 25.25, 0), 0xd83a34);
+  fig.add(plate([[0, 0.55], [0.4, 0], [0, -0.55], [-0.4, 0]], 0.08).translate(1.4, 24.41, 0.12), GOLD);
+  for (const side of [-1, 1]) pennant(fig, side * 1.98, 8.3, r - 0.12);
   for (let i = 0; i < 4; i++) {
     const a = half + (i * Math.PI) / 2, x = Math.sin(a) * (r + 0.35), z = Math.cos(a) * (r + 0.35);
     // Corner turrets hang on corbels above the buttresses.

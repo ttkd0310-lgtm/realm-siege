@@ -1,6 +1,7 @@
 // Things a skill calls to the field that are neither people nor beasts.
 import { Figure, STILL } from './figure.ts';
 import type { Rig } from './figure.ts';
+import { jewel, leaf } from './regalia.ts';
 import { block, bone, egg, loft, plate, strand, thorn, turned } from './sculpt.ts';
 
 /** A carved war totem: three stacked faces, bone horns and a burning crown. */
@@ -9,6 +10,10 @@ export function totem(): Figure {
   fig.add(loft([[0, 0.5, 0.5], [0.08, 0.55, 0.55], [0.16, 0.42, 0.42]], 9), 0x6d675c);
   for (let i = 0; i < 3; i++) {
     const y = 0.12 + i * 0.62, k = 1 - i * 0.08;
+    for (const s of [-1, 1]) {
+      fig.add(leaf(0.083, 0.371).rotateZ(-s * 1.23).translate(0, y + 0.44, 0.344 * k), 0xffe2ac);
+      fig.add(thorn(0.043, 0.155).rotateZ(-s * 0.26).translate(s * 0.129, y + 0.117, 0.356 * k), 0xffe2ac);
+    }
     fig.add(loft([[y, 0.3 * k], [y + 0.05, 0.35 * k], [y + 0.52, 0.35 * k], [y + 0.6, 0.29 * k]], 9, 0.7), tones[i]);
     fig.add(egg(0.1, 0.13, 0.1, 6, 3).translate(0, y + 0.28, 0.35 * k), 0x4a2e1c);
     fig.add(block(0.36, 0.07, 0.06, 0.4).translate(0, y + 0.12, 0.33 * k), 0xf0e6cc);
@@ -25,6 +30,10 @@ export function totem(): Figure {
 /** A rooted plant whose toothed head snaps down at whatever comes near. */
 export function flytrap(): Figure {
   const fig = new Figure(), leaf = 0x4f9a3a, bite: Rig = [0.3, 0, 0, 0.8], jaw: Rig = [1.35, 0.1, 0, 0.35];
+  for (let i = -2; i <= 2; i++) {
+    fig.add(plate([[-0.09, 0], [-0.157, 0.243], [0, 0.422], [0.157, 0.243], [0.09, 0]], 0.092)
+      .rotateZ(i * 0.59).translate(-i * 0.153, 1.821 - i * i * 0.053, 0.194), i % 2 ? 0xe94969 : 0xffac3c, bite);
+  }
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
     fig.add(turned(plate([[-0.06, 0], [0.06, 0], [0.24, 0.45], [0, 0.95], [-0.24, 0.45]], 0.07, 0.05), 1.15, 0).rotateY(a).translate(Math.sin(a) * 0.1, 0.12, Math.cos(a) * 0.1), i % 2 ? leaf : 0x6fb84a);
@@ -43,6 +52,10 @@ export function flytrap(): Figure {
 /** A brass engine on spider legs with a storm caught in its core. */
 export function warEngine(): Figure {
   const fig = new Figure(), brass = 0xc9963a, iron = 0x5a6478, spark = 0x9fe0ff;
+  for (const s of [-1, 1]) {
+    fig.add(leaf(0.126, 0.601).rotateZ(-s * 0.641).translate(s * 0.312, 1.051, 0.31), brass);
+    fig.add(jewel(0.11, 0.137).translate(s * 0.288, 1, 0.594), spark, STILL, 1.1);
+  }
   for (let i = 0; i < 6; i++) {
     const s = i % 2 ? 1 : -1, z = (Math.floor(i / 2) - 1) * 0.42, rig: Rig = [0.95, z, i % 4 < 2 ? 0.35 : -0.35, 0];
     fig.add(bone([s * 0.3, 0.9, z], [s * 0.78, 1.1, z * 1.4], 0.1, 0.08), iron, rig);

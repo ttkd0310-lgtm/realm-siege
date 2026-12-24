@@ -8,7 +8,7 @@ export const STILL: Rig = [0, 0, 0, 0];
 /** A wing that beats around a hinge at the given height. */
 export const flap = (hingeY: number, reach: number): Rig => [hingeY, 0, reach, 10];
 
-export interface Part { geo: BufferGeometry; color: Color; glow: number; rig: Rig; bone: number }
+export interface Part { geo: BufferGeometry; color: Color; glow: number; rig: Rig; bone: number; keepDetail?: boolean; finish?: 'gold' | 'cloth' | 'steel' }
 
 export class Figure {
   readonly parts: Part[] = [];
@@ -32,7 +32,11 @@ const figures = new WeakMap<BufferGeometry, Part[]>();
 export function lighterCrowd(geo: BufferGeometry): BufferGeometry[] {
   const parts = figures.get(geo);
   figures.delete(geo);
-  return parts ? lighterParts(parts).map(p => fuse(p, 'crowd')) : [];
+  if (!parts) return [];
+  // Thin emblems can disappear entirely when their edges collapse.
+  const fixed = parts.filter(p => p.keepDetail);
+  const reduced = lighterParts(fixed.length ? parts.filter(p => !p.keepDetail) : parts);
+  return reduced.map(p => fuse(fixed.length ? p.concat(fixed) : p, 'crowd'));
 }
 
 /** Darkens the underside and the foot of a body a little, as if painted in. */
@@ -55,12 +59,24 @@ export function fuse(parts: ReadonlyArray<Part>, kind: 'crowd' | 'skinned' | 'st
   let v = 0, t = 0;
   for (const part of parts) {
     const p = part.geo.attributes.position, n = part.geo.attributes.normal, src = part.geo.index;
+    const box = part.finish ? part.geo.boundingBox : null;
+    const span = box ? Math.max(0.001, box.max.y - box.min.y) : 1;
     for (let i = 0; i < p.count; i++) {
       const k = v + i;
       position.set([p.getX(i), p.getY(i), p.getZ(i)], k * 3);
       normal.set([n.getX(i), n.getY(i), n.getZ(i)], k * 3);
       const tone = part.glow > 0 || kind === 'skinned' ? 1 : shadeTone(p.getY(i), n.getY(i), height);
       color.set([part.color.r * tone, part.color.g * tone, part.color.b * tone], k * 3);
+      // Bake the painted shadow and metal glint into the existing colour buffer at each LOD.
+      if (box) {
+        const rise = (p.getY(i) - box.min.y) / span;
+        const light = n.getY(i) * 0.74 - n.getX(i) * 0.46 + n.getZ(i) * 0.46;
+        const bright = part.finish === 'cloth' ? 0 : Math.max(0, light - 0.68) * 1.55;
+        const warm = part.finish === 'gold';
+        color[k * 3] = color[k * 3] * (0.61 + rise * 0.56) + bright;
+        color[k * 3 + 1] = color[k * 3 + 1] * ((warm ? 0.32 : 0.55) + rise * (warm ? 1 : 0.66)) + bright * 0.93;
+        color[k * 3 + 2] = color[k * 3 + 2] * (0.82 + rise * 0.4) + bright * (warm ? 0.5 : 1) + 0.019 * (1 - rise);
+      }
       glow[k] = part.glow;
       if (kind === 'crowd') rig.set(part.rig, k * 4);
       if (kind === 'skinned') { skinIndex[k * 4] = part.bone; skinWeight[k * 4] = 1; }

@@ -2,7 +2,7 @@
 import {
   BufferGeometry, CanvasTexture, Color, Group, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3,
 } from 'three';
-import { CASTLE_HALF, ROAD_WIDTH } from '../../../shared/game-constants.ts';
+import { CASTLE_HALF, GATE_HALF_WIDTH, ROAD_WIDTH } from '../../../shared/game-constants.ts';
 import { BODY, INK } from './comic-shading.ts';
 import { fuse, STILL } from './figure.ts';
 import type { Part } from './figure.ts';
@@ -177,6 +177,15 @@ function paintMap(size: number): HTMLCanvasElement {
     for (const d of [-0.35, 0, 0.35]) { g.moveTo(x + d, y); g.lineTo(x + d * 1.9, y - 0.75 + Math.abs(d) * 0.6); }
     g.stroke();
   }
+  // Contact shade is painted once. Leave the gates and the roads clear.
+  g.fillStyle = 'rgba(42,29,59,.22)';
+  for (let i = 0; i < 4; i++) {
+    g.rotate(Math.PI / 2);
+    g.beginPath();
+    g.arc(CASTLE_HALF, CASTLE_HALF, 4.4, 0, Math.PI * 2);
+    g.fill();
+    for (const side of [-1, 1]) g.fillRect(side * GATE_HALF_WIDTH, CASTLE_HALF, side * (CASTLE_HALF - GATE_HALF_WIDTH - 3.8), 2.3);
+  }
   return canvas;
 }
 
@@ -194,7 +203,8 @@ export function makeGround(anisotropy: number): Mesh<PlaneGeometry, MeshLambertM
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uAsh;')
       .replace('#include <map_fragment>', `#include <map_fragment>
   float tone = dot(diffuseColor.rgb, vec3(.35, .5, .15));
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.47, .48, .50) * tone + diffuseColor.rgb * .16, uAsh);`);
+  diffuseColor.rgb = mix(diffuseColor.rgb * vec3(.87, .95, 1.),
+    (vec3(.47, .48, .50) * tone + diffuseColor.rgb * .16) * vec3(.49, .66, 1.), uAsh);`);
   };
   const mesh = new Mesh(geo, material);
   mesh.position.y = -0.05;

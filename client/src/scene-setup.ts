@@ -12,8 +12,8 @@ import { PixelBudget } from './pixel-budget.ts';
 export type Quality = 'low' | 'medium' | 'high';
 
 /** Day is sunlit and open; the night is deep moonlit blue, against which the orange fires, eyes and spells burn. */
-const DAY = { sky: new Color(0x9fd0ee), sun: new Color(0xfff0cf), sunPower: 2.7, up: new Color(0xd4e8ff), down: new Color(0x8a7aa0), hemi: 1.25, fog: new Color(0xbcd9e4), shade: 0.4 };
-const NIGHT = { sky: new Color(0x26395f), sun: new Color(0xaecaff), sunPower: 1.45, up: new Color(0x638bda), down: new Color(0x463a6e), hemi: 0.95, fog: new Color(0x435f8c), shade: 0.55 };
+const DAY = { sky: new Color(0x9fd0ee), sun: new Color(0xfff0cf), sunPower: 2.92, up: new Color(0xd4e8ff), down: new Color(0x8276a9), hemi: 1.25, fog: new Color(0xb5cfd6), shade: 0.49 };
+const NIGHT = { sky: new Color(0x26395f), sun: new Color(0x8dbaff), sunPower: 1.68, up: new Color(0x7da4ff), down: new Color(0x463a6e), hemi: 1.12, fog: new Color(0x415886), shade: 0.55 };
 
 // Three builds its shaders from shared text, so the bands must be in place before any material is used.
 installComicBands();
@@ -47,8 +47,8 @@ export class SceneSetup {
     // Haze starts behind whatever the camera looks at, so the field stays crisp at any zoom.
     this.scene.onBeforeRender = (_r, _s, camera) => {
       const down = Math.max(0.2, camera.matrixWorld.elements[9]), reach = Math.min(260, camera.matrixWorld.elements[13] / down);
-      this.fog.near = reach + 70;
-      this.fog.far = reach + 430;
+      this.fog.near = reach + 10;
+      this.fog.far = reach + Math.max(90, reach * 1.65);
     };
     this.setQuality('medium');
     this.applyMood(0);
@@ -59,6 +59,7 @@ export class SceneSetup {
     // High is a choice for sharpness, so it gives up less of it when a battle gets heavy.
     this.renderer.setPixelRatio(this.pixels.reset(Math.min(devicePixelRatio, cap), q === 'high' ? 1 : 0.85));
     setComicPasses(q !== 'low');
+    this.torches.setHalos(q === 'high');
     this.backdrop.setRich(q !== 'low');
   }
 
@@ -71,12 +72,13 @@ export class SceneSetup {
     const ratio = this.pixels.frame(performance.now());
     if (ratio !== null) this.renderer.setPixelRatio(ratio);
     const want = night ? 1 : 0;
-    this.torches.update(dt, this.nightAmount);
     this.backdrop.update(dt);
-    if (this.nightAmount === want) return;
-    const step = dt / 3;
-    this.nightAmount = want > this.nightAmount ? Math.min(want, this.nightAmount + step) : Math.max(want, this.nightAmount - step);
-    this.applyMood(this.nightAmount);
+    if (this.nightAmount !== want) {
+      const step = dt / 3;
+      this.nightAmount = want > this.nightAmount ? Math.min(want, this.nightAmount + step) : Math.max(want, this.nightAmount - step);
+      this.applyMood(this.nightAmount);
+    }
+    this.torches.update(dt, this.nightAmount);
   }
 
   private applyMood(n: number): void {
@@ -89,6 +91,7 @@ export class SceneSetup {
     this.hemi.groundColor.copy(DAY.down).lerp(NIGHT.down, n);
     this.hemi.intensity = DAY.hemi + (NIGHT.hemi - DAY.hemi) * n;
     ash.value = n;
+    comic.moon.value = n;
     comic.relief.value = 0.4 + 0.6 * n;
     this.backdrop.setMood(n, this.fog.color);
     comic.shadowAlpha.value = DAY.shade + (NIGHT.shade - DAY.shade) * n;

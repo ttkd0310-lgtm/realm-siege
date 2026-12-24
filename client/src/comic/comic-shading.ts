@@ -25,6 +25,7 @@ export const comic = {
   ink: { value: new Color(0x1d1226) },
   shadow: { value: new Color(0x1c1440) },
   shadowAlpha: { value: 0.42 },
+  moon: { value: 0 },
   /** How strongly fighters are set off from the ground: a little by day, fully at night. */
   relief: { value: 0.4 },
 };
@@ -62,6 +63,7 @@ export function bodyMaterial(crowd: boolean, rim = crowd): MeshLambertMaterial {
   const material = new MeshLambertMaterial({ vertexColors: true });
   if (crowd) material.defines = { CROWD: 1 };
   material.onBeforeCompile = shader => {
+    if (crowd) shader.uniforms.uMoon = comic.moon;
     shader.uniforms.uRelief = comic.relief;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nattribute float glow;\nvarying float vGlow;${rim ? '\nuniform float uRelief; varying vec3 vRim;' : ''}${ACT_PARS}`)
@@ -73,10 +75,17 @@ export function bodyMaterial(crowd: boolean, rim = crowd): MeshLambertMaterial {
   #endif`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed = acted;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vGlow;${rim ? '\nvarying vec3 vRim;' : ''}`)
+      .replace('#include <common>', '#include <common>\nvarying float vGlow;' + (rim ? '\nvarying vec3 vRim;' : '') + '\n#ifdef CROWD\nuniform float uMoon;\n#endif')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   float edge = 1. - abs(dot(normal, normalize(vViewPosition)));
-  totalEmissiveRadiance += vColor.rgb * (vGlow * .75 + smoothstep(.66, .72, edge) * .10);${rim ? `\n  totalEmissiveRadiance += vRim * ${crowd ? 'smoothstep(.42, .5, edge)' : '.4 * smoothstep(.64, .72, edge)'};` : ''}`);
+  totalEmissiveRadiance += vColor.rgb * (vGlow * .75 + smoothstep(.66, .72, edge) * .10);
+  #ifdef CROWD
+    // A narrow moonlit facet on upper edges. Preserve the colour of runes and eyes.
+    float rim = smoothstep(.46, .53, edge) * smoothstep(-.2, .6, normal.y);
+    totalEmissiveRadiance += uMoon * step(vGlow, .01) *
+      (vec3(.093, .22, .38) * rim + vec3(.015, .033, .058) * smoothstep(.25, .38, normal.y));
+  #endif${rim ? `\n  totalEmissiveRadiance += vRim * ${crowd ? 'smoothstep(.42, .5, edge)' : '.4 * smoothstep(.64, .72, edge)'};` : ''}`);
+
   };
   // Without its own key three would hand both variants the same compiled shader.
   material.customProgramCacheKey = () => `comic-body-${crowd}`;

@@ -6,7 +6,7 @@ import { DOCTRINE_TIER, type TechNode, type TechStat } from '../../../shared/tec
 import { portrait } from '../portraits.ts';
 import { icon, ICON_NAMES } from './icon-set.ts';
 
-export const unitPic = (id: string, cls = ''): string => portrait(`unit:${id}`, cls);
+export const unitPic = (id: string, cls = '', rank = 0): string => portrait(rank > 1 ? `unit:${id}:${rank}` : `unit:${id}`, cls);
 export const housePic = (kind: BuildingKind, faction: FactionId, level = 1, cls = ''): string => portrait(`house:${kind}:${faction}:${level}`, cls);
 
 const drawn = new Set(ICON_NAMES);

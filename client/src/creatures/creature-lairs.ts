@@ -1,8 +1,10 @@
 // Guardians of the caves outside the castle: the cave lord, the spider mother and the lady of lost souls.
+import { crest, mantle } from './mythic-details.ts';
 import { cloth, egg, loft, plate, strand } from '../comic/sculpt.ts';
 import { ball, blow, breathe, horn, hull, Kit, limb, rock, shade, spike } from './creature-kit.ts';
 import type { CreatureRig } from './creature-kit.ts';
 import { giantFrame } from './creature-giants.ts';
+import { jewel, leaf } from '../comic/regalia.ts';
 
 const BONE = 0xf0e6cc;
 
@@ -33,6 +35,7 @@ export function lairOgre(color: number): CreatureRig {
   kit.add(g.rightHand, loft([[-0.35, 0.1], [0.4, 0.14], [0.9, 0.3], [1.35, 0.42], [1.6, 0.34], [1.7, 0.12]], 7), stone, [0, 0, 0.05], [Math.PI / 2 - 0.1, 0, 0]);
   for (const [a, z] of [[0.4, 1.25], [2.5, 1.4], [4.4, 1.15]] as const) kit.add(g.rightHand, spike(0.11, 0.42), gem, [Math.sin(a) * 0.36, 0.14 + Math.cos(a) * 0.36, z], [0, 0, -a], 0.75);
   kit.add(g.leftHand, ball(0.01), color);
+  mantle(kit, g.body, 1, [0.79, 1.03, 0.18], stone, 0x253749, gem);
   return kit.finish(2.35);
 }
 
@@ -54,6 +57,10 @@ export function lairSpider(color: number): CreatureRig {
   const head = kit.joint(body, [0, 0.02, 0.58]);
   kit.add(head, egg(0.33, 0.28, 0.32, 9, 5), shell, [0, 0.04, 0.08]);
   for (const s of [-1, 1]) {
+    kit.add(head, leaf(0.168, 0.677), BONE, [s * 0.233, 0.112, 0.099], [-0.463, 0, -s * 0.909]);
+    kit.add(head, leaf(0.088, 0.533), mark, [s * 0.239, 0.102, 0.163], [-0.463, 0, -s * 0.908], 0.52);
+  }
+  for (const s of [-1, 1]) {
     for (const [x, y, z, r] of [[0.1, 0.16, 0.34, 0.08], [0.23, 0.2, 0.24, 0.055], [0.08, 0.28, 0.22, 0.05]] as const) kit.add(head, ball(r), 0xffd23d, [s * x, y, z], [0, 0, 0], 1.8);
     kit.add(head, horn([[s * 0.12, -0.08, 0.32], [s * 0.24, -0.26, 0.56], [s * 0.05, -0.52, 0.52]], 0.09), BONE);
     kit.add(head, horn([[s * 0.16, 0.24, 0], [s * 0.3, 0.52, -0.04], [s * 0.18, 0.78, 0.06]], 0.07), 0x17101c);
@@ -70,6 +77,7 @@ export function lairSpider(color: number): CreatureRig {
   }
   kit.animate(p => { head.rotation.x = blow(p, Math.sin(p.time * 1.4) * 0.07, b => b * 0.35); });
   kit.add(head, ball(0.01), color);
+  crest(kit, head, 1, dark, mark, 1.28);
   return kit.finish(2.3);
 }
 
@@ -95,6 +103,9 @@ export function lairWraith(color: number): CreatureRig {
     kit.animate(p => { arm.rotation.x = blow(p, Math.sin(p.time * 1.6 + s) * 0.14, b => -0.9 + b * 0.75); });
   }
   const head = kit.joint(body, [0, 0.96, 0.05]);
+  kit.add(head, jewel(0.107, 0.213), deep, [0, 0.25, 0.142]);
+  kit.add(head, jewel(0.058, 0.159), glow, [0, 0.25, 0.186], [0, 0, 0], 1.4);
+  for (const s of [-1, 1]) kit.add(body, leaf(0.139, 0.57), glow, [s * 0.263, 0.55, 0.058], [-0.45, 0, -s * 0.91], 0.45);
   head.scale.setScalar(1.25);
   kit.add(head, loft([[-0.2, 0.09, 0.1, 0, 0.06], [-0.04, 0.17, 0.18, 0, 0.02], [0.14, 0.17, 0.17], [0.25, 0.08, 0.09]], 10), pale);
   for (const s of [-1, 1]) {
@@ -109,5 +120,6 @@ export function lairWraith(color: number): CreatureRig {
     kit.animate(p => { lock.rotation.x = Math.sin(p.time * 1.5 + i) * 0.16; lock.rotation.z = Math.cos(p.time * 1.2 + i) * 0.1; });
   }
   kit.add(head, ball(0.01), color);
-  return kit.finish(2.6);
+  crest(kit, head, 1, deep, glow);
+  return kit.finish(3.05);
 }

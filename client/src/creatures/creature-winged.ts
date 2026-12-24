@@ -1,5 +1,7 @@
 // Feathered fliers: the phoenix, the thunderbird and the six-winged seraph.
+import { crest, wingInlay } from './mythic-details.ts';
 import { TorusGeometry } from 'three';
+import { jewel, leaf } from '../comic/regalia.ts';
 import { block, cloth, egg, loft, plate, strand } from '../comic/sculpt.ts';
 import { ball, blow, breathe, chain, feather, horn, hull, Kit, limb, rock, shade, spike, wing } from './creature-kit.ts';
 import type { CreatureRig } from './creature-kit.ts';
@@ -19,7 +21,7 @@ interface BirdLook {
 
 const BOLT: Array<[number, number]> = [[-0.02, 0], [0.16, 0], [0.06, 0.2], [0.2, 0.2], [-0.1, 0.62], [0, 0.3], [-0.14, 0.3]];
 
-function bird(look: BirdLook): CreatureRig {
+function bird(look: BirdLook, stage: number): CreatureRig {
   const kit = new Kit(), soft = look.glow * 0.35;
   const body = kit.joint(kit.root, [0, 1, 0]);
   breathe(kit, body, 1, 0.3);
@@ -29,6 +31,11 @@ function bird(look: BirdLook): CreatureRig {
   const neck = chain(kit, body, { at: [0, 0.16, 0.46], aim: [0.8, 0], segments: 2, length: 0.6, r0: 0.25, r1: 0.19, color: look.body, curl: -0.35, sway: 0.08, speed: 1.6 });
   const head = kit.joint(neck.tip, [0, 0, 0], [0.2, 0, 0]);
   kit.add(head, rock(0.28), look.body, [0, 0.05, 0.1], [0, 0, 0], soft);
+  for (const s of [-1, 1]) {
+    kit.add(head, leaf(0.128, look.bolts ? 0.551 : 0.773), look.accent, [s * 0.139, 0.203, 0.077], [-0.76, 0, -s * 0.73], soft);
+    kit.add(body, leaf(0.142, 0.65), look.chest, [0, -0.282, 0.564], [-0.38, 0, -s * 0.944], soft);
+  }
+  kit.add(body, jewel(0.141, 0.215), look.accent, [0, -0.128, 0.573], [0, 0, 0], 1.1);
   kit.add(head, horn([[0, 0.07, 0.28], [0, 0.08, 0.54], [0, -0.12, 0.7]], 0.14), 0xffd04a);
   kit.add(head, limb(0.07, 0.03, 0.22), 0xc9862a, [0, -0.07, 0.26]);
   for (let i = 0; i < 4; i++) kit.add(head, horn([[0, 0.24, 0.14 - i * 0.08], [0, 0.5 + i * 0.04, -0.02 - i * 0.14], [0, 0.62 + i * 0.02, -0.3 - i * 0.16]], 0.075), look.crest, [0, 0, 0], [0, 0, 0], look.glow);
@@ -39,7 +46,7 @@ function bird(look: BirdLook): CreatureRig {
   kit.animate(p => { head.rotation.x = blow(p, 0.2 + Math.sin(p.time * 1.1) * 0.08, b => -0.1 + b * 0.55); });
 
   for (const s of [-1, 1] as const) {
-    wing(kit, body, { at: [s * 0.28, 0.22, 0.22], side: s, span: 3.2, chord: 1.4, bone: look.body, membrane: look.wing, feathers: true, glow: look.glow, rest: 0.3, speed: 5 });
+    wing(kit, body, { at: [s * 0.28, 0.22, 0.22], side: s, span: 3.2, chord: 1.4, bone: look.body, membrane: look.wing, feathers: true, glow: look.glow, rest: 0.3, speed: 5, detail: wingInlay(kit, stage, s, 3.2, look.bolts ? 0x192663 : 0x972535, look.accent) });
     // Talons hang below the body and reach forward to strike.
     const hip = kit.joint(body, [s * 0.18, -0.28, -0.05]);
     kit.add(hip, egg(0.13, 0.2, 0.15, 7, 3), look.body, [0, -0.04, 0]);
@@ -53,20 +60,27 @@ function bird(look: BirdLook): CreatureRig {
     for (const j of tail.joints.slice(0, -1)) for (const s of [-1, 1]) kit.add(j, feather(0.2, long * 0.36), look.wing, [s * 0.05, 0, 0.02], [0, Math.PI + s * 0.35, 0], look.tailGlow * 0.4);
     kit.add(tail.tip, look.bolts ? plate(BOLT, 0.09) : plate([[-0.05, 0], [0.05, 0], [0.18, 0.24], [0.08, 0.4], [0, 0.66], [-0.12, 0.42], [-0.17, 0.22]], 0.1), look.accent, [0, 0, 0], [Math.PI / 2, 0, 0], look.tailGlow);
   }
+  crest(kit, head, stage, look.bolts ? 0x25349a : 0xd33923, look.accent);
   return kit.finish(2.1);
 }
 
-export const phoenix = (color: number): CreatureRig =>
-  bird({ body: 0xf0561f, chest: 0xffc83a, wing: color, accent: 0xffe45a, glow: 0.4, tailLength: 2.4, tailGlow: 1.1, crest: 0xffdc4a });
+export const phoenix = (color: number, stage = 0): CreatureRig =>
+  bird({ body: 0xf0561f, chest: 0xffc83a, wing: color, accent: 0xffe45a, glow: 0.4, tailLength: 2.4, tailGlow: 1.1, crest: 0xffdc4a }, stage);
 
-export const thunderbird = (color: number): CreatureRig =>
-  bird({ body: 0x2f55c4, chest: 0xf4f0e0, wing: color, accent: 0xffee4a, glow: 0.06, tailLength: 1.4, tailGlow: 1.4, crest: 0xffee4a, bolts: true });
+export const thunderbird = (color: number, stage = 0): CreatureRig =>
+  bird({ body: 0x2f55c4, chest: 0xf4f0e0, wing: color, accent: 0xffee4a, glow: 0.06, tailLength: 1.4, tailGlow: 1.4, crest: 0xffee4a, bolts: true }, stage);
 
 /** A radiant angel: an armoured figure carried by three pairs of wings, with a halo and a burning sword. */
-export function seraph(color: number): CreatureRig {
+export function seraph(color: number, stage = 0): CreatureRig {
   const kit = new Kit(), gold = 0xf2c23e, white = 0xffffff, cream = 0xf8efd8, blue = 0x3f6fd8;
   const body = kit.joint(kit.root, [0, 0.2, 0]);
   breathe(kit, body, 0.2, 0.25);
+  kit.add(body, jewel(0.104, 0.18), gold, [0, 2.046, 0.236]);
+  kit.add(body, jewel(0.06, 0.108), blue, [0, 2.046, 0.268], [0, 0, 0], 0.8);
+  for (const s of [-1, 1]) {
+    kit.add(body, leaf(0.124, 0.56), white, [s * 0.317, 1.375, 0.186], [0, 0, -s * 0.917]);
+    kit.add(body, leaf(0.086, 0.405), blue, [s * 0.317, 1.373, 0.237], [0, 0, -s * 0.916]);
+  }
   kit.add(body, loft([[-0.05, 0.36, 0.3, 0, -0.14], [0.1, 0.46, 0.4, 0, -0.1], [0.6, 0.3, 0.27, 0, -0.03], [1, 0.21, 0.19], [1.1, 0.18, 0.16]], 11), cream);
   kit.add(body, cloth(0.24, 0.34, 1.05, 1, 0.03, -0.12), blue, [0, 1.04, 0.2]);
   kit.add(body, loft([[-0.08, 0.38, 0.32, 0, -0.14], [-0.04, 0.44, 0.38, 0, -0.13], [0.06, 0.48, 0.42, 0, -0.11], [0.1, 0.42, 0.36, 0, -0.1]], 11), gold);
@@ -86,7 +100,7 @@ export function seraph(color: number): CreatureRig {
 
   // Three pairs: raised, level and lowered, beating slightly out of step.
   ([[1.6, 0.75, 2.7], [1.42, 0.2, 3.1], [1.2, -0.4, 2.2]] as const).forEach(([y, rest, span], i) => {
-    for (const s of [-1, 1] as const) wing(kit, body, { at: [s * 0.18, y, -0.2], side: s, span, chord: 1.1, bone: gold, membrane: i === 1 ? 0xffe9b0 : color, feathers: true, glow: 0.18, rest, speed: 4.4, phase: i * 0.9 });
+    for (const s of [-1, 1] as const) wing(kit, body, { at: [s * 0.18, y, -0.2], side: s, span, chord: 1.1, bone: gold, membrane: i === 1 ? 0xffe9b0 : color, feathers: true, glow: 0.18, rest, speed: 4.4, phase: i * 0.9, detail: i === 1 || stage === 2 ? wingInlay(kit, stage, s, span, i === 1 ? blue : gold, 0xffee83) : undefined });
   });
 
   const swordArm = kit.joint(body, [0.4, 1.46, 0.05]);
@@ -101,5 +115,13 @@ export function seraph(color: number): CreatureRig {
   kit.add(shieldArm, limb(0.1, 0.09, 0.56), cream, [0, 0, 0], [0.7, 0, 0]);
   kit.add(shieldArm, loft([[-0.04, 0.4], [0, 0.45], [0.05, 0.4], [0.1, 0.16]], 12), gold, [-0.06, -0.34, 0.5], [Math.PI / 2, -0.4, 0]);
   kit.add(shieldArm, plate(Array.from({ length: 16 }, (_, i): [number, number] => { const a = (i / 16) * Math.PI * 2, r = i % 2 ? 0.15 : 0.36; return [Math.cos(a) * r, Math.sin(a) * r]; }), 0.08, 0.03), white, [-0.1, -0.34, 0.6], [0, -0.4, 0], 0.5);
+  if (stage > 0) {
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      kit.add(halo, jewel(0.073, 0.161), gold, [0.36 * Math.sin(a), 0.36 * Math.cos(a), 0], [0, 0, -a], 0.64);
+    }
+    kit.add(sword, jewel(0.072, 0.72), white, [0, 0.91, 0.061], [0, 0, 0], 1.25);
+    if (stage === 2) kit.add(body, new TorusGeometry(0.87, 0.035, 5, 36), gold, [0, 1.79, -0.45], [0, 0, 0], 0.94);
+  }
   return kit.finish(2.7);
 }

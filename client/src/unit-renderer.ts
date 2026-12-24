@@ -13,7 +13,7 @@ import { strikePose } from './attack-poses.ts';
 import { castPose } from './cast-poses.ts';
 import { comic } from './comic/comic-shading.ts';
 import { lighterCrowd } from './comic/figure.ts';
-import { troopGeometry } from './comic/troop-catalog.ts';
+import { rankGear, troopGeometry } from './comic/troop-catalog.ts';
 import { CrowdPool, type Kind } from './crowd-pool.ts';
 import { CreatureRenderer } from './creatures/creature-renderer.ts';
 import { footing, tickFooting } from './footing.ts';
@@ -21,6 +21,12 @@ import type { GameState } from './game-state.ts';
 import { LOD_LEVELS, pickLod } from './geometry-lod.ts';
 
 const BAR_CAPACITY = 900;
+const MAX_TRAITS = 4; // Three late-game traits, plus the hunt target's extra trait.
+interface TroopModel {
+  body: Kind;
+  top: number;
+  gear: Array<{ kind: Kind; top: number } | undefined>;
+}
 const SNAPSHOT_MS = TICK_SECONDS * SNAPSHOT_EVERY_TICKS * 1000;
 const FLY_HEIGHT = 7;
 /** Height of a fighter's model at scale 1, for judging its size on screen. */
@@ -42,7 +48,7 @@ function uploadRange(attr: BufferAttribute, count: number): void {
 export class UnitRenderer {
   private pool: CrowdPool;
   /** Models by kind of fighter. The lighter copies arrive in the lobby. */
-  private kinds = new Map<string, Kind>();
+  private kinds = new Map<string, TroopModel>();
   /** Detail level each entity id was last drawn at. */
   private levels = new Uint8Array(65536);
   private eye = new Vector3();
@@ -58,13 +64,14 @@ export class UnitRenderer {
   private time = 0;
   private creatures: CreatureRenderer;
   /** Kinds whose models are not all built yet; the lobby builds one kind per frame. */
-  private waiting: ActorDef[];
+  private waiting: Array<{ def: ActorDef; stage: number }>;
 
   constructor(scene: Scene) {
     this.pool = new CrowdPool(scene);
     this.creatures = new CreatureRenderer(scene);
     const kinds = Object.values(ACTORS).filter((d): d is ActorDef => !!d);
-    this.waiting = [...kinds.filter(d => this.creatures.handles(d)), ...kinds.filter(d => !this.creatures.handles(d))];
+    this.waiting = kinds.filter(d => d.cls === 'giant').flatMap(def => [{ def, stage: 2 }, { def, stage: 1 }]);
+    for (const def of kinds) this.waiting.push({ def, stage: 0 });
     // The view is read as it is drawn, so sizes are one frame old at worst.
     const before = scene.onBeforeRender;
     scene.onBeforeRender = (renderer, s, camera, ...rest) => {
@@ -87,18 +94,33 @@ export class UnitRenderer {
     this.bars.renderOrder = 11;
   }
 
-  private kindOf(def: ActorDef): Kind {
+  private kindOf(def: ActorDef): TroopModel {
     let kind = this.kinds.get(def.id);
-    if (!kind) this.kinds.set(def.id, kind = this.pool.add(troopGeometry(def)));
+    if (!kind) {
+      const geo = troopGeometry(def);
+      geo.computeBoundingBox();
+      const top = Math.max(2.15, geo.boundingBox!.max.y + 0.05);
+      const gear: TroopModel['gear'] = [];
+      for (let rank = 1; rank <= MAX_TRAITS; rank++) {
+        const extra = rankGear(def, rank);
+        if (!extra) continue;
+        extra.computeBoundingBox();
+        gear[rank] = { kind: this.pool.add(extra), top: Math.max(top, extra.boundingBox!.max.y + 0.05) };
+      }
+      this.kinds.set(def.id, kind = { body: this.pool.add(geo), top, gear });
+    }
     return kind;
   }
 
   /** Builds everything one kind needs, so nothing has to be made in the middle of a fight. */
-  private prepare(def: ActorDef): void {
-    if (this.creatures.handles(def)) { this.creatures.prepare(def); return; }
+  private prepare(def: ActorDef, stage: number): void {
+    if (this.creatures.handles(def)) { this.creatures.prepare(def, stage); return; }
     const kind = this.kindOf(def);
-    for (const geo of lighterCrowd(troopGeometry(def))) this.pool.add(geo, kind);
-    if (kind.length !== LOD_LEVELS) console.warn('visual.lod_missing', { actor: def.id, levels: kind.length });
+    for (const geo of lighterCrowd(troopGeometry(def))) this.pool.add(geo, kind.body);
+    kind.gear.forEach((extra, rank) => {
+      if (extra) for (const geo of lighterCrowd(rankGear(def, rank)!)) this.pool.add(geo, extra.kind);
+    });
+    if (kind.body.length !== LOD_LEVELS) console.warn('visual.lod_missing', { actor: def.id, levels: kind.body.length });
   }
 
   /** Bars face the camera; its orientation is fixed, so one quaternion serves them all. */
@@ -112,7 +134,8 @@ export class UnitRenderer {
     const standing = (id: number): boolean => (state.view?.structureHp[id] ?? 1) > 0;
     comic.time.value = this.time;
     if (this.waiting.length) {
-      this.prepare(this.waiting.pop()!);
+      const { def, stage } = this.waiting.pop()!;
+      this.prepare(def, stage);
       if (!this.waiting.length) this.pool.send();
     }
     const alpha = Math.min(1.25, (performance.now() - state.snapshotAt) / SNAPSHOT_MS);
@@ -144,7 +167,7 @@ export class UnitRenderer {
       const cast = castPose(e.id), blow = cast ? null : strikePose(e.id);
       if (cast) t.y = y += cast.lift * scale;
       const pixels = scale * this.pixelsAtOne / Math.max(1, Math.hypot(t.x - this.eye.x, y - this.eye.y, t.z - this.eye.z));
-      let top = 2.15;
+      let top: number;
       if (kind) {
         const level = this.levels[e.id] = pickLod(TROOP_HEIGHT * pixels, this.levels[e.id]);
         // A short forward lunge adds weight to the swing of the arms.
@@ -156,10 +179,14 @@ export class UnitRenderer {
         else if (e.status & 3) this.c.lerp(SLOW_TINT, 0.7);
         else if (e.status & 4) this.c.lerp(POISON_TINT, 0.6);
         if (cast) this.c.lerp(FLARE, cast.flare);
-        this.pool.place(kind, level, t.x + Math.sin(facing) * lunge, y, t.z + Math.cos(facing) * lunge, facing, pitch, cast ? scale * cast.wide : scale, cast ? scale * cast.tall : scale,
-          airborne ? this.time * 7 + e.id : cast ? cast.swing : blow ? blow.swing : phase, moving && !cast && !blow ? 1 : 0, cast ? 1.3 : blow ? 1.25 : 0, this.c, e.owner === OWNER_NONE);
+        const gear = kind.gear[e.rank];
+        top = gear?.top ?? kind.top;
+        for (let layer = 0; layer < (gear ? 2 : 1); layer++) {
+          this.pool.place(layer ? gear!.kind : kind.body, level, t.x + Math.sin(facing) * lunge, y, t.z + Math.cos(facing) * lunge, facing, pitch, cast ? scale * cast.wide : scale, cast ? scale * cast.tall : scale,
+            airborne ? this.time * 7 + e.id : cast ? cast.swing : blow ? blow.swing : phase, moving && !cast && !blow ? 1 : 0, cast ? 1.3 : blow ? 1.25 : 0, this.c, e.owner === OWNER_NONE);
+        }
       } else {
-        top = this.creatures.place(e.id, def, t.x, y, t.z, facing, scale * (cast?.tall ?? 1), this.time, moving, attacking || !!cast, airborne, pixels, e.owner === OWNER_NONE) + 0.2;
+        top = this.creatures.place(e.id, def, t.x, y, t.z, facing, scale * (cast?.tall ?? 1), this.time, moving, attacking || !!cast, airborne, pixels, e.owner === OWNER_NONE, e.rank) + 0.2;
       }
 
       if (barCount < BAR_CAPACITY && (e.hp < 250 || def.hp >= 10000)) {
