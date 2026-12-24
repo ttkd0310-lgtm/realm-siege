@@ -8,7 +8,7 @@ import { h, setHtml } from './ui/dom-helpers.ts';
 import { icon } from './ui/icon-set.ts';
 
 /** Room kept for the panels around the free middle of the screen, in pixels. */
-const MARGIN = { left: 350, top: 125, right: 115, bottom: 235 };
+const MARGIN = { left: 350, top: 125, right: 115, bottom: 290 };
 
 const spot = new Vector3();
 /** Where at the edge of the free middle of the screen a sign for a place belongs; null while the place is in sight. */

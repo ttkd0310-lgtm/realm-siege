@@ -21,6 +21,6 @@ export class RewardShow {
     this.root.hidden = false;
     this.onShow(r.grand);
     clearTimeout(this.timer);
-    this.timer = window.setTimeout(() => { this.root.hidden = true; }, r.grand ? 2600 : 1500);
+    this.timer = window.setTimeout(() => { this.root.hidden = true; }, r.grand ? 2600 : 2400);
   }
 }

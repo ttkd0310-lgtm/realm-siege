@@ -21,7 +21,7 @@ const SCORES: Record<string, Step[]> = {
   resurrect: [['cross', 'face', 0.4, 0xffe58a, 1, 0, 3], ['wave', 'ground', 1, 0xffe58a, 0.6], ['wave', 'ground', 0.7, 0xfff4c8, 0.6, 0.2]],
   shield: [['wave', 'ground', 1, 0x8fb4ff, 0.5], ['wave', 'ground', 0.65, 0xffe08a, 0.5, 0.12]],
   poisonCloud: [['puff', 'face', 0.36, 0x9be33a, 0.95, 0, 1.4, 6], ['wave', 'ground', 1, 0x7fc42a, 0.55]],
-  curse: [['wave', 'ground', 1, 0xb057ff, 0.6], ['star', 'ground', 0.8, 0x7a35c4, 0.7, 0.05], ['claw', 'face', 0.4, 0xd48bff, 0.45, 0.1, 2.2]],
+  curse: [['star', 'ground', 0.95, 0x7a2fd0, 1.1, 0.05], ['wave', 'ground', 1.05, 0x9a35f0, 0.9], ['claw', 'face', 0.5, 0x9a35f0, 0.7, 0.1, 2.4], ['puff', 'face', 0.22, 0x6a28b8, 1, 0.2, 1.8, 5]],
   summon: [['star', 'ground', 1, 0x7f9cff, 0.6], ['puff', 'face', 0.4, 0xc4ccff, 0.6, 0.1, 1.2, 3]],
   roots: [['star', 'ground', 1, 0x6ab84a, 0.7], ['thrust', 'face', 0.32, 0xb07a42, 0.6, 0.06, 1.4, 7]],
   implosion: [['wave', 'ground', 0.6, 0xa86bff, 0.6, 0.15], ['star', 'ground', 1.05, 0x6a35b8, 0.5], ['star', 'face', 0.4, 0xd8a8ff, 0.35, 0.3, 1.8]],

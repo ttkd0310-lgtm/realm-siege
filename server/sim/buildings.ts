@@ -8,7 +8,7 @@ import {
 } from '../../shared/building-catalog.ts';
 import { isInsideCastle, sidePoint, TOWER_SLOTS } from '../../shared/castle-layout.ts';
 import {
-  beastCap, SQUAD_REFILL_SECONDS, UPGRADE_COST_MULT, type Side,
+  beastCap, SQUAD_REFILL_SECONDS, type Side,
 } from '../../shared/game-constants.ts';
 import { placementProblem, snapRect, type Rotation } from '../../shared/placement-rules.ts';
 import { buildMods, isBaseJob, newBuild, readySlots } from '../../shared/squad-build.ts';
@@ -16,6 +16,7 @@ import { unlockNodeOf, type TechMod, type TechNode, type TechStat } from '../../
 import { applyStatus, dealDamage, heal, round1 } from './damage.ts';
 import { refreshFormations } from './formation-effects.ts';
 import type { Building, PlayerState } from './sim-types.ts';
+import { raiseCost, raiseProblem } from '../../shared/upgrade-facts.ts';
 import { computeMods, emptyMods, modOf, squadSize, withMods } from './stat-modifiers.ts';
 import { followAttack, updatePosts } from './squad-posts.ts';
 import { AGES, ageOf, BEAST_NIGHT, BEAST_STAGES, beastStage } from '../../shared/ages.ts';
@@ -199,17 +200,13 @@ export function placeTower(world: World, p: PlayerState, slot: number): Result {
   return null;
 }
 
-export function upgradeCost(b: Building): number {
-  return Math.round(baseCost(b.kind, b.unit) * (UPGRADE_COST_MULT[b.level] ?? 0));
-}
-
 export function upgradeBuilding(world: World, p: PlayerState, id: number): Result {
   const b = world.buildings.find(x => x.alive && x.id === id);
   if (!b || b.owner !== p.id) return 'Không phải công trình của bạn.';
-  if (b.level >= MAX_BUILDING_LEVEL) return 'Đã đạt cấp cao nhất.';
-  if (b.kind === 'squad' && levelOf(world, p.id, 'forge') < b.level) return `Cần Lò rèn cấp ${b.level} để nâng tiếp.`;
-  const cost = upgradeCost(b);
-  if (p.gold < cost) return 'Không đủ vàng.';
+  const facts = { kind: b.kind, unit: b.unit?.id, level: b.level };
+  const problem = raiseProblem(facts, p.gold, levelOf(world, p.id, 'forge'));
+  if (problem) return problem;
+  const cost = raiseCost(facts);
   p.gold -= cost;
   b.spent += cost;
   b.level++;

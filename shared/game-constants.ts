@@ -17,8 +17,8 @@ export const daySeconds = (difficulty: number, night: number): number =>
 /** Enough for one squad, one support house and a little over. */
 export const START_GOLD = 300;
 
-/** Card levels every player gains from one night's horde, first night first. */
-export const CARDS_PER_NIGHT = [3, 4, 4, 5, 5, 5, 5, 5, 5, 4];
+/** Card levels every player gains from one night's horde, first night first. Few enough that each one is a choice, not a chore. */
+export const CARDS_PER_NIGHT = [2, 3, 3, 4, 4, 4, 4, 4, 4, 3];
 export const CARD_CHOICES = 4;
 /** Offered when no squad can use another card. */
 export const GOLD_CARD = 60;

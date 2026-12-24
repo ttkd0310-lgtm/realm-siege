@@ -20,6 +20,12 @@ export function esc(text: string): string {
 
 export const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 
+let refuse: (why: string) => void = () => {};
+/** Told the reason whenever a press lands on something locked. */
+export function onRefuse(fn: (why: string) => void): void { refuse = fn; }
+/** Marks a button as locked. It still takes the press, and answers with the reason. */
+export const locked = (why: string | null | undefined): string => (why ? `data-why="${esc(why)}" aria-disabled="true"` : '');
+
 /**
  * Reacts to presses on elements carrying data-act inside a panel. Panels are
  * rebuilt from server state several times a second, so a plain click (down and
@@ -31,6 +37,7 @@ export function onAction(root: HTMLElement, handler: (act: string, arg: string, 
     const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]');
     if (!el || el.hasAttribute('disabled') || el.classList.contains('disabled')) return;
     ev.preventDefault();
+    if (el.dataset.why) { refuse(el.dataset.why); return; }
     handler(el.dataset.act!, el.dataset.arg ?? '', el);
   });
 }

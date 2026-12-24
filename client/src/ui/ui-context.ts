@@ -3,7 +3,7 @@ import type { ActorDef } from '../../../shared/actor-types.ts';
 import { supportDef } from '../../../shared/building-catalog.ts';
 import { FORMATIONS } from '../../../shared/formations.ts';
 import { footprintOf } from '../../../shared/placement-rules.ts';
-import { TIER_DMG_MULT, TIER_HP_MULT, UPGRADE_COST_MULT } from '../../../shared/game-constants.ts';
+import { TIER_DMG_MULT, TIER_HP_MULT } from '../../../shared/game-constants.ts';
 import type { BuildingView, Command } from '../../../shared/protocol.ts';
 import { findActor } from '../../../shared/actor-catalog.ts';
 import { isBaseJob, jobName } from '../../../shared/squad-build.ts';
@@ -21,15 +21,6 @@ export function buildingName(b: BuildingView): string {
   const unit = b.unit ? findActor(b.unit) : undefined;
   if (unit && b.build) return jobName(unit, b.build);
   return b.unit ? (unit?.name ?? b.unit) : (supportDef(b.kind)?.name ?? b.kind);
-}
-
-export function baseCost(b: BuildingView): number {
-  return b.unit ? (findActor(b.unit)?.cost ?? 0) : (supportDef(b.kind)?.cost ?? 0);
-}
-
-/** Mirrors the server's price for the next level of a building. */
-export function upgradeCost(b: BuildingView): number {
-  return Math.round(baseCost(b) * (UPGRADE_COST_MULT[b.level] ?? 0));
 }
 
 const CLASS_NAMES: Record<string, string> = {

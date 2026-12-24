@@ -46,6 +46,32 @@ export function techBarred(node: TechNode, owned: ReadonlySet<string>): string |
   return null;
 }
 
+/** Branches whose first two tiers a newcomer wants: new jobs for the squads, then beasts. */
+const FIRST_BRANCHES = [0, 3];
+
+/** The node to suggest to somebody who does not know the tree, or undefined when the next step is a real choice. */
+export function techHint(faction: FactionId, owned: ReadonlySet<string>, points: number): TechNode | undefined {
+  const open = TECH_NODES.filter(n => n.faction === faction && !owned.has(n.id) && techPrerequisiteMet(n, owned) && !techBarred(n, owned));
+  for (const branch of FIRST_BRANCHES) {
+    const early = open.find(n => n.branch === branch && n.tier <= 1);
+    if (early) return early.cost <= points ? early : undefined;
+  }
+  // Tiers of two directions and the doctrines shape the whole match, so those are left to the player.
+  const payable = open.filter(n => n.cost <= points);
+  if (payable.some(n => n.rival || n.tier === DOCTRINE_TIER)) return undefined;
+  return payable.sort((a, b) => a.tier - b.tier || b.branch - a.branch)[0];
+}
+
+/** What to do with a node, as a button would say it. */
+export const techTitle = (node: TechNode): string => (node.name.startsWith('Mở: ') ? `Mở ${node.name.slice(4)}` : `Học "${node.name}"`);
+
+/** What a suggested node is good for, in words that need no knowledge of the tree. */
+export function techReason(node: TechNode): string {
+  const next = TECH_NODES.find(n => n.faction === node.faction && n.branch === node.branch && n.tier === node.tier + 1);
+  const opens = node.unlocks.length === 0 && next && next.unlocks.length > 0 ? next.name.replace(/^Mở: /, '') : '';
+  return opens ? `${node.desc}. Ô kế tiếp mở ${opens}.` : `${node.desc}.`;
+}
+
 const unlockers = new Map(TECH_NODES.flatMap(n => n.unlocks.map((id): [string, TechNode] => [`${n.faction}:${id}`, n])));
 /** The node that opens a school, beast or building for a faction, or undefined when it is there from the start. */
 export function unlockNodeOf(faction: FactionId, id: string): TechNode | undefined {

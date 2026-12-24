@@ -68,7 +68,9 @@ void main() {
     v = k < 1. ? 1. - min(a, b) / (.2 * (1. - k) * (1. - shut * .8) + .012) : -1.;
   }
   if (v <= 0.) discard;
-  vec3 col = v < .2 ? vec3(.012, .006, .02) : v < .66 ? vTint : mix(vTint, vec3(1.), .82);
+  // A bright mark burns white in the middle; a dark one, such as smoke or a curse, only gets a little lighter.
+  float hot = mix(.14, .82, smoothstep(.17, .28, dot(vTint, vec3(.2126, .7152, .0722))));
+  vec3 col = v < .2 ? vec3(.012, .006, .02) : v < .66 ? vTint : mix(vTint, vec3(1.), hot);
   gl_FragColor = vec4(col, 1. - smoothstep(.82, 1., t));
   #include <colorspace_fragment>
 }`,

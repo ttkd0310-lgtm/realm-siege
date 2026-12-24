@@ -3,14 +3,17 @@
 import { ACTORS, findActor } from './actor-catalog.ts';
 import { AGES, ageOf, BEAST_NIGHT } from './ages.ts';
 import { MAX_BUILDING_LEVEL, SUPPORT_BUILDINGS, supportDef, WALL_UPGRADE_COST, type BuildingKind } from './building-catalog.ts';
-import { beastCap, SIDE_NAMES, UPGRADE_COST_MULT, type Side } from './game-constants.ts';
+import { beastCap, SIDE_NAMES, type Side } from './game-constants.ts';
 import { TOWER_SLOTS } from './castle-layout.ts';
-import { learnProblem, ULTIMATE } from './hero-kits.ts';
+import { elementRoom } from './hero-elements.ts';
+import { HERO_MAX_RANK, HERO_TRAITS } from './hero-growth.ts';
+import { canEvolve, learnProblem, levelFor, ULTIMATE } from './hero-kits.ts';
 import { placementProblem, snapRect, YARD_HALF } from './placement-rules.ts';
 import type { BuildingView, Command, MatchView } from './protocol.ts';
 import { baseJobsOf, isBaseJob, readyBranches, schoolsFor, squadRules } from './squad-build.ts';
-import { isUnlocked, TECH_NODES, techBarred, techPrerequisiteMet, techSum, unlockNodeOf } from './tech-catalog.ts';
+import { isUnlocked, TECH_NODES, techBarred, techHint, techPrerequisiteMet, techReason, techSum, techTitle, unlockNodeOf } from './tech-catalog.ts';
 import type { ActorDef } from './actor-types.ts';
+import { raiseCost } from './upgrade-facts.ts';
 
 /** `run` does it at once; `open` leads to the panel where the player has a choice to make. */
 export interface Advice {
@@ -44,8 +47,7 @@ function freeSpot(view: MatchView, kind: BuildingKind, unit: ActorDef | null): {
   return best;
 }
 
-const costToUpgrade = (b: BuildingView): number =>
-  Math.round((b.unit ? findActor(b.unit)?.cost ?? 0 : supportDef(b.kind)?.cost ?? 0) * (UPGRADE_COST_MULT[b.level] ?? Infinity));
+const costToUpgrade = (b: BuildingView): number => (b.level < MAX_BUILDING_LEVEL ? raiseCost(b) : Infinity);
 
 export function nextSteps(view: MatchView, playerId: number): Advice[] {
   const me = view.players[playerId], out: Advice[] = [];
@@ -67,26 +69,36 @@ export function nextSteps(view: MatchView, playerId: number): Advice[] {
         run: { t: 'build', kind: 'squad', unit: job.id, ...spot } });
     }
   }
+  const kit = { ranks: me.heroSkills, evolutions: me.heroEvolutions, path: me.heroPath };
   if (me.heroPoints > 0) {
-    const kit = { ranks: me.heroSkills, evolutions: me.heroEvolutions, path: me.heroPath };
     const learnable = [0, 1, 2, ULTIMATE].filter(s => learnProblem(s, kit, me.heroLevel, me.heroPoints) === null)
       .sort((a, b) => (a === ULTIMATE ? -1 : b === ULTIMATE ? 1 : (kit.ranks[a] ?? 0) - (kit.ranks[b] ?? 0)));
     if (learnable.length > 0) out.push({ id: 'learn', icon: 'hero', title: `Nâng chiêu ${'QWER'[learnable[0]]} cho tướng`, why: `Đang có ${me.heroPoints} điểm chiêu chưa dùng.`, run: { t: 'learn', slot: learnable[0] } });
-    else if (me.heroPath < 0 && me.heroLevel >= 6) out.push({ id: 'path', icon: 'hero', title: 'Chọn chiêu cuối cho tướng', why: 'Tướng đã đủ cấp 6.', open: 'hero' });
   }
+  if (me.heroPath < 0 && me.heroLevel >= levelFor(ULTIMATE, 1)) out.push({ id: 'path', icon: 'hero', title: 'Chọn chiêu cuối (R) cho tướng', why: 'Tướng đã đủ cấp 6. Chọn 1 trong các con đường, không tốn điểm.', open: 'hero' });
+  // Choices on the hero's sheet wait for ever and cost nothing, so by day they are worth a word.
+  if (day && me.relicOffer.length > 0) out.push({ id: 'relic', icon: 'chest', title: 'Chọn cổ vật cho tướng', why: 'Phần thưởng của chúa hang đang chờ.', open: 'hero' });
+  const evolving = day ? [0, 1, 2].find(s => canEvolve(s, kit)) : undefined;
+  if (evolving !== undefined) out.push({ id: 'evolve', icon: 'hero', title: `Tiến hóa chiêu ${'QWE'[evolving]} của tướng`, why: 'Chọn 1 trong 3 hướng, chiêu sẽ đổi hẳn cách đánh.', open: 'hero' });
+  if (day && me.heroElements.length < elementRoom(view.night)) out.push({ id: 'element', icon: 'hero', title: 'Chọn nguyên tố cho tướng', why: 'Mọi chiêu của tướng mang thêm lửa, băng hay thứ khác bạn chọn.', open: 'hero' });
   if (me.offer.length > 0) out.push({ id: 'cards', icon: 'card', title: 'Chọn thẻ cho đội quân', why: `${me.pendingCards} lượt thẻ đang chờ. Mỗi thẻ cho một đội mạnh lên hẳn.`, open: 'cards' });
   const open = TECH_NODES.filter(n => n.faction === me.faction && !owned.has(n.id) && n.cost <= me.techPoints && techPrerequisiteMet(n, owned) && !techBarred(n, owned));
-  const node = open[0], allEggs = ACTORS.filter(a => a.cls === 'giant' && a.faction === me.faction);
+  const node = open[0], hint = techHint(me.faction, owned, me.techPoints), allEggs = ACTORS.filter(a => a.cls === 'giant' && a.faction === me.faction);
   // Nothing else in the game tells a player that beasts wait behind two cheap nodes.
   const door = allEggs.map(a => unlockNodeOf(me.faction, a.id)).filter(n => n !== undefined).sort((a, b) => a.tier - b.tier)[0];
   const nest = view.night >= BEAST_NIGHT - 1 && !allEggs.some(a => isUnlocked(me.faction, a.id, owned)) ? open.find(n => n.branch === door?.branch && n.tier <= door.tier) : undefined;
-  if (nest) out.push({ id: 'nest', icon: 'egg', title: `Học "${nest.name}"`, why: `${nest === door ? 'Mở' : 'Bước đầu để mở'} trứng Thánh thú, ấp được từ ngày ${BEAST_NIGHT}.`, run: { t: 'tech', node: nest.id } });
-  else if (node) out.push({ id: 'tech', icon: 'tech', title: 'Mở một ô công nghệ', why: `Đang có ${me.techPoints} điểm công nghệ.`, open: 'tech' });
+  if (nest) out.push({ id: 'nest', icon: 'egg', title: techTitle(nest), why: `${nest === door ? 'Mở' : 'Bước đầu để mở'} trứng Thánh thú, ấp được từ ngày ${BEAST_NIGHT}.`, run: { t: 'tech', node: nest.id } });
+  else if (hint) out.push({ id: 'tech', icon: 'tech', title: techTitle(hint), why: techReason(hint), run: { t: 'tech', node: hint.id } });
+  else if (node) out.push({ id: 'tech', icon: 'tech', title: 'Chọn hướng công nghệ', why: `Đang có ${me.techPoints} điểm. Mỗi hướng cho đội quân một lối chơi khác.`, open: 'tech' });
   const rules = squadRules(me.faction, me.tech);
   if (me.chests > 0 && squads.some(b => b.build && readyBranches({ id: b.id, unit: findActor(b.unit!)!, level: b.level, build: b.build, rules }).length > 0)) {
     out.push({ id: 'chest', icon: 'chest', title: 'Dùng rương cho đội lên nghề', why: 'Có đội đã đủ điều kiện lên nghề cao cấp.', open: 'chest' });
   }
   if (!day) return out;
+
+  if (me.heroMastery > 0 && HERO_TRAITS.some(t => me.heroRanks[t.id] < HERO_MAX_RANK)) {
+    out.push({ id: 'trait', icon: 'hero', title: 'Dùng điểm tinh thông của tướng', why: `Đang có ${me.heroMastery} điểm để tăng máu, sát thương hay tốc độ.`, open: 'hero' });
+  }
 
   const student = squads.find(b => b.build && b.level >= 2 && isBaseJob(findActor(b.unit!)!) && schoolsFor(findActor(b.unit!)!).some(u => isUnlocked(me.faction, u.id, owned)));
   if (student) out.push({ id: 'school', icon: 'book', title: `Chọn nghề cho đội ${findActor(student.unit!)!.name}`, why: 'Nhà đã cấp 2, học nghề không tốn vàng.', open: 'squad', squad: student.id });
@@ -129,7 +141,7 @@ export function nextSteps(view: MatchView, playerId: number): Advice[] {
   if (thin !== undefined) out.push({ id: 'wall', icon: 'wall', title: `Nâng tường mặt ${SIDE_NAMES[thin]}`, why: 'Đêm nay quái đánh mặt này.', run: { t: 'wall', side: thin } });
   const towers = view.buildings.filter(b => b.slot >= 0), slot = TOWER_SLOTS.find(s => view.attackSides.includes(s.side) && !towers.some(t => t.slot === s.id));
   if (slot && towers.length < TOWERS_WORTH && me.gold >= supportDef('tower')!.cost) out.push({ id: 'tower', icon: 'bow', title: `Đặt tháp canh ở mặt ${SIDE_NAMES[slot.side]}`, why: 'Tháp tự bắn, tầm 28 m.', run: { t: 'tower', slot: slot.id } });
-  const pet = beasts.filter(b => b.level < MAX_BUILDING_LEVEL && costToUpgrade(b) <= me.gold).sort((a, b) => a.level - b.level)[0];
+  const pet = beasts.filter(b => b.level <= (forge?.level ?? 0) && costToUpgrade(b) <= me.gold).sort((a, b) => a.level - b.level)[0];
   if (pet) out.push({ id: 'petUp', icon: 'upgrade', title: `Nâng ${findActor(pet.unit!)!.name} lên cấp ${pet.level + 1}`, why: 'Vàng đang dư. Thánh thú trâu hơn và đánh đau hơn.', run: { t: 'upgrade', id: pet.id } });
   return out;
 }

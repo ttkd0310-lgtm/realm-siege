@@ -129,8 +129,11 @@ export class GameRoom {
       return;
     }
     const error = this.match.command(seat.id, cmd);
-    if (error) this.send(seat, { t: 'error', msg: error });
-    else this.sendView();
+    if (error) {
+      const w = this.match.world;
+      log('match.command_refused', { cmd: cmd.t, night: w.night, phase: w.phase, reason: error });
+      this.send(seat, { t: 'error', msg: error });
+    } else this.sendView();
   }
 
   private start(): void {

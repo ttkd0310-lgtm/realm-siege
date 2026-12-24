@@ -1,0 +1,60 @@
+// Draws the panels of a real match without a browser. Playing by commands alone never touches them,
+// which is how a panel that threw on every selected house went unnoticed.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { baseJobsOf } from '../shared/squad-build.ts';
+import { FACTIONS } from '../shared/actor-catalog.ts';
+import type { FactionId } from '../shared/actor-types.ts';
+import { Match } from '../server/sim/match.ts';
+
+class FakeElement {
+  hidden = false; innerHTML = ''; textContent = ''; className = ''; id = '';
+  style: Record<string, string> = {}; dataset: Record<string, string> = {};
+  classList = { add() {}, remove() {}, toggle() { return false; }, contains: () => false };
+  children: unknown[] = [];
+  append(...c: unknown[]): void { this.children.push(...c); }
+  prepend(...c: unknown[]): void { this.children.unshift(...c); }
+  replaceChildren(...c: unknown[]): void { this.children = c; }
+  setAttribute(): void {}
+  addEventListener(): void {}
+  querySelector(): null { return null; }
+}
+Object.assign(globalThis, {
+  window: globalThis,
+  document: { createElement: () => new FakeElement(), addEventListener() {} },
+  localStorage: { getItem: () => null, setItem() {} },
+  addEventListener() {}, innerWidth: 1280, innerHeight: 800,
+});
+
+const { OrdersSelection } = await import('../client/src/ui/orders-selection.ts');
+const { SkillBar } = await import('../client/src/ui/skill-bar.ts');
+const { HeroPanel } = await import('../client/src/ui/hero-panel.ts');
+const { CardPanel } = await import('../client/src/ui/card-panel.ts');
+
+for (const faction of Object.keys(FACTIONS) as FactionId[]) {
+  test(`every panel draws for every selected building of ${faction}`, () => {
+    const match = new Match();
+    match.addPlayer('a', faction);
+    match.start();
+    match.cheat(0, 5000, 4);
+    baseJobsOf(faction).slice(0, 3).forEach((job, i) => {
+      assert.equal(match.command(0, { t: 'build', kind: 'squad', unit: job.id, x: -8 + i * 6, z: 12, rot: 0 }), null);
+    });
+    assert.equal(match.command(0, { t: 'build', kind: 'forge', x: 12, z: 2, rot: 0 }), null);
+    const view = JSON.parse(JSON.stringify(match.view(0)));
+    const state = { view, me: view.players[0], myId: 0, selected: undefined as unknown, place: { type: 'none' }, rot: 0, select() {}, setPlace() {} };
+    const ctx = { state, send() {}, toast() {}, tooltip() {} } as never;
+    const orders = new OrdersSelection(ctx), others = [new SkillBar(ctx), new HeroPanel(ctx), new CardPanel(ctx)];
+    assert.ok(view.buildings.length >= 3);
+    for (const b of view.buildings) {
+      for (const pinned of [false, true]) {
+        state.selected = { ...b, pinned };
+        orders.update();
+        const panel = orders.root as unknown as { children: FakeElement[] };
+        assert.match(panel.children[0].innerHTML, /data-act="upgrade"/);
+      }
+    }
+    others[1] instanceof HeroPanel && others[1].toggle();
+    for (const p of others) p.update();
+  });
+}

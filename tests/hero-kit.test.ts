@@ -52,7 +52,7 @@ test('every hero has three skills with three evolutions, and ranks make them str
   assert.equal(names.size, 12);
 });
 
-test('skills are learned with points, gated by level, and the path costs one', () => {
+test('skills are learned with points, gated by level, and the path is free', () => {
   const { m, w, p } = field('holy');
   assert.ok(m.command(0, { t: 'cast', id: -1, slot: 0, x: 65, z: 0 }), 'nothing learned yet');
   assert.equal(m.command(0, { t: 'learn', slot: 0 }), null);
@@ -62,9 +62,9 @@ test('skills are learned with points, gated by level, and the path costs one', (
   assert.ok(m.command(0, { t: 'path', index: 1 }), 'the path needs level 6');
   assert.ok(m.command(0, { t: 'evolve', slot: 0, index: 0 }), 'evolution needs rank 3');
   liftHero(w, p, 6);
-  const points = p.growth.points;
+  p.growth.points = 0;
   assert.equal(m.command(0, { t: 'path', index: 1 }), null);
-  assert.equal(p.growth.points, points - 1);
+  p.growth.points = 5;
   assert.equal(p.hero!.skills[3].def.name, HERO_PATHS.holy[1].ultimate.name);
   assert.equal(m.command(0, { t: 'learn', slot: 0 }), null);
   assert.equal(m.command(0, { t: 'learn', slot: 0 }), null);

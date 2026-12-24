@@ -310,4 +310,4 @@ export type ServerMessage =
   | { t: 'replaced' }   // the same browser opened the game in a newer tab
   | { t: 'error'; msg: string };
 
-export const PROTOCOL_VERSION = '18';
+export const PROTOCOL_VERSION = '19';

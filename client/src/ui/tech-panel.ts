@@ -1,7 +1,7 @@
 // Tech tree: four branches of six tiers for the player's faction. A tier holds
 // either one node or a choice of two, of which only one can be learned.
 import { FACTIONS } from '../../../shared/actor-catalog.ts';
-import { BRANCH_NAMES, DOCTRINE_TIER, TECH_NODES, techBarred, techPrerequisiteMet, type TechNode } from '../../../shared/tech-catalog.ts';
+import { BRANCH_NAMES, DOCTRINE_TIER, TECH_NODES, techBarred, techHint, techPrerequisiteMet, type TechNode } from '../../../shared/tech-catalog.ts';
 import { nodePic } from './art.ts';
 import { esc, h, onAction, setHtml } from './dom-helpers.ts';
 import { icon } from './icon-set.ts';
@@ -36,6 +36,7 @@ export class TechPanel {
     const me = this.ctx.state.me;
     if (this.root.hidden || !me) return;
     const owned = new Set(me.tech);
+    const hint = techHint(me.faction, owned, me.techPoints);
     const nodeHtml = (n: TechNode): string => {
       const has = owned.has(n.id);
       const barred = has ? null : techBarred(n, owned);
@@ -43,7 +44,7 @@ export class TechPanel {
       const state = has ? 'owned' : barred ? 'barred' : reachable && me.techPoints >= n.cost ? 'open' : 'closed';
       const tag = has ? '✓' : barred ? barred : `${icon('tech')}${n.cost}`;
       return `<div class="node ${state} ${n.unlocks.length > 0 ? 'unlock' : ''} ${n.tier === DOCTRINE_TIER ? 'doctrine' : ''}" ${state === 'open' ? `data-act="learn" data-arg="${n.id}"` : ''}>
-        ${nodePic(n)}<div><b>${esc(n.name)}</b>${esc(n.desc)}</div><span class="tag">${tag}</span></div>`;
+        ${nodePic(n)}<div><b>${esc(n.name)}</b>${esc(n.desc)}</div><span class="tag">${tag}</span>${n === hint ? '<i class="hint">Nên học</i>' : ''}</div>`;
     };
     // Tiers are rows across all branches, so the same tier lines up everywhere and is named once.
     const mine = TECH_NODES.filter(n => n.faction === me.faction);

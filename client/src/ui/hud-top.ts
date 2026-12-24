@@ -8,9 +8,6 @@ import { esc, h, hex, onAction, setHtml } from './dom-helpers.ts';
 import { icon } from './icon-set.ts';
 import type { UiContext } from './ui-context.ts';
 
-/** How long the button asks for a second press before it forgets the first. */
-const SURE_MS = 6000;
-
 export class HudTop {
   readonly root = h('div', {});
   private ctx: UiContext;
@@ -23,8 +20,8 @@ export class HudTop {
   private banner = h('div', { id: 'banner' });
   private end = h('div', { id: 'end', hidden: true });
 
-  /** Until when a second press calls the night although there is room and gold for more squads. */
-  private sureUntil = 0;
+  /** The night whose first press was answered with "there is room and gold for more squads"; the next press calls it. */
+  private askedNight = 0;
 
   constructor(ctx: UiContext) {
     this.ctx = ctx;
@@ -38,15 +35,19 @@ export class HudTop {
 
   /** Too few squads is the usual way to lose early, so that night takes two presses. */
   private callNight(): void {
-    const { view, me, myId } = this.ctx.state, now = performance.now();
-    if (view && me && !me.ready && now > this.sureUntil && nextSteps(view, myId).some(s => s.id === 'squad')) {
-      this.sureUntil = now + SURE_MS;
-      setTimeout(() => this.update(), SURE_MS + 50);
+    const { view, me } = this.ctx.state;
+    if (view && me && !me.ready && this.askedNight !== view.night && this.roomForSquads()) {
+      this.askedNight = view.night;
+      this.ctx.toast('Khoan đã: bạn còn vàng và chỗ để dựng thêm quân. Dựng thêm, hoặc bấm "Vẫn đón đêm".', true);
       this.update();
       return;
     }
-    this.sureUntil = 0;
     this.ctx.send({ t: 'skipDay' });
+  }
+
+  private roomForSquads(): boolean {
+    const { view, myId } = this.ctx.state;
+    return !!view && nextSteps(view, myId).some(s => s.id === 'squad');
   }
 
   toast(text: string, error = false): void {
@@ -76,9 +77,10 @@ export class HudTop {
     const waiting = view.players.filter(p => p.connected && !p.ready).length;
     const ended = view.phase === 'won' || view.phase === 'lost';
     const clock = ended ? 'Trận đã kết thúc' : night ? `Còn <b>${view.enemiesLeft}</b> quái` : view.timer < 0 ? 'Không giới hạn giờ' : `Trời tối sau <b>${view.timer}</b>s`;
-    const unsure = performance.now() < this.sureUntil;
+    // The question stays until it is answered: by building, or by a second press.
+    const unsure = !night && !ended && this.askedNight === view.night && this.roomForSquads();
     const readyButton = night || ended ? '' : `<button class="ready-btn ${me?.ready ? 'on' : 'primary'}" data-act="night">${
-      me?.ready ? `Đã sẵn sàng<small>chờ ${waiting} người</small>` : unsure ? 'Còn dựng được quân!<small>bấm lần nữa để vẫn đón đêm</small>' : 'Đón đêm<small>gọi quái ngay</small>'}</button>`;
+      me?.ready ? `Đã sẵn sàng<small>chờ ${waiting} người</small>` : unsure ? 'Vẫn đón đêm<small>còn dựng thêm được quân</small>' : 'Đón đêm<small>gọi quái ngay</small>'}</button>`;
     // A small plan of the castle; the sides under attack burn red.
     const wall: Record<string, string> = { 'Bắc': 'M7 7h34v6H7z', 'Nam': 'M7 35h34v6H7z', 'Tây': 'M7 7h6v34H7z', 'Đông': 'M35 7h6v34h-6z' };
     const plan = SIDE_NAMES.map((n, i) => `<path class="${view.attackSides.includes(i as Side) ? 'hot' : ''}" d="${wall[n]}"/>`).join('');

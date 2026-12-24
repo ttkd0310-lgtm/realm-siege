@@ -124,6 +124,8 @@ button small { display: block; font-size: 11px; font-weight: 600; opacity: .8; }
 #players .away { opacity: .5; }
 #toasts, #errors { display: flex; flex-direction: column; gap: 5px; pointer-events: none !important; }
 /* News stands beside the column, so it never squeezes the forecast. */
+/* Refusals show above every panel: they answer the press that was just made. */
+#errors { position: fixed; top: 92px; left: 0; right: 0; z-index: 28; align-items: center; }
 #toasts { position: absolute; top: 72px; left: calc(100% + 10px); width: max-content; max-width: 205px; align-items: flex-start; }
 .toast { padding: 5px 12px; font-weight: 600; font-size: 13px; background: var(--bg); border: 2.5px solid var(--ink); border-radius: 9px; box-shadow: var(--drop); animation: toast 4s forwards; }
 .toast.error { background: #b23a2c; color: #fff; animation: toast 4s forwards, refuse .3s; }
@@ -203,6 +205,8 @@ select { font: inherit; font-weight: 700; padding: 5px 8px; width: 100%; backgro
 .sel-head h4 { margin: 0 0 5px; font-size: 16px; color: var(--gold); }
 .meter { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
 .meter .bar { flex: 1; }
+/* On a narrow window the skill bar makes room for the house panel instead of lying under it. */
+@media (max-width: 1250px) { #ui:has(#selection:not([hidden])) #skillbar { margin-right: 290px; } }
 #selection .row { margin-top: 6px; flex-wrap: wrap; }
 #selection .row > button { padding: 5px 6px; font-size: 13px; }
 #selection .stat { margin-top: 7px; font-size: 12.5px; color: var(--dim); }

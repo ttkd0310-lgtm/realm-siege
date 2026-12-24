@@ -27,7 +27,7 @@ import { HeroMarkers } from './comic/hero-marker.ts';
 import { HitFeedback } from './hit-feedback.ts';
 import { motion, setMotion } from './motion.ts';
 import { ConstructionBar } from './ui/construction-bar.ts';
-import { h } from './ui/dom-helpers.ts';
+import { h, onRefuse } from './ui/dom-helpers.ts';
 import { ForecastPanel } from './ui/forecast-panel.ts';
 import { HeroPanel } from './ui/hero-panel.ts';
 import { HudTop } from './ui/hud-top.ts';
@@ -144,14 +144,15 @@ const cards = new CardPanel(ctx);
 cards.reward.onShow = grand => sounds.reward(grand);
 const skills = new SkillBar(ctx);
 const hero = new HeroPanel(ctx);
-skills.openSheet = () => hero.open();
+skills.openSheet = focus => hero.open(focus);
+onRefuse(why => ctx.toast(why, true));
 skills.onUltimate = () => sounds.ultimateReady();
 const forecast = new ForecastPanel(ctx);
 const lobby = new LobbyScreen(ctx, name => net.connect(name));
 const advice = new AdvicePanel(ctx, step => {
   if (step.open === 'cards' || step.open === 'chest') cards.toggle(step.open);
   else if (step.open === 'tech') tech.toggle();
-  else if (step.open === 'hero') hero.open();
+  else if (step.open === 'hero') hero.open(step.id);
   else if (step.squad !== undefined) { state.selectedBuilding = step.squad; state.notify(); }
 });
 // Sent past ctx, which would click. With friends in the match the server ignores it.
@@ -175,17 +176,10 @@ qualitySelect.addEventListener('change', () => setQuality(qualitySelect.value as
 
 function refreshUi(): void {
   if (tipOwner && !tipOwner.root.contains(document.elementFromPoint(tipOwner.x, tipOwner.y))) ctx.tooltip(null);
-  lobby.update();
-  hud.update();
-  bar.update();
-  orders.update();
-  skills.update();
-  hero.update();
-  forecast.update();
-  advice.update();
-  dawn.update();
-  cards.update();
-  tech.update();
+  // One panel that fails must not freeze all the others.
+  for (const panel of [lobby, hud, bar, orders, skills, hero, forecast, advice, dawn, cards, tech]) {
+    try { panel.update(); } catch (err) { console.error('ui.panel_failed', panel.constructor.name, err); }
+  }
   techButton.classList.toggle('ready', (state.me?.techPoints ?? 0) > 0);
   techButton.hidden = !state.view || state.view.phase === 'lobby';
   // Only the host may end a match for everyone.

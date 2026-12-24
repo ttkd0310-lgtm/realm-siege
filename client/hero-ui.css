@@ -33,8 +33,17 @@
 .aimed.unlearned { filter: grayscale(.8); }
 .aimed.poor .ico { filter: saturate(.2) brightness(.8); }
 .aimed.poor { box-shadow: inset 0 0 0 3px #4a86e8, var(--drop); }
-.learn { position: absolute; top: -34px; left: 50%; z-index: 3; width: 30px; height: 30px; margin-left: -15px; padding: 0; background: var(--gold); color: #2a1503; font-size: 21px; line-height: 1; pointer-events: auto; animation: pulse 1.2s ease-in-out infinite; }
-.learn.evolve { background: #b06cff; color: #fff; font-size: 16px; }
+.learn-row { position: absolute; bottom: calc(100% + 4px); left: 50%; z-index: 3; display: flex; gap: 4px; transform: translateX(-50%); white-space: nowrap; }
+.learn-wait { padding: 0 6px; border: 2px solid var(--ink); border-radius: 7px; background: var(--bg-deep); color: var(--dim); font-size: 11.5px; font-weight: 800; }
+/* Over the skill itself, never over the + that may be pressed again. */
+.risen { position: absolute; bottom: 34px; left: 50%; z-index: 3; margin-left: -34px; width: 68px; text-align: center; pointer-events: none; border: 2.5px solid var(--ink); border-radius: 9px; background: #58c46a; color: #0d2a12; font-size: 14px; font-weight: 900; animation: star-pop .35s backwards; }
+.learn { position: relative; width: 38px; height: 38px; padding: 0; background: var(--gold); color: #2a1503; font-size: 26px; line-height: 1; pointer-events: auto; animation: pulse 1.2s ease-in-out infinite; }
+.learn.evolve { background: #b06cff; color: #fff; font-size: 20px; }
+/* The + keeps its place when the star joins it, so quick presses stay on it. */
+.learn.evolve:not(:only-child) { position: absolute; right: calc(100% + 3px); top: 4px; width: 32px; height: 32px; }
+#hero-sheet h4 { scroll-margin-top: 134px; }
+/* A press a little beside the button still counts for it, not for the skill underneath. */
+.learn::after { content: ''; position: absolute; inset: -8px -2px -6px; }
 .energy { position: relative; width: 100%; height: 15px; border: 2.5px solid var(--ink); border-radius: 7px; background: #120c18; overflow: hidden; }
 .energy i { display: block; height: 100%; background: linear-gradient(#7fc4ff 45%, #3f7fe0 46%); transition: width .15s; }
 .energy span { position: absolute; inset: 0; font-size: 11px; line-height: 10px; font-weight: 800; text-align: center; text-shadow: 0 1px 0 #000, 0 0 3px #000; }
@@ -127,3 +136,5 @@
 
 /* The ultimate waiting to be used stands out from the skills that are merely ready. */
 .aimed.ultimate.ready { box-shadow: inset 0 0 0 3px #fff3b0, 0 0 0 3px var(--gold), 0 0 22px 6px rgba(255, 200, 70, .75), var(--drop); }
+/* The node of the tech tree suggested to a newcomer. */
+.node .hint { position: absolute; left: 8px; top: -11px; padding: 0 8px; border: 2px solid var(--ink); border-radius: 7px; background: var(--good); color: #0f2410; font-style: normal; font-weight: 800; font-size: 12px; }

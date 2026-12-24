@@ -3,7 +3,7 @@
 import { findActor } from '../../shared/actor-catalog.ts';
 import { BASE_REROLLS, CARD_CHOICES, CHEST_CARDS, GOLD_CARD, SCHOOL_CHANGE_COST } from '../../shared/game-constants.ts';
 import {
-  cardIsValid, cardsFor, fusionChoices, isBaseJob, jobName, LEGEND_NIGHT, readyBranches, schoolsFor, squadRules, type Card, type SkillSlot, type SquadRef,
+  cardIsValid, cardsFor, fusionChoices, isBaseJob, jobName, LEGEND_NIGHT, readyBranches, schoolOf, schoolsFor, squadRules, type Card, type SkillSlot, type SquadRef,
 } from '../../shared/squad-build.ts';
 import { isUnlocked } from '../../shared/tech-catalog.ts';
 import { MAX_SIGILS } from '../../shared/sigil-catalog.ts';
@@ -60,7 +60,18 @@ function dealOffer(world: World, p: PlayerState, squads: SquadRef[]): Card[] {
     offer.push(card);
     return true;
   };
-  if (p.pinned >= 0) { take(p.pinned); take(p.pinned); }
+  // A squad still looking for the mark that opens its advanced job always finds one on the table: it is the card with the clearest goal.
+  const seekers = squads.filter(s => s.build.tier === 1 && (p.pinned < 0 || s.id === p.pinned)).map(s => {
+    const keys = schoolOf(s.unit.id)?.advanced.map(a => a.catalyst as string) ?? [], main = s.build.slots[0].sigils;
+    return main.some(x => keys.includes(x)) ? [] : (pools.get(s.id) ?? []).filter(c => c.t === 'sigil' && c.slot === 0 && keys.includes(c.sigil));
+  }).filter(cards => cards.length > 0);
+  if (seekers.length > 0) {
+    const cards = seekers[Math.floor(world.rng() * seekers.length)], card = cards[Math.floor(world.rng() * cards.length)];
+    const pool = pools.get((card as { squad: number }).squad)!;
+    pool.splice(pool.indexOf(card), 1);
+    offer.push(card);
+  }
+  if (p.pinned >= 0) { while (offer.length < 2 && take(p.pinned)); }
   while (offer.length < CARD_CHOICES) {
     const open = squads.filter(s => (pools.get(s.id)?.length ?? 0) > 0);
     if (open.length === 0) break;

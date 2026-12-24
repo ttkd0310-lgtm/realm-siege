@@ -4,7 +4,7 @@ import { SCHOOL_CHANGE_COST } from '../../../shared/game-constants.ts';
 import { MAX_SIGILS, type SigilId } from '../../../shared/sigil-catalog.ts';
 import { isBaseJob, learnedSlots, schoolOf, schoolsFor, slotLimit, slotSkill, squadRules } from '../../../shared/squad-build.ts';
 import type { BuildingView, MatchView, PlayerView } from '../../../shared/protocol.ts';
-import { isUnlocked, techSum } from '../../../shared/tech-catalog.ts';
+import { isUnlocked, techSum, unlockNodeOf } from '../../../shared/tech-catalog.ts';
 import { sigilName, sigilText } from './card-text.ts';
 import { unitPic } from './art.ts';
 import { icon } from './icon-set.ts';
@@ -48,13 +48,18 @@ function schoolsHtml(b: BuildingView, view: MatchView, me: PlayerView): string {
   const unit = findActor(b.unit ?? '');
   if (!unit || !b.build || b.build.tier > 1) return '';
   const base = isBaseJob(unit);
-  if (b.level < 2) return '<div class="dim">Nâng nhà lên cấp 2 để chọn nghề.</div>';
+  if (b.level < 2) return '';
   const owned = new Set(me.tech);
   const free = techSum(owned, 'freeSchool') > 0;
   const canChange = base || free || (view.phase === 'day' && me.gold >= SCHOOL_CHANGE_COST);
+  const why = (id: string, open: boolean): string => {
+    const node = unlockNodeOf(me.faction, id);
+    return !open ? `Nghề này còn khóa. Học "${node?.name ?? ''}" trong cây công nghệ (phím T).` : canChange ? ''
+      : view.phase !== 'day' ? 'Chỉ đổi hệ được vào ban ngày.' : `Thiếu ${Math.ceil(SCHOOL_CHANGE_COST - me.gold)} vàng để đổi hệ.`;
+  };
   const list = schoolsFor(unit).filter(u => u.id !== unit.id).map(u => {
     const open = isUnlocked(me.faction, u.id, owned);
-    return `<button class="school" data-act="school" data-arg="${u.id}" data-unit-tip="${u.id}" data-level="${b.level}" style="--accent:${hex(u.color)}" ${open && canChange ? '' : 'disabled'}>${unitPic(u.id)}${open ? '' : icon('lock', 'lock')}<span>${esc(u.name)}</span></button>`;
+    return `<button class="school" data-act="school" data-arg="${u.id}" data-unit-tip="${u.id}" data-level="${b.level}" style="--accent:${hex(u.color)}" ${why(u.id, open) ? `data-why="${esc(why(u.id, open))}"` : ''}>${unitPic(u.id)}${open ? '' : icon('lock', 'lock')}<span>${esc(u.name)}</span></button>`;
   }).join('');
   const title = base ? '<b class="gold">Chọn nghề (miễn phí)</b>' : free ? '<span class="dim">Đổi hệ miễn phí, giữ nguyên khắc ấn</span>' : `<span class="dim">Đổi hệ: ${SCHOOL_CHANGE_COST} vàng, ban ngày, giữ nguyên khắc ấn</span>`;
   return `<div class="schools">${title}<div class="row">${list}</div></div>`;

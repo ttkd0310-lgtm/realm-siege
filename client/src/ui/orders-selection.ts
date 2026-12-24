@@ -9,12 +9,19 @@ import { slotSkill } from '../../../shared/squad-build.ts';
 import { housePic, pips, unitPic } from './art.ts';
 import { icon } from './icon-set.ts';
 import { squadBuildHtml, type HeldSigil } from './squad-build-view.ts';
-import { buildingName, unitTooltip, upgradeCost, type UiContext } from './ui-context.ts';
+import { raiseCost, raiseGains, raiseProblem, waitsForForge, type Gain } from '../../../shared/upgrade-facts.ts';
+import { buildingName, unitTooltip, type UiContext } from './ui-context.ts';
+
+/** How long the panel keeps showing what an upgrade has just changed. */
+const RAISED_MS = 7000;
+const gainRows = (gains: Gain[]): string => gains.map(g => `<div class="gain-row"><span>${esc(g.what)}</span>${g.before === undefined ? '' : `<i>${esc(g.before)}</i> ▸ `}<b class="good">${esc(g.after)}</b></div>`).join('');
 
 export class OrdersSelection {
   readonly root = h('div', {});
   private ctx: UiContext;
   private held: HeldSigil | null = null;
+  /** The upgrade just asked for, shown as done once the level has really changed. */
+  private raised: { id: number; level: number; gains: Gain[]; until: number } | null = null;
   /** Lives in the dock at the bottom left, under the skill bar. */
   readonly orders = h('div', { id: 'orders', class: 'panel' });
   private selection = h('div', { id: 'selection', class: 'panel' });
@@ -63,7 +70,19 @@ export class OrdersSelection {
           state.setPlace(state.place.type === 'move' ? { type: 'none' } : { type: 'move', id: sel.id });
         }
         break;
-      case 'upgrade': if (sel) send({ t: 'upgrade', id: sel.id }); break;
+      case 'upgrade':
+        if (!sel) break;
+        this.raised = { id: sel.id, level: sel.level + 1, gains: raiseGains(sel), until: performance.now() + RAISED_MS };
+        setTimeout(() => this.update(), RAISED_MS + 50);
+        send({ t: 'upgrade', id: sel.id });
+        break;
+      case 'forge': {
+        // The way out of the usual dead end: straight to the forge the house is waiting for.
+        const forge = state.view?.buildings.find(b => b.owner === state.myId && b.kind === 'forge');
+        if (forge) state.select(forge.id);
+        else state.setPlace({ type: 'build', kind: 'forge' });
+        break;
+      }
       case 'sell': if (sel) { send({ t: 'sell', id: sel.id }); state.select(-1); } break;
       case 'sigilFrom': {
         const [slot, index] = arg.split(':').map(Number);
@@ -100,11 +119,13 @@ export class OrdersSelection {
     const unit = selected.unit ? findActor(selected.unit) : undefined;
     const mine = selected.owner === myId;
     const owner = view.players[selected.owner];
-    const cost = upgradeCost(selected);
+    const cost = raiseCost(selected);
+    const forgeLevel = Math.max(0, ...view.buildings.filter(b => b.owner === myId && b.kind === 'forge').map(b => b.level));
+    const problem = raiseProblem(selected, me.gold, forgeLevel), noForge = waitsForForge(selected, forgeLevel);
     const maxed = selected.level >= MAX_BUILDING_LEVEL;
+    const onWall = !!unit && standsOnWall(unit);
     const sideButtons = ([0, 1, 2, 3] as const).map(s =>
       `<button class="${selected.side === s && (selected.pinned || !onWall) ? 'on' : ''} ${view.attackSides.includes(s) ? 'hot' : ''}" data-act="side" data-arg="${s}">${SIDE_NAMES[s]}${''}</button>`).join('');
-    const onWall = !!unit && standsOnWall(unit);
     const sides = unit ? `<div class="stat">Giữ mặt:</div><div class="row">${sideButtons}</div>
       <div class="row"><button class="${selected.pinned ? '' : 'on'}" data-act="side" data-arg="-1" title="${onWall ? 'Ban ngày dàn quanh tường, ban đêm tự chạy tới chỗ có quái' : 'Mỗi sáng đội tự sang mặt sắp bị đánh'}">${selected.pinned ? 'Cho đội tự chọn mặt' : onWall ? 'Tự chạy tới chỗ có quái' : 'Tự sang mặt sắp bị đánh'}</button></div>
       ${view.attackSides.includes(selected.side) || onWall && !selected.pinned ? '' : '<div class="dim">Đêm này quái không đánh mặt đội đang giữ.</div>'}` : '';
@@ -125,11 +146,15 @@ export class OrdersSelection {
         fixed ? 'Chỉ dời nhà được ban ngày' : moving ? 'Bấm vào chỗ mới trong sân' : `${icon('move')}Dời nhà`}</button></div>` : '';
     const formations = selected.formations.map(f => formationDef(f.id))
       .map(f => `<div class="formation"><b>${f.name}</b> ${esc(f.effect)}</div>`).join('');
+    const done = this.raised?.id === selected.id && this.raised.level === selected.level && performance.now() < this.raised.until;
     // Raising and selling come first, so they never hide below the fold of a long panel.
     const trade = mine ? `<div class="row">
-          <button class="${maxed ? '' : 'primary'}" data-act="upgrade" ${maxed || me.gold < cost ? 'disabled' : ''}>${maxed ? 'Cấp tối đa' : `${icon('upgrade')}Nâng cấp ${icon('gold')}${cost}`}</button>
+          ${maxed ? '<button data-why="Nhà đã đạt cấp cao nhất.">Cấp tối đa</button>'
+      : noForge ? `<button class="primary" data-act="forge">${icon('upgrade')}${forgeLevel === 0 ? 'Dựng Lò rèn trước' : `Tới Lò rèn để nâng lên cấp ${selected.level}`}</button>`
+        : `<button class="${problem ? '' : 'primary'}" data-act="upgrade" ${problem ? `data-why="${esc(problem)}"` : ''}>${icon('upgrade')}Lên cấp ${selected.level + 1} ${icon('gold')}${cost}</button>`}
           <button data-act="sell" ${view.phase === 'night' ? 'disabled' : ''}>${icon('sell')}Bán +${Math.round(selected.spent * (techSum(me.tech, 'salvage') > 0 ? 1 : SELL_REFUND))}</button>
-        </div>` : '<div class="dim">Công trình của đồng đội.</div>';
+        </div>${done ? `<div class="raise done"><b class="good">✓ Đã lên cấp ${selected.level}</b>${gainRows(this.raised!.gains)}</div>`
+      : maxed ? '' : `<div class="raise"><b>Lên cấp ${selected.level + 1} thì:</b>${gainRows(raiseGains(selected))}${problem ? `<div class="loss">${esc(problem)}</div>` : ''}</div>`}` : '<div class="dim">Công trình của đồng đội.</div>';
     const controls = mine ? `${sides}${stance}${cast}${move}` : '';
     setHtml(this.selection, `
       <div class="sel-head" ${unit ? `data-unit-tip="${unit.id}" data-level="${selected.level}"` : ''}>

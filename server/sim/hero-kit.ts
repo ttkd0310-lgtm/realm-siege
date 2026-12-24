@@ -86,13 +86,11 @@ export function learnSkill(world: World, p: PlayerState, slot: number): string |
   return null;
 }
 
-/** Choosing a path teaches its ultimate, so it costs the point of that first rank. */
+/** Choosing a path teaches its ultimate for free: with a price, whoever had spent every point found no way to learn it. */
 export function takePath(world: World, p: PlayerState, index: number): string | null {
   const g = p.growth;
   if (p.heroPath >= 0) return 'Tướng đã chọn con đường của mình.';
   if (g.level < levelFor(ULTIMATE, 1)) return `Con đường của tướng mở ở cấp ${levelFor(ULTIMATE, 1)}.`;
-  if (g.points <= 0) return 'Tướng chưa có điểm kỹ năng.';
-  g.points--;
   g.skills[ULTIMATE] = 1;
   p.heroPath = index;
   refreshPlayer(world, p);

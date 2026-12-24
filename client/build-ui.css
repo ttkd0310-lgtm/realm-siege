@@ -34,7 +34,8 @@
 .build-card { position: relative; min-height: 300px; padding: 10px 13px 30px; text-align: center; cursor: pointer; border: 3px solid var(--ink); border-radius: 14px; transition: transform .12s;
   background: linear-gradient(color-mix(in srgb, var(--accent) 62%, #2a2238) 116px, var(--ink) 116px, var(--ink) 119px, #342a45 119px); box-shadow: inset 0 0 0 2px rgba(255,255,255,.16), var(--drop); animation: deal .3s backwards; }
 .build-card:nth-child(2) { animation-delay: .06s; } .build-card:nth-child(3) { animation-delay: .12s; } .build-card:nth-child(4) { animation-delay: .18s; }
-@keyframes deal { from { transform: translateY(50px) rotate(4deg); opacity: 0; } }
+/* Readable from the first frame, even when a slow machine holds the animation up. */
+@keyframes deal { from { transform: translateY(30px) rotate(3deg); opacity: .6; } }
 .build-card:hover { transform: translateY(-8px) rotate(-1deg); box-shadow: 0 0 0 4px var(--gold), 0 12px 0 rgba(10,5,16,.5); }
 .build-card .kind { font-size: 12px; font-weight: 700; text-shadow: 0 1px 0 #000; }
 .build-card .glyph { position: relative; width: 84px; height: 84px; margin: 1px auto 12px; }
@@ -218,3 +219,25 @@ body.boss-show #ui > * { pointer-events: none; }
 @keyframes end-title { from { opacity: 0; transform: scale(1.7); } }
 @keyframes end-strip { from { opacity: 0; transform: translateY(70px); } }
 @media (max-width: 900px) { #end .strip { flex-wrap: wrap; justify-content: center; gap: 12px; } #end .choices { flex-direction: row; } }
+
+/* What the next level of a house changes. */
+#selection .raise { margin-top: 8px; padding: 7px 10px; border-radius: 9px; background: rgba(0, 0, 0, .22); font-size: 13px; line-height: 1.45; }
+#selection .raise.done { outline: 2px solid var(--good, #7ddc8a); }
+#selection .gain-row { display: flex; gap: 5px; align-items: baseline; }
+#selection .gain-row span { flex: 1; color: var(--dim); }
+#selection .gain-row i { font-style: normal; }
+#selection .raise .loss { margin-top: 3px; color: #ff9d7a; font-weight: 700; }
+/* Locked buttons still take the press and answer with the reason. */
+button[data-why] { background: #3a3046; color: #a99cba; box-shadow: none; filter: none; animation: none; cursor: help; }
+button[data-why] .ico { filter: saturate(.3) brightness(.8); }
+/* What a card changes, before and after */
+.build-card .about { margin-bottom: 7px; padding-bottom: 7px; border-bottom: 2px solid rgba(255, 255, 255, .13); font-size: 12px; color: var(--dim); }
+.build-card .facts { margin-top: 8px; padding: 5px 8px; border-radius: 9px; background: rgba(10, 5, 16, .5); font-size: 13px; }
+.build-card .facts div { display: flex; align-items: baseline; gap: 5px; }
+.build-card .facts span { flex: 1; text-align: left; color: var(--dim); }
+.build-card .facts i { font-style: normal; }
+.build-card .facts .good { color: #a5f2b5; }
+.build-card .facts .bad { color: #ff9d8f; }
+.chest-squad h4 span:not(.pic) { flex: 1; }
+.chest-squad h4 small { display: block; color: var(--dim); font-size: 12px; font-weight: 500; }
+.chest-squad h4 button { font-size: 12.5px; }

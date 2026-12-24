@@ -8,7 +8,7 @@ import { HERO_PATHS } from '../../../shared/hero-paths.ts';
 import { heroKeys } from '../controls.ts';
 import { MAX_SIGILS, sigilDef, type CommonSigil } from '../../../shared/sigil-catalog.ts';
 import { squadRules } from '../../../shared/squad-build.ts';
-import { esc, h, onAction, setHtml } from './dom-helpers.ts';
+import { esc, h, locked, onAction, setHtml } from './dom-helpers.ts';
 import { pips, skillIcon, unitPic } from './art.ts';
 import { kitView, pathWaiting, skillFacts } from './skill-bar.ts';
 import { icon } from './icon-set.ts';
@@ -24,11 +24,15 @@ export class HeroPanel {
   private ctx: UiContext;
   /** Skill whose sigil list is open, or -1. */
   private slot = -1;
+  /** The one choice the sheet was opened for, as the `data-act` of its buttons; making it closes the sheet. */
+  private focus = '';
 
   constructor(ctx: UiContext) {
     this.ctx = ctx;
     onAction(this.plate, () => this.toggle());
     onAction(this.sheet, (act, arg) => {
+      // Points for traits are spent one by one, so the sheet stays until the last.
+      const settled = act === this.focus && (act !== 'trait' || (ctx.state.me?.heroMastery ?? 0) <= 1);
       if (act === 'close') this.close();
       else if (act === 'trait') ctx.send({ t: 'trait', trait: arg as HeroTrait });
       else if (act === 'learn') ctx.send({ t: 'learn', slot: Number(arg) });
@@ -38,16 +42,21 @@ export class HeroPanel {
       else if (act === 'relic') ctx.send({ t: 'relic', index: Number(arg) });
       else if (act === 'slot') { this.slot = this.slot === Number(arg) ? -1 : Number(arg); this.update(); }
       else if (act === 'sigil') { ctx.send({ t: 'engrave', slot: this.slot, sigil: arg as CommonSigil }); this.slot = -1; }
+      if (settled) this.close();
     });
   }
 
-  open(): void {
+  /** With a focus, the sheet opens at that choice. */
+  open(focus = ''): void {
     if (this.sheet.hidden) this.toggle();
+    this.focus = focus;
+    if (focus) this.sheet.querySelector(`button[data-act="${focus}"]:not([disabled])`)?.scrollIntoView({ block: 'center' });
   }
 
   toggle(): void {
     this.sheet.hidden = !this.sheet.hidden;
     this.slot = -1;
+    this.focus = '';
     this.update();
   }
 
@@ -75,7 +84,7 @@ export class HeroPanel {
         <div class="bar"><div class="fill ${life < 35 ? 'low' : ''}" style="width:${life}%"></div><span>${me.heroAlive ? `${me.heroHp}/${me.heroMaxHp}` : `Hồi sinh sau ${me.heroCooldowns[0] ?? 0}s`}</span></div>
         <div class="xpline"><i style="width:${xp}%"></i></div></div>
       <div class="hero-side"><span class="dash ${me.dashIn > 0 ? 'wait' : ''}" title="Lướt">${icon('tornado')}<small>${me.dashIn > 0 ? `${me.dashIn}s` : 'Shift'}</small></span>
-        <span class="up ${me.heroPoints + me.heroMastery > 0 || call ? 'ready' : ''}" title="Nâng cấp tướng">${icon('upgrade')}<small>${me.heroPoints + me.heroMastery > 0 ? `${me.heroPoints + me.heroMastery} điểm` : 'H'}</small></span></div></div>`);
+        <span class="up ${me.heroPoints + me.heroMastery > 0 || call ? 'ready' : ''}" title="${me.heroPoints} điểm chiêu, ${me.heroMastery} điểm tinh thông">${icon('upgrade')}<small>${me.heroPoints > 0 ? `${me.heroPoints} chiêu` : me.heroMastery > 0 ? `${me.heroMastery} chỉ số` : 'H'}</small></span></div></div>`);
     if (!this.sheet.hidden) this.renderSheet();
   }
 
@@ -83,19 +92,19 @@ export class HeroPanel {
     const { view, me } = this.ctx.state;
     if (!view || !me) return;
     const hero = heroOf(me.faction), paths = HERO_PATHS[me.faction], path = paths[me.heroPath];
-    const can = me.heroMastery > 0 ? '' : 'disabled', kit = kitView(me), own = HERO_KITS[me.faction];
+    const can = me.heroMastery > 0 ? '' : locked('Hết điểm tinh thông. Cứ 2 cấp tướng được thêm 1 điểm.'), kit = kitView(me), own = HERO_KITS[me.faction];
     const traits = HERO_TRAITS.map(t => {
       const rank = me.heroRanks[t.id];
       const full = rank >= HERO_MAX_RANK;
       return `<div class="hero-trait">${icon(TRAIT_ICONS[t.id])}<b>${esc(t.name)}</b>${pips(rank, HERO_MAX_RANK)}
-        <div class="dim">${esc(t.desc)}</div><button class="${full || can ? '' : 'primary'}" data-act="trait" data-arg="${t.id}" ${full ? 'disabled' : can}>${full ? 'Tối đa' : 'Nâng, 1 điểm'}</button></div>`;
+        <div class="dim">${esc(t.desc)}</div><button class="${full || can ? '' : 'primary'}" data-act="trait" data-arg="${t.id}" ${full ? locked('Chỉ số này đã tối đa.') : can}>${full ? 'Tối đa' : 'Nâng, 1 điểm'}</button></div>`;
     }).join('');
     const open = squadRules(me.faction, me.tech).sigils;
     const skills = Array.from({ length: HERO_SLOTS }, (_, i) => {
       const sk = heroSkill(me.faction, i, kit), rank = kit.ranks[i] ?? 0, evolutions = own.skills[i]?.evolutions, picked = kit.evolutions[i] ?? -1;
       const problem = learnProblem(i, kit, me.heroLevel, me.heroPoints), top = rank >= maxRank(i);
-      const wait = !sk ? `Tướng cấp ${levelFor(ULTIMATE, 1)} thì chọn một con đường, mỗi con đường có một chiêu cuối riêng` : '';
-      const learn = !sk || top ? '' : `<button class="learn-rank ${problem ? '' : 'primary'}" data-act="learn" data-arg="${i}" ${problem ? 'disabled' : ''}>${problem ? esc(problem.replace(/\.$/, '')) : rank === 0 ? 'Học, 1 điểm' : 'Nâng bậc, 1 điểm'}</button>`;
+      const wait = sk ? '' : pathWaiting(me) ? 'Chọn một con đường ở phần trên để có chiêu cuối' : `Tướng cấp ${levelFor(ULTIMATE, 1)} thì chọn một con đường, mỗi con đường có một chiêu cuối riêng`;
+      const learn = !sk || top ? '' : `<button class="learn-rank ${problem ? '' : 'primary'}" data-act="learn" data-arg="${i}" ${locked(problem)}>${problem ? esc(problem.replace(/\.$/, '')) : rank === 0 ? 'Học, 1 điểm' : 'Nâng bậc, 1 điểm'}</button>`;
       const evolve = !evolutions ? '' : `<div class="evolutions">${evolutions.map((e, k) => {
         const state = picked === k ? 'picked' : picked >= 0 ? 'lost' : canEvolve(i, kit) ? 'open' : '';
         return `<button class="${state}" data-act="evolve" data-arg="${i}:${k}" ${state === 'open' ? '' : 'disabled'}><b>${esc(e.name)}</b><span>${esc(e.desc)}</span></button>`;
@@ -107,7 +116,7 @@ export class HeroPanel {
       return `<div class="hero-skill ${wait ? 'closed' : ''}">${skillIcon(sk, 'big')}<span class="slot-key">${heroKeys()[i].label}</span><b>${esc(sk?.name ?? 'Chiêu cuối')}</b> ${pips(rank, maxRank(i))}${learn}<div class="dim">${esc(wait || (sk?.desc ?? ''))}</div>${skillFacts(me, i)}${evolve}
         <div class="hero-sigils">${dots}${wait || rank === 0 || owned.length >= MAX_SIGILS ? '' : `<button data-act="slot" data-arg="${i}">${this.slot === i ? 'Thôi' : 'Khắc ấn'}</button>`}</div>${choices}</div>`;
     }).join('');
-    const choose = pathWaiting(me) ? `<h4>Chọn một con đường để học chiêu cuối, không đổi lại được</h4><div class="hero-traits paths">${paths.map((p, i) =>
+    const choose = pathWaiting(me) ? `<h4>Chọn một con đường để có chiêu cuối, không tốn điểm, không đổi lại được</h4><div class="hero-traits paths">${paths.map((p, i) =>
       `<div class="hero-trait">${skillIcon(p.ultimate)}<b>${esc(p.name)}</b><div class="dim">${esc(p.desc)}</div><div>Chiêu cuối, ${esc(p.ultimate.name)}: ${esc(p.ultimate.desc)}</div>
         <button class="primary" data-act="path" data-arg="${i}">Đi đường này</button></div>`).join('')}</div>` : '';
     const relics = me.relicOffer.length === 0 ? '' : `<h4>Chọn một cổ vật</h4><div class="hero-traits paths">${me.relicOffer.map((id, i) =>
@@ -124,6 +133,6 @@ export class HeroPanel {
     const hint = nextElement && view.night < nextElement ? `<div class="dim">Chọn nguyên tố ${me.heroElements.length > 0 ? 'thứ hai' : 'đầu tiên'} từ đêm ${nextElement}. Hạ chúa hang ngoài thành để lấy cổ vật.</div>` : '';
     setHtml(this.sheet, `<div class="table-head">${unitPic(hero.id, 'hero-big')}<div class="grow"><h2>${esc(hero.name)} · cấp ${me.heroLevel}${path ? ` · ${esc(path.name)}` : ''}</h2>
       <div class="dim"><b class="gold">${me.heroPoints}</b> điểm kỹ năng, <b class="gold">${me.heroMastery}</b> điểm tinh thông. Mỗi cấp được 1 điểm kỹ năng, mỗi 2 cấp thêm 1 điểm tinh thông. Tướng lên cấp khi quái chết, nhanh hơn khi tướng đứng gần và nhanh nhất khi tự tay hạ.</div></div><button data-act="close">Đóng (H)</button></div>
-      ${relics}${elements}${choose}<h4>Chiêu</h4><div class="hero-skill">${skillIcon({ art: own.passive.art, fx: 'sigil-own' }, 'big')}<b>${esc(own.passive.name)}</b> <span class="dim">nội tại</span><div>${esc(own.passive.desc)}</div></div>${skills}<h4>Chỉ số, dùng điểm tinh thông</h4><div class="hero-traits">${traits}</div><h4>Nguyên tố và cổ vật</h4>${gear}${hint}`);
+      ${choose}${relics}${elements}<h4>Chiêu</h4><div class="hero-skill">${skillIcon({ art: own.passive.art, fx: 'sigil-own' }, 'big')}<b>${esc(own.passive.name)}</b> <span class="dim">nội tại</span><div>${esc(own.passive.desc)}</div></div>${skills}<h4>Chỉ số, dùng điểm tinh thông</h4><div class="hero-traits">${traits}</div><h4>Nguyên tố và cổ vật</h4>${gear}${hint}`);
   }
 }

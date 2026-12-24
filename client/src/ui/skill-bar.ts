@@ -7,15 +7,15 @@ import type { PlayerView } from '../../../shared/protocol.ts';
 import { slotSkill } from '../../../shared/squad-build.ts';
 import { heroKeys } from '../controls.ts';
 import { pips, skillIcon, unitPic } from './art.ts';
-import { esc, h, hex, onAction, setHtml } from './dom-helpers.ts';
+import { esc, h, hex, locked, onAction, setHtml } from './dom-helpers.ts';
 import type { UiContext } from './ui-context.ts';
 
 export interface AimedSkill { id: number; slot: number; skill: SkillDef; cooldown: number; color: number; owner: string; ownerId: string; range: number }
 const KEYS = 6;
 
 export const kitView = (me: PlayerView): KitState => ({ ranks: me.heroSkills, evolutions: me.heroEvolutions, path: me.heroPath });
-/** Level and point are there for the ultimate, but no path has been chosen yet. */
-export const pathWaiting = (me: PlayerView): boolean => me.heroPath < 0 && me.heroPoints > 0 && me.heroLevel >= levelFor(ULTIMATE, 1);
+/** The level is there for the ultimate, but no path has been chosen yet. Choosing costs no point. */
+export const pathWaiting = (me: PlayerView): boolean => me.heroPath < 0 && me.heroLevel >= levelFor(ULTIMATE, 1);
 
 /** Aimed skills of the troops in a stable order, so a key never changes meaning in the middle of a fight. */
 export function aimedSkills(ctx: UiContext): AimedSkill[] {
@@ -55,7 +55,10 @@ export class SkillBar {
   readonly root = h('div', { id: 'skillbar' });
   private ctx: UiContext;
   /** Opens the hero sheet, where evolutions and the path are chosen. */
-  openSheet: () => void = () => {};
+  openSheet: (focus?: string) => void = () => {};
+  /** Ranks at the last update, and the rise now being shown. */
+  private ranks: number[] = [];
+  private risen = { slot: -1, until: 0 };
   /** Told once each time the ultimate has come back during a night. */
   onUltimate: () => void = () => {};
   private charging = false;
@@ -67,7 +70,7 @@ export class SkillBar {
       if (act === 'aim') this.aim(n);
       else if (act === 'hero') this.aimHero(n);
       else if (act === 'learn') this.learn(n);
-      else if (act === 'sheet') this.openSheet();
+      else if (act === 'sheet') this.openSheet('evolve');
     });
     this.root.addEventListener('pointerover', ev => {
       const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-tip]');
@@ -101,6 +104,7 @@ export class SkillBar {
   /** Arms targeting for a hero skill, for those who prefer to click. */
   private aimHero(slot: number): void {
     const { me } = this.ctx.state;
+    if (me && (me.heroSkills[slot] ?? 0) === 0) { this.learn(slot); return; }
     const def = me && (me.heroSkills[slot] ?? 0) > 0 ? heroSkill(me.faction, slot, kitView(me)) : null;
     if (!me || !def || (me.heroCooldowns[slot] ?? 0) > 0) return;
     this.ctx.state.setPlace({ type: 'cast', id: -1, slot, radius: def.radius, range: def.range || def.radius });
@@ -110,7 +114,7 @@ export class SkillBar {
     const { me } = this.ctx.state;
     if (!me) return;
     // The ultimate is learned by choosing a path.
-    if (slot === ULTIMATE && me.heroPath < 0) this.openSheet();
+    if (slot === ULTIMATE && pathWaiting(me)) this.openSheet('path');
     else this.ctx.send({ t: 'learn', slot });
   }
 
@@ -128,10 +132,17 @@ export class SkillBar {
     const slots = Array.from({ length: HERO_SLOTS }, (_, i) => {
       const def = heroSkill(me.faction, i, kit), rank = kit.ranks[i] ?? 0, cd = me.heroAlive ? me.heroCooldowns[i] ?? 0 : 99;
       const dead = !me.heroAlive || rank === 0, wait = !dead && cd > 0, poor = !dead && !!def && me.heroEnergy < (def.energy ?? 0);
-      const ready = i === ULTIMATE && me.heroPath < 0 ? pathWaiting(me) : learnProblem(i, kit, me.heroLevel, me.heroPoints) === null;
+      const path = i === ULTIMATE && me.heroPath < 0, ready = path ? pathWaiting(me) : learnProblem(i, kit, me.heroLevel, me.heroPoints) === null;
+      // What an unlearned skill is waiting for; pressing it says the same out loud.
+      const need = levelFor(i, rank + 1), why = rank > 0 || ready ? null : me.heroLevel < need ? `Chiêu này mở khi tướng lên cấp ${need}.` : 'Cần 1 điểm chiêu. Tướng lên cấp thì được thêm điểm.';
       const armed = place.type === 'cast' && place.id === -1 && place.slot === i;
-      const plus = canEvolve(i, kit) ? '<button class="learn evolve" data-act="sheet" title="Chọn hướng tiến hóa">★</button>' : ready ? `<button class="learn" data-act="learn" data-arg="${i}" title="Nâng chiêu">+</button>` : '';
-      return `<div class="hero-slot">${plus}<div class="aimed heroic ${i === ULTIMATE ? 'ultimate' : ''} ${rank === 0 ? 'unlearned' : ''} ${dead ? 'dead' : wait ? 'cooling' : poor ? 'poor' : 'ready'} ${armed ? 'armed' : ''}" data-act="hero" data-arg="${i}" data-tip="hero:${i}"
+      // Both can be open at once: choosing an evolution must never stand in the way of the next rank.
+      const star = canEvolve(i, kit) ? '<button class="learn evolve" data-act="sheet" data-arg="evolve" title="Chọn hướng tiến hóa">★</button>' : '';
+      const up = ready ? `<button class="learn" data-act="learn" data-arg="${i}" title="${path ? 'Chọn chiêu cuối' : rank === 0 ? 'Học chiêu' : 'Nâng bậc'}">+</button>` : '';
+      const soon = !ready && rank < maxRank(i) && me.heroLevel < need && (me.heroPoints > 0 || path) ? `<span class="learn-wait">Cấp ${need}</span>` : '';
+      const news = this.risen.slot === i ? `<span class="risen">${rank === 1 ? 'Đã học' : `Bậc ${rank}`}</span>` : '';
+      const plus = `${star || up || soon ? `<div class="learn-row">${star}${up}${soon}</div>` : ''}${news}`;
+      return `<div class="hero-slot">${plus}<div class="aimed heroic ${i === ULTIMATE ? 'ultimate' : ''} ${rank === 0 ? 'unlearned' : ''} ${dead ? 'dead' : wait ? 'cooling' : poor ? 'poor' : 'ready'} ${armed ? 'armed' : ''}" data-act="hero" data-arg="${i}" data-tip="hero:${i}" ${locked(why)}
         style="--accent:${color};--left:${dead ? 1 : Math.min(1, cd / Math.max(1, def?.cooldown ?? 1)).toFixed(2)}">${skillIcon(def)}${wait ? `<span class="cd">${cd}</span>` : ''}<span class="key">${heroKeys()[i].label}</span></div>${pips(rank, maxRank(i))}</div>`;
     }).join('');
     return `<div class="hero-kit"><div class="kit-row"><div class="aimed passive" data-tip="passive:0" style="--accent:${color}">${skillIcon({ art: passive.art, fx: 'sigil-own' })}</div>${slots}</div>
@@ -142,6 +153,10 @@ export class SkillBar {
     const { view, me } = this.ctx.state;
     this.root.hidden = !view || !me || (view.phase !== 'day' && view.phase !== 'night');
     if (this.root.hidden || !view || !me) { this.charging = false; return; }
+    const now = performance.now(), rose = me.heroSkills.findIndex((r, i) => r > (this.ranks[i] ?? r));
+    if (rose >= 0) this.risen = { slot: rose, until: now + 700 };
+    else if (now > this.risen.until) this.risen.slot = -1;
+    this.ranks = [...me.heroSkills];
     const learned = (me.heroSkills[ULTIMATE] ?? 0) > 0, wait = me.heroCooldowns[ULTIMATE] ?? 0;
     if (this.charging && learned && me.heroAlive && wait <= 0) {
       this.charging = false;
