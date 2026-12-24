@@ -1,6 +1,6 @@
 // The houses squads are trained in, on 4 x 6 m. Every people builds three ways: a hall for
 // those who fight hand to hand, something raised for those who shoot, something round for those
-// who cast. The sign on the roof tells which squad it is.
+// who cast. The emblem on the roof tells which squad it is, the sign in front its calling.
 import { Color } from 'three';
 import type { FactionId } from '../../../shared/actor-types.ts';
 import { banner, barrel, BEAM, BONE, butts, cone, crate, door, footing, HAY, HOLY, IRON, IVORY, lit, PALE, PLASTER, ROOF, STONE, WOOD } from './building-models.ts';
@@ -9,6 +9,7 @@ import { boards, brace, chimney, coursedStone, dressWindow, facing, tiledGable }
 import { bark, roundStone, tiledRound } from './round-masonry.ts';
 import { block, bone, chip, cloth, egg, hoop, loft, plate, strand, thorn, turned } from './sculpt.ts';
 import { raiseEmblem } from './squad-emblems.ts';
+import { callingSign } from './squad-signs.ts';
 
 export type Calling = 'melee' | 'ranged' | 'mage';
 interface Site { fig: Figure; level: number; /** Height of the walls. */ tall: number; roof: number; color: number }
@@ -256,6 +257,7 @@ export function squadHouse(faction: FactionId, unit: string, color: number, call
   footing(fig, 3.8, 5.8, level);
   const [x, y, z, size] = HOUSES[faction][calling]({ fig, level, tall, roof, color });
   raiseEmblem(fig, unit, color, x, y, z, size * (0.92 + level * 0.08));
+  callingSign(fig, faction, calling, tall);
   const px = faction === 'wild' ? 1.2 : 1.3;
   if (calling === 'ranged') butts(fig, px, 2.15);
   else if (calling === 'mage') font(fig, px, 2.25, color);
