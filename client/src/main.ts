@@ -94,7 +94,9 @@ leave.addEventListener('click', () => {
   if (!leave.classList.toggle('sure')) { ctx.send({ t: 'restart' }); settings.hidden = true; }
   leave.textContent = leave.classList.contains('sure') ? 'Bấm lần nữa để bỏ trận' : 'Bỏ trận, về phòng chờ';
 });
-settings.append(controlSelect, qualitySelect, h('label', { class: 'volume', text: 'Âm lượng ' }, volume), h('label', { class: 'volume', text: 'Rung và chớp màn hình ' }, shakeBox), h('label', { class: 'volume', text: 'Số sát thương của tướng ' }, numberBox), perfText, leave);
+const again = h('button', { text: 'Xem lại hướng dẫn' });
+again.addEventListener('click', () => { coach.restart(); settings.hidden = true; });
+settings.append(controlSelect, qualitySelect, h('label', { class: 'volume', text: 'Âm lượng ' }, volume), h('label', { class: 'volume', text: 'Rung và chớp màn hình ' }, shakeBox), h('label', { class: 'volume', text: 'Số sát thương của tướng ' }, numberBox), again, perfText, leave);
 
 const coach = new HeroCoach();
 let hud: HudTop;
@@ -160,9 +162,9 @@ const advice = new AdvicePanel(ctx, step => {
 entrance.onShow = on => { if (on || !cards.isOpen) net.send({ t: 'pause', on }); };
 const dawn = new DawnReport(ctx);
 const threats = new ThreatSigns(cmd => ctx.send(cmd));
-const left = h('div', { id: 'left' }, hud.players, advice.root, forecast.root, hud.toasts);
+const left = h('div', { id: 'left' }, hud.players, coach.root, advice.root, forecast.root, hud.toasts);
 const dock = h('div', { id: 'dock' }, hero.plate, orders.orders);
-const deck = h('div', { id: 'deck' }, hud.errors, coach.root, skills.root, bar.root);
+const deck = h('div', { id: 'deck' }, hud.errors, skills.root, bar.root);
 uiRoot.append(wilds.signs, threats.root, left, dock, deck, dawn.root, hud.root, perf, orders.root, hero.sheet, cards.root, tech.root, notebook.root, tooltip, lobby.root);
 
 function setQuality(q: Quality, save = true): void {
@@ -330,7 +332,7 @@ function frame(now: number): void {
   heroMarkers.update(state, time);
   wilds.update(view, camera.camera, state.me ? state.tracks.get(state.me.heroId) ?? null : null, time);
   threats.update(dt, night, state.tracks, camera.camera);
-  coach.update(view);
+  coach.update(view, state.myId);
   projectiles.update(shown);
   warnings.update(dt);
   vfx.update(shown);
