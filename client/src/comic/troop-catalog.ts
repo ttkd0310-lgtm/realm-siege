@@ -4,18 +4,23 @@ import { Color, TorusGeometry } from 'three';
 import type { BufferGeometry } from 'three';
 import type { ActorDef, ActorShape } from '../../../shared/actor-types.ts';
 import { shade } from '../creatures/creature-kit.ts';
+import { alphaWolf, greatBear } from './beast-kin.ts';
+import { banshee, bloater, imp, leaper, twin } from './horde-kin.ts';
 import { dressSpecialist, makeRankGear } from './rank-details.ts';
 import { Figure } from './figure.ts';
 import { holyCommander } from './holy-commander.ts';
 import { finishHero } from './hero-details.ts';
 import { bomber, demon, gargoyle, ghoul, wraith, zombie } from './horde-models.ts';
 import { horse, wolf } from './mounts.ts';
+import { earthElemental, gateGolem, iceGolem, lavaFiend, stoneIdol } from './stone-kin.ts';
 import { flytrap, totem, warEngine } from './summon-models.ts';
-import { banshee, batteringRam, bloater, burrower, headless, ladderBearer, leaper, pallbearer, phylactery, siegeLadder, spider, spitter, stoneThrower, twin } from './war-models.ts';
+import { batteringRam, burrower, headless, ladderBearer, pallbearer, phylactery, siegeLadder, spider, spitter, stoneThrower } from './war-models.ts';
 import { trooper, type Recipe } from './trooper.ts';
 
 type Maker = ((color: number) => Figure) & { recipe?: Recipe };
 const of = (recipe: Recipe): Maker => Object.assign(() => trooper(recipe), { recipe });
+/** A body with a shape of its own; the recipe still tells where the gear of its rank goes. */
+const shaped = (make: () => Figure, recipe: Recipe): Maker => Object.assign(() => make(), { recipe });
 /** Soot and grave dust over every member of the horde; whatever glows keeps its light. */
 function grim(make: Maker): Maker {
   return def => {
@@ -64,8 +69,8 @@ const MODELS: Record<string, Maker> = {
   ivory_summoner: of({ house: 'ivory', body: 'robe', cloth: 0x8a5a34, trim: 0x46a06a, head: 'hood', beard: 0x7a4e2a, right: 'staffRoot', left: 'orb', glow: 0x7dffb0 }),
   ivory_void: of({ house: 'ivory', body: 'robe', cloth: 0x2a1f6e, trim: 0x6a5cff, head: 'hood', right: 'staffVoid', left: 'orb', eyes: 0xb0a0ff, glow: 0x8a7bff, shoulders: 'spikes' }),
   ivory_spellblade: of({ house: 'ivory', body: 'plate', cloth: 0x3f6fd8, trim: 0x274a9e, metal: 0xaebdd8, head: 'circlet', hair: 0xdfe8ff, shoulders: 'small', right: 'greatsword', back: 'cape', glow: 0x7fc4ff }),
-  ivory_golem: of({ house: 'ivory', body: 'stone', cloth: 0x9298a6, trim: 0x6d7383, head: 'golem', eyes: 0x7fe0ff, glow: 0x7fe0ff, bulk: 1.45, right: 'fists', left: 'fists' }),
-  ivory_elemental: of({ house: 'ivory', body: 'stone', cloth: 0x8a6238, trim: 0x5a9a3c, head: 'golem', eyes: 0xffd24a, glow: 0xffb84a, bulk: 1.5, right: 'fists', left: 'fists' }),
+  ivory_golem: shaped(gateGolem, { house: 'ivory', body: 'stone', cloth: 0x9298a6, trim: 0x6d7383, head: 'golem', eyes: 0x7fe0ff, glow: 0x7fe0ff, bulk: 1.45, right: 'fists', left: 'fists' }),
+  ivory_elemental: shaped(earthElemental, { house: 'ivory', body: 'stone', cloth: 0x8a6238, trim: 0x5a9a3c, head: 'golem', eyes: 0xffd24a, glow: 0xffb84a, bulk: 1.5, right: 'fists', left: 'fists' }),
   // Fury: green skin, bone, fur and red cloth.
   fury_berserker: of({ house: 'fury', body: 'bare', cloth: BROWN, trim: 0xc23a26, skin: ORC, head: 'mohawk', hair: 0xe04a26, shoulders: 'fur', right: 'axe', left: 'axe', bulk: 1.12 }),
   fury_headsman: of({ house: 'fury', body: 'bare', cloth: BROWN, trim: 0x8a2420, skin: ORC, head: 'executioner', shoulders: 'spikes', metal: 0x8d93a0, right: 'greataxe', bulk: 1.4 }),
@@ -99,16 +104,16 @@ const MODELS: Record<string, Maker> = {
   wild_hunter: of({ house: 'wild', body: 'tunic', cloth: 0x8f9a5a, trim: 0x5a4a34, skin: ELF, head: 'hood', legs: 0x5a4a34, left: 'bow', back: 'quiver' }),
   wild_apprentice: of({ house: 'wild', body: 'robe', cloth: 0x9aa864, trim: 0x5f7a34, skin: ELF, head: 'bare', hair: 0x6a4a2a, right: 'staffRoot', glow: 0xb0ff5a }),
   // Things called to the field by a skill.
-  ivory_stonegod: of({ house: 'ivory', body: 'stone', cloth: 0xa39a86, trim: 0x6f6a5a, head: 'golem', eyes: 0xffd24a, glow: 0xffd24a, bulk: 1.6, shoulders: 'big', metal: 0xd8b45a, right: 'fists', left: 'fists' }),
-  ivory_lavafiend: of({ house: 'ivory', body: 'stone', cloth: 0x5a2a24, trim: 0xff7a1c, head: 'golem', eyes: 0xffe04a, glow: 0xff7a1c, bulk: 1.45, shoulders: 'spikes', metal: 0x3a1c1c, right: 'fists', left: 'fists' }),
-  ivory_icegolem: of({ house: 'ivory', body: 'stone', cloth: 0xa8dcf4, trim: 0xe6faff, head: 'golem', eyes: 0x2f7fd8, glow: 0x3f9fff, bulk: 1.45, shoulders: 'spikes', metal: 0xe6faff, right: 'fists', left: 'fists' }),
+  ivory_stonegod: stoneIdol,
+  ivory_lavafiend: lavaFiend,
+  ivory_icegolem: iceGolem,
   ivory_stormengine: warEngine,
   ivory_thrall: of({ house: 'ivory', body: 'bones', cloth: 0x4a3a80, trim: 0x8a7bff, head: 'skullHood', eyes: 0xc0a0ff, right: 'sword', left: 'none' }),
   fury_wolf: () => { const fig = new Figure(); wolf(fig, 0x8a8076, false); return fig; },
-  fury_alphawolf: () => { const fig = new Figure(); wolf(fig, 0x4a4450, false, true); return fig; },
+  fury_alphawolf: alphaWolf,
   fury_totem: totem,
   wild_flytrap: flytrap,
-  wild_greatbear: of({ house: 'wild', body: 'stone', cloth: 0x5a4030, trim: 0xe0c08a, head: 'bear', eyes: 0x9aff7a, shoulders: 'fur', right: 'claws', left: 'claws', bulk: 1.65 }),
+  wild_greatbear: greatBear,
   // The horde: bone, rust and sick colours, kept duller than the defenders.
   m_skeleton: of({ house: 'm', body: 'bones', cloth: 0x6a4038, trim: 0x7a4a34, metal: 0x8a7468, head: 'skull', right: 'sword', left: 'round' }),
   m_archer: of({ house: 'm', body: 'bones', cloth: 0x4a4a52, trim: 0x5a4a3a, head: 'skullHood', eyes: 0xff4a3a, left: 'bow', back: 'quiver' }),
@@ -117,7 +122,7 @@ const MODELS: Record<string, Maker> = {
   m_warlock: of({ house: 'm', body: 'robe', cloth: 0x5a2a78, trim: 0x2a1838, head: 'skullHood', eyes: 0xff6af0, right: 'staffVoid', left: 'orb', glow: 0xff5ae0, shoulders: 'spikes', metal: 0x4a4258 }),
   m_necro: of({ house: 'm', body: 'gown', cloth: 0x2c2440, trim: 0x3f7a5a, head: 'skullHood', eyes: 0x6aff9a, right: 'staffSkull', left: 'book', glow: 0x6aff9a }),
   m_ghoul: ghoul, m_zombie: zombie, m_wraith: wraith, m_bomber: bomber, m_gargoyle: gargoyle, m_demon: () => demon(),
-  m_pallbearer: pallbearer, m_headless: headless, m_banshee: banshee, m_imp: () => demon(true), m_leaper: leaper, m_twin: twin, m_bloater: bloater,
+  m_pallbearer: pallbearer, m_headless: headless, m_banshee: banshee, m_imp: imp, m_leaper: leaper, m_twin: twin, m_bloater: bloater,
   m_spider: spider, m_spitter: spitter, m_burrower: burrower, m_ladder: ladderBearer, m_ladderprop: siegeLadder, m_ram: batteringRam,
   m_stonethrower: stoneThrower, m_phylactery: phylactery,
   m_silencer: of({ house: 'm', body: 'gown', cloth: 0x262a38, trim: 0x8a94b0, head: 'hood', skin: 0xaab4c8, eyes: 0xf4f8ff, shoulders: 'spikes', metal: 0x5a647c, right: 'staffVoid', left: 'orb', glow: 0xe4ecff }),

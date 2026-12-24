@@ -5,8 +5,9 @@ import type { FactionId } from '../../shared/actor-types.ts';
 import { TOWER_SLOTS } from '../../shared/castle-layout.ts';
 import { WALL_HEIGHT } from '../../shared/game-constants.ts';
 import type { BuildingView, MatchView } from '../../shared/protocol.ts';
-import { beastDen, squadHouse, supportBuilding } from './comic/building-models.ts';
+import { beastDen, supportBuilding } from './comic/building-models.ts';
 import type { Part } from './comic/figure.ts';
+import { squadHouse } from './comic/squad-houses.ts';
 import { StaticBatch } from './static-batch.ts';
 import type { Placed } from './static-batch.ts';
 
@@ -17,15 +18,18 @@ function modelOf(b: BuildingView, faction: FactionId): { key: string; make: () =
   const calling = unit.cls === 'ranged' || unit.cls === 'mage' ? unit.cls : 'melee';
   return {
     key: `house:${unit.id}:${faction}:${level}`,
-    make: () => (unit.cls === 'giant' ? beastDen(faction, unit.color, level) : squadHouse(faction, unit.color, calling, level)).parts,
+    make: () => (unit.cls === 'giant' ? beastDen(faction, unit.color, level) : squadHouse(faction, unit.id, unit.color, calling, level)).parts,
   };
 }
 
+/** Tiles and stones lie flush in the lighter copies, so houses can change to them closer by than the castle does. */
+const HOUSE_FEATURE = 3.5;
+
 export class BuildingViewLayer {
   readonly root = new Group();
-  private houses = new StaticBatch();
+  private houses = new StaticBatch(HOUSE_FEATURE);
   /** Kept apart and lifted as a whole, so tower shadows fall on the wall walk and not on the ground below. */
-  private towers = new StaticBatch();
+  private towers = new StaticBatch(HOUSE_FEATURE);
   private ring: Mesh;
 
   constructor() {

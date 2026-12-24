@@ -11,7 +11,7 @@ type DragonKind = 'fire' | 'frost' | 'bone' | 'shadow';
 interface HeadLook { size: number; color: number; belly: number; eye: number; horn: number; frill?: number; phase?: number; fire?: boolean; stage?: number }
 
 /** A horned reptile head on the end of a neck. The jaw drops while attacking. */
-function reptileHead(kit: Kit, neckTip: Object3D, o: HeadLook): void {
+export function reptileHead(kit: Kit, neckTip: Object3D, o: HeadLook): void {
   const k = o.size, phase = o.phase ?? 0, head = kit.joint(neckTip, [0, 0, 0], [0.25, 0, 0]);
   const at = (x: number, y: number, z: number): V3 => [x * k, y * k, z * k];
   // A brow ridge and cheek fins follow the skull, never the opening jaw.
@@ -135,8 +135,6 @@ function dragon(color: number, kind: DragonKind, stage = 2): CreatureRig {
 }
 
 export const fireDragon = (color: number, stage = 0): CreatureRig => dragon(color, 'fire', stage);
-export const frostWyrm = (color: number, stage = 0): CreatureRig => dragon(color, 'frost', stage);
-export const shadowDragon = (_color: number): CreatureRig => dragon(0x3a2f66, 'shadow');
 export const boneDragon = (color: number): CreatureRig => dragon(color, 'bone');
 
 /** Nine swaying heads on a squat, wingless body. */

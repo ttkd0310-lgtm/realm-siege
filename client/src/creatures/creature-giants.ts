@@ -4,7 +4,7 @@ import { TorusGeometry } from 'three';
 import type { Group } from 'three';
 import { block, cloth, egg, loft, plate, strand } from '../comic/sculpt.ts';
 import { jewel, leaf } from '../comic/regalia.ts';
-import { ball, blow, box, breathe, chain, horn, Kit, leg, limb, rock, shade, spike, wing } from './creature-kit.ts';
+import { ball, blow, box, breathe, chain, gaitOf, horn, Kit, leg, limb, pace, rock, shade, spike, wing } from './creature-kit.ts';
 import type { CreatureRig } from './creature-kit.ts';
 
 export interface Build {
@@ -71,12 +71,12 @@ export function giantFrame(kit: Kit, b: Build): Giant {
   };
   const right = arm(1), left = arm(-1);
   kit.animate(p => {
-    const walk = p.moving ? Math.sin(p.time * 5) * 0.4 : 0;
+    const step = Math.sin(pace(p, b.legLength, 5)) * gaitOf(p), walk = step * 0.42;
     right.shoulder.rotation.x = blow(p, -walk - 0.1, b => -1.75 + b * 1.35);
     left.shoulder.rotation.x = walk + blow(p, 0, b => -0.5 + b * 0.4);
     right.shoulder.rotation.z = 0.16;
     left.shoulder.rotation.z = -0.16;
-    body.rotation.y = blow(p, 0, b => b * 0.32);
+    body.rotation.y = blow(p, step * 0.09, k => k * 0.42);
   });
   const head = kit.joint(body, [0, t * 1.08, 0.1]);
   head.scale.setScalar(1.22);

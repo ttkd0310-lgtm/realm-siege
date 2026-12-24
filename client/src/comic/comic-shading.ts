@@ -32,20 +32,59 @@ export const comic = {
 };
 
 /**
- * `rig` is (pivot height, pivot depth, walk swing, strike swing); a strike above 5 marks a
- * wing, whose third number is then its flap. `act` is per body: (phase, moving, striking).
+ * `rig` is (pivot height, pivot depth, walk swing, strike swing). A strike above 5 marks a
+ * wing, whose third number is then its flap; one below -5 marks a wheel, which rolls as fast as the ground
+ * goes by; a small negative one marks a cape, which streams behind a runner.
+ * `act` is per body: (walk phase, moving, striking); `mood` is (strike phase, hurt, suppleness, unused).
+ * A stiff body, suppleness 0, only moves its parts; a supple one also breathes, sways, twists and leans.
  */
 const ACT_PARS = /* glsl */`
 #ifdef CROWD
-attribute vec4 rig; attribute vec3 act;
+attribute vec4 rig; attribute vec3 act; attribute vec4 mood;
+uniform float uClock;
+void swing(inout vec2 p, inout vec2 n, float a) {
+  float c = cos(a), s = sin(a);
+  mat2 m = mat2(c, s, -s, c);
+  p = m * p; n = m * n;
+}
 void enact(inout vec3 p, inout vec3 n) {
-  float ph = act.x;
+  float ph = act.x, go = act.y, soft = mood.z, beat = sin(ph);
+  // Weapon highest at -1.9, at rest at 0, down at 0.4.
+  float arm = (sin(mood.x * .8) * 1.15 - .75) * act.z;
   if (rig.w > 5.) {
-    float side = p.x > 0. ? 1. : -1., a = sin(ph) * rig.z * side, c = cos(a), s = sin(a);
-    p.y -= rig.x; p.xy = mat2(c, s, -s, c) * p.xy; n.xy = mat2(c, s, -s, c) * n.xy; p.y += rig.x;
+    p.y -= rig.x;
+    swing(p.xy, n.xy, beat * rig.z * (p.x > 0. ? 1. : -1.));
+    p.y += rig.x;
+  } else if (rig.w < -5.) {
+    p.yz -= rig.xy;
+    swing(p.yz, n.yz, ph * .267 / rig.x);
+    p.yz += rig.xy;
   } else if (rig.z != 0. || rig.w != 0.) {
-    float a = sin(ph) * rig.z * act.y + (sin(ph * .8) * 1.15 - .75) * rig.w * act.z, c = cos(a), s = sin(a);
-    p.yz -= rig.xy; p.yz = mat2(c, s, -s, c) * p.yz; n.yz = mat2(c, s, -s, c) * n.yz; p.yz += rig.xy;
+    float a = beat * rig.z * go + arm * rig.w;
+    if (rig.w > .3) a -= mood.y * .6;
+    if (rig.w < 0. && rig.w > -.2) a += (.34 + sin(ph * 2.) * .08) * go * soft;
+    if (rig.w == 0. && abs(rig.z) >= .35 && rig.x > .4 && rig.x < 1.15) {
+      // The foot that swings forward lifts; both stand wide while a blow lands.
+      float deep = (rig.x - p.y) / rig.x, lift = max(0., -cos(ph) * sign(rig.z)) * go * soft;
+      vec2 knee = vec2(rig.x * .5, rig.y);
+      p.yz -= knee;
+      swing(p.yz, n.yz, lift * smoothstep(.36, .6, deep));
+      p.yz += knee;
+      a += rig.z * .5 * min(1., act.z) * soft;
+    }
+    p.yz -= rig.xy;
+    swing(p.yz, n.yz, a);
+    p.yz += rig.xy;
+  }
+  if (soft > 0.) {
+    float up = smoothstep(.5, 1.2, p.y), over = max(p.y - .5, 0.), still = 1. - go, breath = sin(uClock * 2.3 + ph);
+    p.y += up * breath * .016 * still * soft;
+    p.x += p.y * (beat * .035 * go + sin(uClock * .9 + ph * 1.7) * .014 * still) * soft;
+    // Shoulders turn against the hips, and all the way round behind a blow.
+    swing(p.xz, n.xz, up * soft * (beat * .15 * go + arm * .2 + max(arm, 0.) * .5 + mood.y * .3));
+    float lean = .1 * go + max(arm, 0.) * .45 + min(arm, 0.) * .07 - mood.y * .34;
+    p.z += lean * over * soft;
+    p.y -= abs(lean) * over * .22 * soft + mood.y * .05 * p.y * soft;
   }
 }
 #endif
@@ -66,6 +105,7 @@ export function bodyMaterial(crowd: boolean, rim = crowd): MeshLambertMaterial {
   material.onBeforeCompile = shader => {
     if (crowd) shader.uniforms.uMoon = comic.moon;
     shader.uniforms.uRelief = comic.relief;
+    shader.uniforms.uClock = comic.time;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nattribute float glow;\nvarying float vGlow;${rim ? '\nuniform float uRelief; varying vec3 vRim;' : ''}${ACT_PARS}`)
       .replace('#include <color_vertex>', `#include <color_vertex>\n  vGlow = glow;${rim ? ' vRim = vec3(0.);' : ''}`)
@@ -150,6 +190,7 @@ void main() { gl_FragColor = vec4(uTint, uAlpha);\n#include <colorspace_fragment
   });
   if (!ink) material.uniforms.uElevation = { value: elevation };
   material.uniforms.uSun = comic.sun;
+  material.uniforms.uClock = comic.time;
   material.uniforms.uWidth = { value: width };
   material.uniforms.uTint = ink ? comic.ink : comic.shadow;
   material.uniforms.uAlpha = ink ? { value: 1 } : comic.shadowAlpha;

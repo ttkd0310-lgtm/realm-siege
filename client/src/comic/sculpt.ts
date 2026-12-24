@@ -165,3 +165,27 @@ export function turned(g: BufferGeometry, rx: number, ry = 0, rz = 0): BufferGeo
 }
 
 export const moved = (g: BufferGeometry, x: number, y: number, z: number): BufferGeometry => g.translate(x, y, z);
+
+/** A plain six-sided chip: studs, slats and slabs too small to need soft edges. */
+export function chip(w: number, h: number, d: number): BufferGeometry {
+  const x = w / 2, y = h / 2, z = d / 2;
+  return fromLists([-x, -y, z, x, -y, z, x, y, z, -x, y, z, -x, -y, -z, x, -y, -z, x, y, -z, -x, y, -z],
+    [0, 1, 2, 0, 2, 3, 5, 4, 7, 5, 7, 6, 4, 0, 3, 4, 3, 7, 1, 5, 6, 1, 6, 2, 3, 2, 6, 3, 6, 7, 4, 5, 1, 4, 1, 0]);
+}
+
+/** A band around a limb that runs from `a` to `b`: straps, bracers, bindings. */
+export function hoop(a: V3, b: V3, r: number, sides = 7): BufferGeometry {
+  const from = new Vector3(...a), to = new Vector3(...b), len = from.distanceTo(to) || 0.001;
+  return loft([[0, r], [len, r]], sides).applyMatrix4(new Matrix4().compose(from, new Quaternion().setFromUnitVectors(UP, to.sub(from).divideScalar(len)), new Vector3(1, 1, 1)));
+}
+
+/** One tier of a fir: a cone whose lower edge is cut into `n` drooping points. */
+export function skirt(r: number, low: number, high: number, n: number, droop: number, top = 0.05): BufferGeometry {
+  const rim: V3[] = [], neck: V3[] = [];
+  for (let i = 0; i < n * 2; i++) {
+    const a = (i / (n * 2)) * Math.PI * 2, out = i % 2 ? 0.7 : 1;
+    rim.push([Math.sin(a) * r * out, low + (i % 2 ? droop : 0), Math.cos(a) * r * out]);
+    neck.push([Math.sin(a) * top, high, Math.cos(a) * top]);
+  }
+  return skin([rim, neck], [0, low + droop * 1.6, 0], [0, high + top, 0]);
+}

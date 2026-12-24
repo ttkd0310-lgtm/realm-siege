@@ -3,7 +3,7 @@ import { crest, wingInlay } from './mythic-details.ts';
 import { TorusGeometry } from 'three';
 import { jewel, leaf } from '../comic/regalia.ts';
 import { block, cloth, egg, loft, plate, strand } from '../comic/sculpt.ts';
-import { ball, blow, breathe, chain, feather, horn, hull, Kit, limb, rock, shade, spike, wing } from './creature-kit.ts';
+import { ball, blow, breathe, chain, feather, horn, hull, Kit, limb, rock, shade, wing } from './creature-kit.ts';
 import type { CreatureRig } from './creature-kit.ts';
 
 interface BirdLook {
@@ -15,8 +15,8 @@ interface BirdLook {
   tailLength: number;
   tailGlow: number;
   crest: number;
-  /** Tail tips shaped as lightning instead of flames. */
-  bolts?: boolean;
+  /** The storm bird: a collar of thunderclouds, broad short wings, a crest of lightning and a fan of a tail. */
+  storm?: boolean;
 }
 
 const BOLT: Array<[number, number]> = [[-0.02, 0], [0.16, 0], [0.06, 0.2], [0.2, 0.2], [-0.1, 0.62], [0, 0.3], [-0.14, 0.3]];
@@ -32,21 +32,28 @@ function bird(look: BirdLook, stage: number): CreatureRig {
   const head = kit.joint(neck.tip, [0, 0, 0], [0.2, 0, 0]);
   kit.add(head, rock(0.28), look.body, [0, 0.05, 0.1], [0, 0, 0], soft);
   for (const s of [-1, 1]) {
-    kit.add(head, leaf(0.128, look.bolts ? 0.551 : 0.773), look.accent, [s * 0.139, 0.203, 0.077], [-0.76, 0, -s * 0.73], soft);
+    kit.add(head, leaf(0.128, look.storm ? 0.551 : 0.773), look.accent, [s * 0.139, 0.203, 0.077], [-0.76, 0, -s * 0.73], soft);
     kit.add(body, leaf(0.142, 0.65), look.chest, [0, -0.282, 0.564], [-0.38, 0, -s * 0.944], soft);
   }
   kit.add(body, jewel(0.141, 0.215), look.accent, [0, -0.128, 0.573], [0, 0, 0], 1.1);
   kit.add(head, horn([[0, 0.07, 0.28], [0, 0.08, 0.54], [0, -0.12, 0.7]], 0.14), 0xffd04a);
   kit.add(head, limb(0.07, 0.03, 0.22), 0xc9862a, [0, -0.07, 0.26]);
-  for (let i = 0; i < 4; i++) kit.add(head, horn([[0, 0.24, 0.14 - i * 0.08], [0, 0.5 + i * 0.04, -0.02 - i * 0.14], [0, 0.62 + i * 0.02, -0.3 - i * 0.16]], 0.075), look.crest, [0, 0, 0], [0, 0, 0], look.glow);
+  if (look.storm) {
+    // A heavy raptor's bill and three bolts for a crest.
+    kit.add(head, horn([[0, 0.08, 0.26], [0, 0.12, 0.72], [0, -0.26, 0.86]], 0.19), 0xffc23a);
+    for (const [a, k] of [[0, 1.35], [0.55, 1], [-0.55, 1]] as const) kit.add(head, plate(BOLT.map(([x, y]) => [x * k * 1.2, y * k * 1.5] as [number, number]), 0.09), look.crest, [a * 0.24, 0.2, -0.06], [-0.7, Math.PI / 2, a * 0.6], look.tailGlow);
+    for (let i = 0; i < 9; i++) { const a = i * 0.698, k = 0.2 + (i % 3) * 0.035; kit.add(neck.joints[0], egg(k * 1.2, k, k, 7, 4), i % 2 ? 0x5a6484 : 0x7c88ac, [Math.sin(a) * 0.33, Math.cos(a) * 0.3, 0.1 + (i % 2) * 0.1]); }
+    for (const s of [-1, 1]) kit.add(neck.joints[0], plate(BOLT, 0.07), look.accent, [s * 0.4, -0.2, 0.22], [0, s * 0.5, Math.PI - s * 0.3], look.tailGlow);
+  } else for (let i = 0; i < 4; i++) kit.add(head, horn([[0, 0.24, 0.14 - i * 0.08], [0, 0.5 + i * 0.04, -0.02 - i * 0.14], [0, 0.62 + i * 0.02, -0.3 - i * 0.16]], 0.075), look.crest, [0, 0, 0], [0, 0, 0], look.glow);
   for (const s of [-1, 1]) {
     kit.add(head, ball(0.055), 0xffffff, [s * 0.2, 0.12, 0.24], [0, 0, 0], 1.6);
     kit.add(head, limb(0.05, 0.02, 0.24), shade(look.body, 0.5), [s * 0.2, 0.21, 0.12], [0.3, s * -0.3, 0]);
   }
   kit.animate(p => { head.rotation.x = blow(p, 0.2 + Math.sin(p.time * 1.1) * 0.08, b => -0.1 + b * 0.55); });
 
+  const span = look.storm ? 2.9 : 3.2;
   for (const s of [-1, 1] as const) {
-    wing(kit, body, { at: [s * 0.28, 0.22, 0.22], side: s, span: 3.2, chord: 1.4, bone: look.body, membrane: look.wing, feathers: true, glow: look.glow, rest: 0.3, speed: 5, detail: wingInlay(kit, stage, s, 3.2, look.bolts ? 0x192663 : 0x972535, look.accent) });
+    wing(kit, body, { at: [s * 0.28, 0.22, 0.22], side: s, span, chord: look.storm ? 1.95 : 1.4, bone: look.body, membrane: look.wing, feathers: true, glow: look.glow, rest: 0.3, speed: 5, detail: wingInlay(kit, stage, s, span, look.storm ? 0x192663 : 0x972535, look.accent) });
     // Talons hang below the body and reach forward to strike.
     const hip = kit.joint(body, [s * 0.18, -0.28, -0.05]);
     kit.add(hip, egg(0.13, 0.2, 0.15, 7, 3), look.body, [0, -0.04, 0]);
@@ -54,13 +61,18 @@ function bird(look: BirdLook, stage: number): CreatureRig {
     for (const t of [-0.5, 0, 0.5]) kit.add(hip, horn([[0, -0.45, 0], [Math.sin(t) * 0.2, -0.46, 0.18], [Math.sin(t) * 0.24, -0.6, 0.26]], 0.05), 0x3a2a34);
     kit.animate(p => { hip.rotation.x = blow(p, p.airborne ? 0.9 : 0, b => -0.2 - b * 0.9); });
   }
-  for (let i = -2; i <= 2; i++) {
+  if (look.storm) for (let i = -3; i <= 3; i++) {
+    const blade = kit.joint(body, [i * 0.06, 0.02, -0.6], [0, i * -0.24, 0]), long = look.tailLength * (1 - Math.abs(i) * 0.07);
+    kit.add(blade, feather(0.42, long), i % 2 ? look.chest : look.wing);
+    kit.add(blade, plate(BOLT.map(([x, y]) => [x * 0.8, y * 0.9] as [number, number]), 0.09), look.accent, [0, 0.03, -long * 0.82], [-Math.PI / 2, 0, 0], look.tailGlow);
+    kit.animate(p => { blade.rotation.y = i * -(0.2 + blow(p, p.airborne ? 0.06 : 0, () => 0.12)); blade.rotation.x = 0.1 + Math.sin(p.time * 2 + i) * 0.06; });
+  } else for (let i = -2; i <= 2; i++) {
     const long = look.tailLength * (1 - Math.abs(i) * 0.16);
     const tail = chain(kit, body, { at: [i * 0.07, 0.03, -0.62], aim: [-0.12, Math.PI + i * 0.24], segments: 4, length: long, r0: 0.09, r1: 0.05, color: look.wing, curl: 0.07, sway: 0.2, speed: 2.4, phase: i });
     for (const j of tail.joints.slice(0, -1)) for (const s of [-1, 1]) kit.add(j, feather(0.2, long * 0.36), look.wing, [s * 0.05, 0, 0.02], [0, Math.PI + s * 0.35, 0], look.tailGlow * 0.4);
-    kit.add(tail.tip, look.bolts ? plate(BOLT, 0.09) : plate([[-0.05, 0], [0.05, 0], [0.18, 0.24], [0.08, 0.4], [0, 0.66], [-0.12, 0.42], [-0.17, 0.22]], 0.1), look.accent, [0, 0, 0], [Math.PI / 2, 0, 0], look.tailGlow);
+    kit.add(tail.tip, plate([[-0.05, 0], [0.05, 0], [0.18, 0.24], [0.08, 0.4], [0, 0.66], [-0.12, 0.42], [-0.17, 0.22]], 0.1), look.accent, [0, 0, 0], [Math.PI / 2, 0, 0], look.tailGlow);
   }
-  crest(kit, head, stage, look.bolts ? 0x25349a : 0xd33923, look.accent);
+  crest(kit, head, stage, look.storm ? 0x25349a : 0xd33923, look.accent);
   return kit.finish(2.1);
 }
 
@@ -68,7 +80,7 @@ export const phoenix = (color: number, stage = 0): CreatureRig =>
   bird({ body: 0xf0561f, chest: 0xffc83a, wing: color, accent: 0xffe45a, glow: 0.4, tailLength: 2.4, tailGlow: 1.1, crest: 0xffdc4a }, stage);
 
 export const thunderbird = (color: number, stage = 0): CreatureRig =>
-  bird({ body: 0x2f55c4, chest: 0xf4f0e0, wing: color, accent: 0xffee4a, glow: 0.06, tailLength: 1.4, tailGlow: 1.4, crest: 0xffee4a, bolts: true }, stage);
+  bird({ body: 0x2f55c4, chest: 0xf4f0e0, wing: color, accent: 0xffee4a, glow: 0.06, tailLength: 1.4, tailGlow: 1.4, crest: 0xffee4a, storm: true }, stage);
 
 /** A radiant angel: an armoured figure carried by three pairs of wings, with a halo and a burning sword. */
 export function seraph(color: number, stage = 0): CreatureRig {

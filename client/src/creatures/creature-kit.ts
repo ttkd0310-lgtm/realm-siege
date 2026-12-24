@@ -12,6 +12,10 @@ export interface Pose {
   moving: boolean;
   attacking: boolean;
   airborne: boolean;
+  /** Distance walked, in units of the model; without it the legs keep time by the clock. */
+  stride?: number;
+  /** 0 standing to 1 walking. */
+  gait?: number;
   /** The blow in progress: -1 weapon raised, 1 weapon down; without it the strike just repeats. */
   beat?: number;
   /** How far the body has gone from idle into the blow, 0 to 1. */
@@ -22,6 +26,9 @@ export function blow(p: Pose, idle: number, strike: (beat: number) => number): n
   const w = p.weight ?? (p.attacking ? 1 : 0);
   return w <= 0 ? idle : idle + (strike(p.beat ?? Math.sin(p.time * 8)) - idle) * w;
 }
+/** Phase of the walk for legs of a given length, so that feet stay where they are put down. */
+export const pace = (p: Pose, reach: number, speed: number): number => p.stride === undefined ? p.time * speed : p.stride * 3 / reach;
+export const gaitOf = (p: Pose): number => p.gait ?? (p.moving ? 1 : 0);
 export type Animator = (pose: Pose) => void;
 export type V3 = [x: number, y: number, z: number];
 
@@ -126,6 +133,10 @@ export interface ChainOptions {
   phase?: number;
   /** Colour of a row of spikes along the top, if any. */
   spikes?: number;
+  /** Colour of the overlapping plates on the underside, if any. */
+  belly?: number;
+  /** Colour of the scales down both sides, if any. */
+  scales?: number;
 }
 
 /** A neck or tail: nested joints along +Z that sway from side to side. Returns the joints and the free end. */
@@ -139,6 +150,10 @@ export function chain(kit: Kit, parent: Object3D, o: ChainOptions): { joints: Gr
     const b = o.r0 + (o.r1 - o.r0) * ((i + 1) / o.segments);
     kit.add(at, limb(a, b, seg * 1.08), o.color);
     if (o.spikes !== undefined) kit.add(at, spike(a * 0.5, a * 1.7, 5), o.spikes, [0, a * 0.7, seg * 0.6], [-0.5, 0, 0]);
+    if (o.belly !== undefined) kit.add(at, egg(a * 0.78, a * 0.34, seg * 0.52, 7, 3), i % 2 ? o.belly : shade(o.belly, 1.12), [0, -a * 0.78, seg * 0.5]);
+    if (o.scales !== undefined) for (const s of [-1, 1]) for (const [turn, along] of [[0.62, 0.35], [1.35, 0.8]] as const) {
+      kit.add(at, plate([[-a * 0.42, 0], [0, -seg * 0.42], [a * 0.42, 0], [0, seg * 0.42]], a * 0.16).rotateX(HALF_PI), shade(o.scales, turn < 1 ? 1.12 : 1), [s * Math.sin(turn) * a * 0.96, Math.cos(turn) * a * 0.96, seg * along], [0, 0, -s * turn]);
+    }
     at = kit.joint(at, [0, 0, seg], [-(o.curl ?? 0), 0, 0]);
     joints.push(at as Group);
   }
@@ -220,6 +235,7 @@ export interface LegOptions {
   speed?: number;
 }
 
+const KNEE = 0.95;
 /** A two-segment leg that steps while walking and tucks up in flight. */
 export function leg(kit: Kit, parent: Object3D, o: LegOptions): Group {
   const upper = o.length * 0.55, lower = o.length * 0.5;
@@ -236,9 +252,10 @@ export function leg(kit: Kit, parent: Object3D, o: LegOptions): Group {
   const speed = o.speed ?? 7;
   kit.animate(p => {
     if (p.airborne) { hip.rotation.x = 0.7; knee.rotation.x = -1.1; return; }
-    const swing = p.moving ? Math.sin(p.time * speed + o.phase) : 0;
-    hip.rotation.x = swing * 0.55;
-    knee.rotation.x = p.moving ? Math.max(0, -Math.cos(p.time * speed + o.phase)) * -0.8 : 0;
+    const gait = gaitOf(p), step = pace(p, o.length, speed) + o.phase;
+    hip.rotation.x = Math.sin(step) * 0.55 * gait - blow(p, 0, () => Math.sin(o.phase + 1.57) * 0.16);
+    // The knee gives while the foot is on its way forward.
+    knee.rotation.x = Math.max(0, -Math.cos(step)) * KNEE * gait;
   });
   return hip;
 }
@@ -246,7 +263,12 @@ export function leg(kit: Kit, parent: Object3D, o: LegOptions): Group {
 /** Slow breathing for the whole body, plus a forward lunge while attacking. */
 export function breathe(kit: Kit, body: Object3D, baseY: number, lunge = 0.25): void {
   kit.animate(p => {
-    body.position.y = baseY + Math.sin(p.time * 1.8) * 0.03 + (p.moving && !p.airborne ? Math.abs(Math.sin(p.time * 7)) * 0.05 : 0);
+    // The weight goes over one leg, then the other; before a blow the body draws back and sinks.
+    const gait = p.airborne ? 0 : gaitOf(p), step = pace(p, Math.max(0.5, baseY * 0.92), 7);
+    body.position.y = baseY + Math.sin(p.time * 1.8) * 0.03 + Math.abs(Math.cos(step)) * 0.07 * gait - blow(p, 0, b => 0.05 + b * 0.05);
     body.position.z = blow(p, 0, b => lunge * (0.3 + b));
+    body.position.x = Math.sin(step) * 0.04 * gait;
+    body.rotation.z = Math.sin(step) * 0.055 * gait;
+    body.rotation.x = blow(p, 0, b => 0.02 + b * 0.13);
   });
 }

@@ -8,14 +8,31 @@ export const STILL: Rig = [0, 0, 0, 0];
 /** A wing that beats around a hinge at the given height. */
 export const flap = (hingeY: number, reach: number): Rig => [hingeY, 0, reach, 10];
 
-export interface Part { geo: BufferGeometry; color: Color; glow: number; rig: Rig; bone: number; keepDetail?: boolean; finish?: 'gold' | 'cloth' | 'steel' }
+/** Pieces laid on a surface that throws their shadow for them: tiles still draw their ink line, stones do not. */
+export const TILE = 1, STONE = 2;
+
+export interface Part {
+  geo: BufferGeometry; color: Color; glow: number; rig: Rig; bone: number; keepDetail?: boolean; /** Left out of the lighter copies. */ near?: boolean; finish?: 'gold' | 'cloth' | 'steel';
+  /** For stones and tiles laid on a surface. From afar they lie flush with it and carry no ink of their own. */
+  flush?: Flush;
+  laid?: typeof TILE | typeof STONE;
+}
+/** The way a surface looks at a point on it. */
+export type Flush = (x: number, y: number, z: number) => [number, number, number];
 
 export class Figure {
   readonly parts: Part[] = [];
 
+  /** Adds a small thing that only the full model shows, such as claws or single locks of fur. */
+  fine(geo: BufferGeometry, color: number, rig: Rig = STILL, glow = 0): this {
+    this.add(geo, color, rig, glow);
+    this.parts[this.parts.length - 1].near = true;
+    return this;
+  }
+
   /** `glow` above 0 makes the part shine by itself: eyes, orbs, runes. */
-  add(geo: BufferGeometry, color: number, rig: Rig = STILL, glow = 0): this {
-    this.parts.push({ geo, color: new Color(color), glow, rig, bone: 0 });
+  add(geo: BufferGeometry, color: number, rig: Rig = STILL, glow = 0, flush?: Flush, laid?: Part['laid']): this {
+    this.parts.push({ geo, color: new Color(color), glow, rig, bone: 0, flush, laid });
     return this;
   }
 
@@ -30,7 +47,7 @@ export class Figure {
 const figures = new WeakMap<BufferGeometry, Part[]>();
 /** Lighter copies of a baked crowd model, for bodies that are small on screen. */
 export function lighterCrowd(geo: BufferGeometry): BufferGeometry[] {
-  const parts = figures.get(geo);
+  const parts = figures.get(geo)?.filter(p => !p.near);
   figures.delete(geo);
   if (!parts) return [];
   // Thin emblems can disappear entirely when their edges collapse.
@@ -45,7 +62,11 @@ function shadeTone(y: number, ny: number, height: number): number {
   return foot * (ny < -0.3 ? 0.86 : 1);
 }
 
-export function fuse(parts: ReadonlyArray<Part>, kind: 'crowd' | 'skinned' | 'static'): BufferGeometry {
+/** How many indices of a still model throw a shadow, and how many draw an ink line; the rest of them come after. */
+export interface Passes { shade: number; ink: number }
+
+export function fuse(given: ReadonlyArray<Part>, kind: 'crowd' | 'skinned' | 'static'): BufferGeometry {
+  const parts = [...given].sort((a, b) => (a.laid ?? 0) - (b.laid ?? 0)), passes: Passes = { shade: 0, ink: 0 };
   let verts = 0, tris = 0, height = 0.1;
   for (const { geo } of parts) {
     verts += geo.attributes.position.count;
@@ -84,6 +105,8 @@ export function fuse(parts: ReadonlyArray<Part>, kind: 'crowd' | 'skinned' | 'st
     const count = src ? src.count : p.count;
     for (let i = 0; i < count; i++) index[t++] = v + (src ? src.getX(i) : i);
     v += p.count;
+    if (!part.laid) passes.shade = t;
+    if (part.laid !== STONE) passes.ink = t;
   }
   const out = new BufferGeometry();
   out.setAttribute('position', new BufferAttribute(position, 3));
@@ -96,5 +119,6 @@ export function fuse(parts: ReadonlyArray<Part>, kind: 'crowd' | 'skinned' | 'st
     out.setAttribute('skinWeight', new BufferAttribute(skinWeight, 4));
   }
   out.setIndex(new BufferAttribute(index, 1));
+  if (kind === 'static') out.userData.passes = passes;
   return out;
 }
