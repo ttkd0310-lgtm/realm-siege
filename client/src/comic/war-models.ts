@@ -1,16 +1,21 @@
 // The horde's stranger members: insects, worms, coffin bearers and the engines of a siege.
 import { Figure, STILL } from './figure.ts';
 import type { Rig } from './figure.ts';
-import { demon, ghoul, wraith, zombie } from './horde-models.ts';
 import { horse } from './mounts.ts';
-import { block, bone, egg, loft, plate, strand, thorn, turned } from './sculpt.ts';
+import { dressBurrower, dressSpider, dressSpitter, links, rags, stitches } from './horde-details.ts';
+import { block, bone, chip, egg, hoop, loft, plate, strand, thorn, turned } from './sculpt.ts';
 import { trooper } from './trooper.ts';
 
 const WOOD = 0x7a5232, BEAM = 0x553722, IRON = 0x5a6072, BONE = 0xe9dfc6, HIDE = 0x9a7048;
 
+/** A strike below -5 tells the shader to roll the part. */
+const ROLLS = (r: number, z: number): Rig => [r, z, 0, -9];
 const wheel = (fig: Figure, x: number, z: number, r: number): void => {
-  fig.add(turned(loft([[-0.09, r * 0.8], [-0.06, r], [0.06, r], [0.09, r * 0.8]], 11), 0, 0, Math.PI / 2).translate(x, r, z), BEAM, [r, z, 0.5, 0]);
+  fig.add(turned(loft([[-0.09, r * 0.8], [-0.06, r], [0.06, r], [0.09, r * 0.8]], 11), 0, 0, Math.PI / 2).translate(x, r, z), BEAM, ROLLS(r, z));
   fig.add(egg(0.13, r * 0.28, r * 0.28, 6, 3).translate(x, r, z), IRON);
+  // An iron tyre and two crossed boards on the outer face.
+  fig.add(turned(loft([[-0.045, r], [-0.04, r * 1.06], [0.04, r * 1.06], [0.045, r]], 11), 0, 0, Math.PI / 2).translate(x, r, z), IRON, ROLLS(r, z));
+  for (const a of [0.4, 0.4 + Math.PI / 2]) fig.add(turned(chip(0.05, r * 1.55, r * 0.26), a).translate(x + Math.sign(x) * 0.09, r, z), WOOD, ROLLS(r, z));
 };
 
 /** A hulking corpse bent under the coffin its passengers will burst out of. */
@@ -22,6 +27,11 @@ export function pallbearer(): Figure {
   fig.add(turned(block(0.09, 0.7, 0.06), -0.28).translate(0, 1.62, -0.84), 0xc9b26a);
   fig.add(turned(block(0.36, 0.09, 0.06), -0.28).translate(0, 1.76, -0.88), 0xc9b26a);
   for (const s of [-1, 1]) fig.add(strand([[s * 0.36, 1.3, 0.2], [s * 0.42, 1.45, -0.1], [s * 0.3, 1.6, -0.36]], 0.05, 0.05, 5, 4), 0x9a8a6a);
+  // Iron corners on the lid, a chain round it, and a hand that will not wait.
+  for (const [x, y] of [[-0.3, 1], [0.3, 1], [-0.17, 0.66], [0.17, 0.66]] as const) fig.add(turned(chip(0.11, 0.11, 0.08), -0.28).translate(x, 1.5 + (y - 0.62) * 0.9, -0.79 - (y - 0.62) * 0.25), IRON);
+  links(fig, [-0.42, 1.36, -0.76], [0.42, 1.3, -0.74], 9, 0.08, 0x8d93a0);
+  for (const k of [-1, 0, 1]) fig.add(strand([[0.3, 1.86, -0.5], [0.42 + k * 0.03, 1.96, -0.62 + k * 0.07], [0.5, 1.84, -0.7 + k * 0.1]], 0.035, 0.015, 4, 3), BONE);
+  stitches(fig, [-0.2, 1.2, 0.3], [0.12, 1.02, 0.29], 4, 0x3a2430);
   return fig;
 }
 
@@ -34,24 +44,8 @@ export function headless(): Figure {
   fig.add(loft([[0, 0.1], [0.14, 0.2], [0.34, 0.15, 0.15, 0.04], [0.58, 0.07, 0.07, -0.05], [0.82, 0.01, 0.01, 0.04]], 8).translate(0, y, 0), 0x5affa0, STILL, 1.5);
   fig.add(egg(0.17, 0.19, 0.18, 8, 4).translate(-0.5, 1.72, 0.32), 0xff9a2e, STILL, 0.6);
   for (const s of [-1, 1]) fig.add(turned(thorn(0.04, 0.09, 4), Math.PI / 2).translate(-0.5 + s * 0.07, 1.76, 0.47), 0x2a1420);
-  return fig;
-}
-
-export function banshee(): Figure {
-  const fig = wraith();
-  for (const p of fig.parts) if (p.glow === 0) p.color.setHex(0xcbb8f4).multiplyScalar(0.72 + (p.color.r + p.color.g + p.color.b) * 0.25);
-  for (let i = 0; i < 6; i++) {
-    const a = Math.PI + (i - 2.5) * 0.5, x = Math.sin(a), z = Math.cos(a);
-    fig.add(strand([[x * 0.12, 1.95, z * 0.12], [x * 0.42, 1.85, z * 0.42], [x * 0.7, 1.45 + (i % 2) * 0.3, z * 0.8]], 0.1, 0.02, 5, 6), i % 2 ? 0xf4ecff : 0xdccaff);
-  }
-  return fig;
-}
-
-/** A corpse blown up with acid, ready to burst. */
-export function bloater(): Figure {
-  const fig = zombie();
-  fig.add(egg(0.56, 0.52, 0.54, 10, 6).translate(0, 0.98, 0.16), 0xa8b84a);
-  for (const [x, y, z, k] of [[0.3, 1.2, 0.5, 0.13], [-0.32, 0.95, 0.52, 0.17], [0.08, 0.72, 0.62, 0.12], [-0.1, 1.32, 0.48, 0.1], [0.42, 0.85, 0.32, 0.12]] as const) fig.add(egg(k, k, k, 7, 4).translate(x, y, z), 0xd8ff4a, STILL, 0.8);
+  rags(fig, 1.3 + seat, -0.24, 0.5, 0.95, 0x1f3a36, [1.3 + seat, -0.24, 0.12, 0]);
+  for (const [x, z, k] of [[0.16, 0.05, 0.4], [-0.15, 0.02, 0.34], [0.02, -0.16, 0.46]] as const) fig.add(strand([[x, y + 0.02, z], [x * 1.7, y + k * 0.5, z * 1.6], [x * 1.1, y + k, z]], 0.07, 0.01, 5, 4), 0xb4ffd0, STILL, 1.6);
   return fig;
 }
 
@@ -70,6 +64,7 @@ export function spider(): Figure {
       fig.add(strand([[x * 0.2, 0.62, 0.05 + z * 0.24], [x * 0.75, 1.2, 0.05 + z * 0.75], [x * 1.1, 0.7, 0.05 + z * 1.05], [x * 1.28, 0.02, 0.05 + z * 1.25]], 0.085, 0.025, 5, 7), i % 2 ? 0x53506a : shell, rig);
     }
   }
+  dressSpider(fig);
   return fig;
 }
 
@@ -89,6 +84,7 @@ export function spitter(): Figure {
     fig.add(egg(0.14, 0.07, 0.18, 7, 3).translate(s * 0.5, 0.06, 0.58), pale, [0.7, 0.3, s * -0.5, 0]);
   }
   for (const [x, y, z] of [[0.2, 1.1, -0.2], [-0.22, 1, -0.3], [0, 1.2, -0.02], [0.05, 0.85, -0.5]] as const) fig.add(egg(0.11, 0.1, 0.11, 6, 3).translate(x, y, z), 0xb8d83a, STILL, 0.3);
+  dressSpitter(fig);
   return fig;
 }
 
@@ -102,30 +98,14 @@ export function burrower(): Figure {
     const a = (i / 9) * Math.PI * 2;
     fig.add(strand([[Math.sin(a) * 0.38, 1.6 + Math.cos(a) * 0.36, 0.58], [Math.sin(a) * 0.36, 1.6 + Math.cos(a) * 0.34, 0.9], [Math.sin(a) * 0.12, 1.6 + Math.cos(a) * 0.12, 1.12]], 0.08, 0.012, 5, 4), BONE, maw);
   }
-  return fig;
-}
-
-/** Two demons' worth of spite: a second pair of horns and burning seams. */
-export function twin(): Figure {
-  const fig = demon();
-  for (const p of fig.parts) { const { r, g, b } = p.color; if (p.glow === 0 && r > g * 1.5) p.color.setRGB(r * 0.6, g, Math.max(b, r * 1.1)); else if (p.glow > 1 && r > b * 3) p.color.setHex(0xc05aff); }
-  return fig;
-}
-
-/** A lean ghoul with grasshopper legs, built to clear a wall in one leap. */
-export function leaper(): Figure {
-  const fig = ghoul();
-  for (const p of fig.parts) if (p.glow === 0) p.color.lerp(p.color.clone().setHex(0xc23a62), 0.55);
-  for (const s of [-1, 1]) {
-    fig.add(strand([[s * 0.2, 0.7, -0.1], [s * 0.42, 1.15, -0.62], [s * 0.34, 0.5, -0.5]], 0.15, 0.07, 6, 6), 0x9a2f50, [0.7, -0.1, s * 0.4, 0]);
-    fig.add(turned(thorn(0.06, 0.3, 5), -0.9).translate(s * 0.42, 1.14, -0.64), BONE);
-  }
+  dressBurrower(fig);
   return fig;
 }
 
 const ladderInto = (fig: Figure, len: number, place: (g: ReturnType<typeof bone>) => ReturnType<typeof bone>): void => {
   for (const s of [-1, 1]) fig.add(place(bone([s * 0.34, 0, 0], [s * 0.3, len, 0], 0.07, 0.06, 5)), WOOD);
   for (let y = 0.35; y < len; y += 0.42) fig.add(place(bone([-0.36, y, 0.03], [0.36, y, 0.03], 0.05, 0.05, 5)), BEAM);
+  for (let y = 0.35, i = 0; y < len; y += 0.42, i++) if (i % 2) for (const s of [-1, 1]) fig.add(place(hoop([s * 0.33, y - 0.06, 0], [s * 0.33, y + 0.08, 0], 0.095, 5)), 0xc9ab74);
 };
 
 export function ladderBearer(): Figure {
@@ -138,6 +118,7 @@ export function siegeLadder(): Figure {
   const fig = new Figure();
   ladderInto(fig, 6.6, g => g.scale(1.5, 1, 1.5).rotateX(0.22));
   for (const s of [-1, 1]) fig.add(strand([[s * 0.45, 6.2, 1.38], [s * 0.45, 6.7, 1.6], [s * 0.45, 6.4, 1.95]], 0.08, 0.05, 5, 4), IRON);
+  for (const y of [0.7, 5.6]) fig.add(turned(chip(1.24, 0.16, 0.08), 0.22).translate(0, y, y * 0.224 - 0.12), 0x8a5a3a);
   return fig;
 }
 
@@ -158,6 +139,12 @@ export function batteringRam(): Figure {
     fig.add(strand([[s * 0.24, 1.04, 1.5], [s * 0.52, 1.14, 1.5], [s * 0.5, 0.9, 1.9]], 0.09, 0.02, 5, 5), 0xc9a04a, swing);
     fig.add(egg(0.05, 0.05, 0.05, 5, 3).translate(s * 0.17, 1.08, 1.82), 0xff7a2a, swing, 1.4);
   }
+  // Bands on the ram, the ropes it swings from, a ridge pole with spikes and planked sides.
+  for (const z of [-1, -0.45, 0.1, 0.65]) fig.add(hoop([0, 0.92, z], [0, 0.92, z + 0.1], 0.225, 8), IRON, swing);
+  for (const z of [-0.6, 0.6]) for (const s of [-1, 1]) fig.add(bone([s * 0.42, 1.42, z], [s * 0.14, 0.92, z], 0.03, 0.03, 4), 0xc9ab74, swing);
+  fig.add(bone([0, 2.12, -1.25], [0, 2.12, 1.3], 0.08, 0.08, 6), BEAM);
+  for (const z of [-1, -0.5, 0, 0.5, 1]) fig.add(thorn(0.06, 0.24, 4).translate(0, 2.16, z), IRON);
+  for (const s of [-1, 1]) { for (const z of [-1.1, -0.4, 0.4, 1.1]) fig.add(chip(0.05, 0.05, 0.05).translate(s * 0.65, 0.42, z), 0xc9a04a); fig.add(turned(loft([[0, 0.27], [0.05, 0.24], [0.1, 0.08]], 9), 0, 0, s * -1.2).translate(s * 0.74, 1.72, 0.4), 0x3a5a78); fig.add(turned(loft([[0, 0.27], [0.05, 0.24], [0.1, 0.08]], 9), 0, 0, s * -1.2).translate(s * 0.74, 1.72, -0.42), 0x7a2f28); }
   return fig;
 }
 
@@ -175,6 +162,11 @@ export function stoneThrower(): Figure {
   fig.add(egg(0.26, 0.24, 0.26, 7, 4).translate(0, 0.72, 0.8), IRON, arm);
   fig.add(egg(0.32, 0.3, 0.32, 7, 4).translate(0, 2.45, -1.1), 0x9a948a, arm);
   fig.add(egg(0.2, 0.22, 0.18, 7, 4).translate(0, 1.72, 0.2), BONE);
+  for (const s of [-1, 1]) { fig.add(chip(0.05, 0.07, 0.04).translate(s * 0.08, 1.76, 0.37), 0x2a1420); fig.add(strand([[s * 0.15, 1.8, 0.2], [s * 0.4, 1.86, 0.2], [s * 0.42, 2.12, 0.26]], 0.06, 0.015, 5, 4), 0x4a3a34); fig.add(turned(plate([[-0.5, -0.12], [0.5, -0.12], [0.34, 0.16], [-0.34, 0.16]], 0.06), 0, Math.PI / 2).translate(s * 0.55, 0.8, 0.1), 0xa8432e); }
+  // Lashings along the arm, the sling under the stone and a floor of planks.
+  for (const t of [0.25, 0.5, 0.75]) fig.add(hoop([0, 0.75 + 1.55 * t, 0.75 - 1.75 * t], [0, 0.82 + 1.55 * t, 0.67 - 1.75 * t], 0.125, 6), 0xc9ab74, arm);
+  fig.add(loft([[-0.3, 0.12], [-0.16, 0.32], [0.02, 0.35], [0.05, 0.33]], 8).translate(0, 2.42, -1.1), 0x6b4226, arm);
+  for (let i = 0; i < 5; i++) fig.add(chip(1, 0.07, 0.3).translate(0, 0.56, -0.8 + i * 0.38), i % 2 ? 0x8a5f3c : WOOD);
   return fig;
 }
 
@@ -190,5 +182,8 @@ export function phylactery(): Figure {
   }
   fig.add(egg(0.17, 0.19, 0.17, 7, 4).translate(0, 1.98, 0), BONE);
   for (const s of [-1, 1]) fig.add(egg(0.045, 0.05, 0.03, 5, 3).translate(s * 0.07, 2, 0.15), 0x2affff, STILL, 2);
+  // Stars on the crown, runes round the foot and candles left by the faithful.
+  for (let i = 0; i < 6; i++) { const a = i * 1.047; fig.add(turned(thorn(0.05, 0.2, 4), 0.4, a).translate(Math.sin(a) * 0.26, 1.62, Math.cos(a) * 0.26), 0xf0c85a); fig.add(turned(plate([[-0.05, 0], [0, -0.07], [0.05, 0], [0, 0.07]], 0.04), 0, a).translate(Math.sin(a) * 0.6, 0.12, Math.cos(a) * 0.6), 0x7feaff, STILL, 1.4); }
+  for (const [x, z, h] of [[0.72, 0.3, 0.24], [-0.7, 0.36, 0.3], [0.5, -0.62, 0.2], [-0.56, -0.5, 0.26]] as const) { fig.add(loft([[0, 0.08], [0.03, 0.07], [h, 0.06]], 6).translate(x, 0, z), 0xf0e6cc); fig.add(egg(0.035, 0.07, 0.035, 5, 3).translate(x, h + 0.08, z), 0xffc23a, STILL, 2); }
   return fig;
 }

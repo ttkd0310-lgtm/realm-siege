@@ -7,22 +7,25 @@ import { pickLod } from '../geometry-lod.ts';
 import { bakeJointed, jointedGeometry, lighterJointed } from '../model-bake.ts';
 import { BeastCrowd, jointTable, syncBeastPasses } from './beast-crowd.ts';
 import { behemoth, chimera, griffin, unicorn } from './creature-beasts.ts';
-import { boneDragon, fireDragon, frostWyrm, hydra, shadowDragon } from './creature-dragons.ts';
+import { boneDragon, fireDragon, hydra } from './creature-dragons.ts';
+import { elderWillow, forestGod } from './creature-forest.ts';
 import { cyclops, lichKing, ogre, pitLord, treant } from './creature-giants.ts';
 import { lairOgre, lairSpider, lairWraith } from './creature-lairs.ts';
 import type { CreatureRig, Pose } from './creature-kit.ts';
+import type { Carriage } from '../body-motion.ts';
 import { broodQueen, giantKing } from './creature-tyrants.ts';
 import { phoenix, seraph, thunderbird } from './creature-winged.ts';
+import { frostWyrm, shadowDragon } from './creature-wyrms.ts';
 
 const BUILDERS: Record<string, (color: number) => CreatureRig> = {
   holy_seraph: seraph, holy_griffin: griffin, holy_unicorn: unicorn,
   ivory_dragon: fireDragon, ivory_frostwyrm: frostWyrm, ivory_phoenix: phoenix,
   fury_behemoth: behemoth, fury_cyclops: cyclops, fury_hydra: hydra,
   wild_treant: treant, wild_thunderbird: thunderbird, wild_chimera: chimera,
-  ivory_shadowdragon: shadowDragon, wild_forestgod: treant,
+  ivory_shadowdragon: shadowDragon, wild_forestgod: forestGod,
   m_ogre: ogre, m_bonedragon: boneDragon, m_pitlord: pitLord, m_lichking: lichKing,
   m_broodqueen: broodQueen, m_giantking: giantKing,
-  m_lair_ogre: lairOgre, m_lair_spider: lairSpider, m_lair_wraith: lairWraith, ally_ent: treant,
+  m_lair_ogre: lairOgre, m_lair_spider: lairSpider, m_lair_wraith: lairWraith, ally_ent: elderWillow,
 };
 
 export const CREATURE_IDS = Object.keys(BUILDERS);
@@ -87,7 +90,7 @@ export class CreatureRenderer {
    * `pixels` is how tall one metre of the unscaled model is on screen.
    */
   place(id: number, def: ActorDef, x: number, y: number, z: number, facing: number, scale: number, time: number,
-    moving: boolean, attacking: boolean, airborne: boolean, pixels: number): number {
+    moving: boolean, attacking: boolean, airborne: boolean, pixels: number, carried?: Readonly<Carriage>, roll = 0, wide = 1, tall = 1): number {
     let entry = this.live.get(id);
     // The server reuses ids, so the same id can come back as a different creature.
     if (!entry || entry.actor !== def.id) {
@@ -98,8 +101,9 @@ export class CreatureRenderer {
     entry.seen = this.frame;
     const { rig } = entry;
     entry.level = pickLod(rig.height * pixels, entry.level);
-    rig.root.rotation.y = facing;
-    rig.root.scale.setScalar(scale);
+    // Turned first, then tipped: back from a hit, or over on one side in death.
+    rig.root.rotation.set((carried?.flinch ?? 0) * -0.1, facing, roll, 'YXZ');
+    rig.root.scale.set(scale * wide, scale * tall, scale * wide);
     const pose = this.pose;
     pose.time = time + id * 1.37;
     pose.moving = moving;
@@ -108,11 +112,21 @@ export class CreatureRenderer {
     pose.beat = blow?.beat;
     pose.weight = blow ? blow.weight : attacking ? 1 : 0;
     pose.airborne = airborne;
+    pose.stride = carried ? carried.walked / scale : undefined;
+    pose.gait = carried?.gait;
     for (const animate of rig.animators) animate(pose);
     rig.root.updateMatrixWorld(true);
     const crowds = this.crowdsOf(def.id, rig);
     crowds[Math.min(entry.level, crowds.length - 1)].add(rig.joints, x, y, z);
     return rig.height;
+  }
+
+  /** Hands a model over to another id: the server may give the old one away while the body still lies there. */
+  rename(id: number, to: number): void {
+    const entry = this.live.get(id);
+    if (!entry) return;
+    this.live.delete(id);
+    this.live.set(to, entry);
   }
 
   /** Forgets entities that were not placed this frame and hands the rest to the GPU. */

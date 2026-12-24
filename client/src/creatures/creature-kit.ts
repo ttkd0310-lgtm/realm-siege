@@ -12,6 +12,10 @@ export interface Pose {
   moving: boolean;
   attacking: boolean;
   airborne: boolean;
+  /** Distance walked, in units of the model; without it the legs keep time by the clock. */
+  stride?: number;
+  /** 0 standing to 1 walking. */
+  gait?: number;
   /** The blow in progress: -1 weapon raised, 1 weapon down; without it the strike just repeats. */
   beat?: number;
   /** How far the body has gone from idle into the blow, 0 to 1. */
@@ -22,6 +26,9 @@ export function blow(p: Pose, idle: number, strike: (beat: number) => number): n
   const w = p.weight ?? (p.attacking ? 1 : 0);
   return w <= 0 ? idle : idle + (strike(p.beat ?? Math.sin(p.time * 8)) - idle) * w;
 }
+/** Phase of the walk for legs of a given length, so that feet stay where they are put down. */
+export const pace = (p: Pose, reach: number, speed: number): number => p.stride === undefined ? p.time * speed : p.stride * 3 / reach;
+export const gaitOf = (p: Pose): number => p.gait ?? (p.moving ? 1 : 0);
 export type Animator = (pose: Pose) => void;
 export type V3 = [x: number, y: number, z: number];
 
@@ -126,6 +133,10 @@ export interface ChainOptions {
   phase?: number;
   /** Colour of a row of spikes along the top, if any. */
   spikes?: number;
+  /** Colour of the overlapping plates on the underside, if any. */
+  belly?: number;
+  /** Colour of the scales down both sides, if any. */
+  scales?: number;
 }
 
 /** A neck or tail: nested joints along +Z that sway from side to side. Returns the joints and the free end. */
@@ -139,6 +150,10 @@ export function chain(kit: Kit, parent: Object3D, o: ChainOptions): { joints: Gr
     const b = o.r0 + (o.r1 - o.r0) * ((i + 1) / o.segments);
     kit.add(at, limb(a, b, seg * 1.08), o.color);
     if (o.spikes !== undefined) kit.add(at, spike(a * 0.5, a * 1.7, 5), o.spikes, [0, a * 0.7, seg * 0.6], [-0.5, 0, 0]);
+    if (o.belly !== undefined) kit.add(at, egg(a * 0.78, a * 0.34, seg * 0.52, 7, 3), i % 2 ? o.belly : shade(o.belly, 1.12), [0, -a * 0.78, seg * 0.5]);
+    if (o.scales !== undefined) for (const s of [-1, 1]) for (const [turn, along] of [[0.62, 0.35], [1.35, 0.8]] as const) {
+      kit.add(at, plate([[-a * 0.42, 0], [0, -seg * 0.42], [a * 0.42, 0], [0, seg * 0.42]], a * 0.16).rotateX(HALF_PI), shade(o.scales, turn < 1 ? 1.12 : 1), [s * Math.sin(turn) * a * 0.96, Math.cos(turn) * a * 0.96, seg * along], [0, 0, -s * turn]);
+    }
     at = kit.joint(at, [0, 0, seg], [-(o.curl ?? 0), 0, 0]);
     joints.push(at as Group);
   }
@@ -180,10 +195,18 @@ export function wing(kit: Kit, parent: Object3D, o: WingOptions): Group {
     };
     for (let i = 0; i < 4; i++) blade(shoulder, inner * (0.12 + i * 0.27), o.chord * (0.85 + i * 0.08), 0.05 + i * 0.05, 0.8 + i * 0.07);
     for (let i = 0; i < 5; i++) blade(wrist, outer * (i * 0.22), o.chord * (1.2 - i * 0.05), 0.25 + i * 0.3, 1 + i * 0.07);
+    // Short coverts lie over the roots of the long feathers.
+    const covert = (host: Group, x: number, yaw: number, tone: number): void => kit.add(host, feather(o.chord * 0.27, o.chord * 0.46), shade(o.membrane, tone), [s * x, o.chord * 0.075, o.chord * 0.03], [0.1, -s * yaw, 0], glow);
+    for (let i = 0; i < 5; i++) covert(shoulder, inner * (0.1 + i * 0.21), 0.05 + i * 0.04, i % 2 ? 1.3 : 1.18);
+    for (let i = 0; i < 5; i++) covert(wrist, outer * (0.02 + i * 0.18), 0.2 + i * 0.22, i % 2 ? 1.18 : 1.3);
   } else {
     kit.add(shoulder, fan([[0, 0], [s * inner, 0], [s * inner, -o.chord], [s * inner * 0.72, -o.chord * 0.72], [s * inner * 0.4, -o.chord * 0.92], [s * inner * 0.18, -o.chord * 0.62], [0, -o.chord * 0.6]]), o.membrane, [0, 0, 0], [0, 0, 0], glow);
     kit.add(wrist, fan([[0, 0], [s * outer * 1.08, 0.08], [s * outer * 0.8, -o.chord * 0.36], [s * outer * 0.78, -o.chord * 0.82], [s * outer * 0.5, -o.chord * 0.6], [s * outer * 0.34, -o.chord * 0.98], [s * outer * 0.16, -o.chord * 0.72], [0, -o.chord]]), o.membrane, [0, 0, 0], [0, 0, 0], glow);
     for (const f of [0.4, 0.8]) kit.add(wrist, limb(o.chord * 0.05, o.chord * 0.02, o.chord * 0.95, 5), o.bone, [0, 0, 0], [0, s * (HALF_PI + 0.5 + f), 0]);
+    // Struts under the inner skin, knuckles where they meet and a hooked thumb.
+    for (const [x, reach] of [[0.4, 0.88], [0.98, 0.97]] as const) kit.add(shoulder, limb(o.chord * 0.045, o.chord * 0.015, o.chord * reach, 5), o.bone, [s * inner * x, 0.01, 0], [0, Math.PI, 0]);
+    kit.add(wrist, egg(o.chord * 0.12, o.chord * 0.12, o.chord * 0.12, 7, 4), o.bone);
+    kit.add(wrist, strand([[0, 0, 0.04], [s * o.chord * 0.02, o.chord * 0.12, o.chord * 0.2], [s * o.chord * 0.05, o.chord * 0.02, o.chord * 0.32]], o.chord * 0.05, 0.008, 5, 4), 0xf0e6cc);
   }
   const rest = o.rest ?? 0.25, speed = o.speed ?? 5, phase = o.phase ?? 0;
   kit.animate(p => {
@@ -210,6 +233,7 @@ export interface LegOptions {
   speed?: number;
 }
 
+const KNEE = 0.95;
 /** A two-segment leg that steps while walking and tucks up in flight. */
 export function leg(kit: Kit, parent: Object3D, o: LegOptions): Group {
   const upper = o.length * 0.55, lower = o.length * 0.5;
@@ -221,14 +245,19 @@ export function leg(kit: Kit, parent: Object3D, o: LegOptions): Group {
   kit.add(hip, limb(o.thick * 1.25, o.thick * 0.85, upper), o.color, [0, 0, 0], down);
   kit.add(knee, limb(o.thick * 0.85, o.thick * 0.7, lower), o.color, [0, 0, 0], down);
   const foot = o.foot ?? shade(o.color, 0.6);
+  // Knee, calf and spread toes.
+  kit.add(knee, egg(o.thick * 0.98, o.thick * 0.85, o.thick * 0.98, 7, 3), shade(o.color, 1.12), [0, 0, o.thick * 0.12]);
+  kit.add(knee, egg(o.thick * 0.8, o.thick * 1.3, o.thick * 0.7, 6, 3), o.color, [0, -lower * 0.32, -o.thick * 0.35]);
+  for (const x of [-0.7, 0, 0.7]) kit.add(knee, egg(o.thick * 0.42, o.thick * 0.42, o.thick * 0.7, 6, 3), shade(foot, 1.1), [x * o.thick, -lower - o.thick * 0.12, o.thick * (1.55 - Math.abs(x) * 0.3)]);
   kit.add(knee, egg(o.thick * 1.15, o.thick * 0.6, o.thick * 1.7, 8, 3), foot, [0, -lower, o.thick * 0.6]);
   if (o.claw !== undefined) for (const x of [-0.7, 0, 0.7]) kit.add(knee, spike(o.thick * 0.32, o.thick * 1.3, 5), o.claw, [x * o.thick, -lower - o.thick * 0.1, o.thick * 1.7], [HALF_PI + 0.25, 0, 0]);
   const speed = o.speed ?? 7;
   kit.animate(p => {
     if (p.airborne) { hip.rotation.x = 0.7; knee.rotation.x = -1.1; return; }
-    const swing = p.moving ? Math.sin(p.time * speed + o.phase) : 0;
-    hip.rotation.x = swing * 0.55;
-    knee.rotation.x = p.moving ? Math.max(0, -Math.cos(p.time * speed + o.phase)) * -0.8 : 0;
+    const gait = gaitOf(p), step = pace(p, o.length, speed) + o.phase;
+    hip.rotation.x = Math.sin(step) * 0.55 * gait - blow(p, 0, () => Math.sin(o.phase + 1.57) * 0.16);
+    // The knee gives while the foot is on its way forward.
+    knee.rotation.x = Math.max(0, -Math.cos(step)) * KNEE * gait;
   });
   return hip;
 }
@@ -236,7 +265,12 @@ export function leg(kit: Kit, parent: Object3D, o: LegOptions): Group {
 /** Slow breathing for the whole body, plus a forward lunge while attacking. */
 export function breathe(kit: Kit, body: Object3D, baseY: number, lunge = 0.25): void {
   kit.animate(p => {
-    body.position.y = baseY + Math.sin(p.time * 1.8) * 0.03 + (p.moving && !p.airborne ? Math.abs(Math.sin(p.time * 7)) * 0.05 : 0);
+    // The weight goes over one leg, then the other; before a blow the body draws back and sinks.
+    const gait = p.airborne ? 0 : gaitOf(p), step = pace(p, Math.max(0.5, baseY * 0.92), 7);
+    body.position.y = baseY + Math.sin(p.time * 1.8) * 0.03 + Math.abs(Math.cos(step)) * 0.07 * gait - blow(p, 0, b => 0.05 + b * 0.05);
     body.position.z = blow(p, 0, b => lunge * (0.3 + b));
+    body.position.x = Math.sin(step) * 0.04 * gait;
+    body.rotation.z = Math.sin(step) * 0.055 * gait;
+    body.rotation.x = blow(p, 0, b => 0.02 + b * 0.13);
   });
 }

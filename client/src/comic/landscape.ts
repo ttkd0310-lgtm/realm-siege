@@ -6,7 +6,7 @@ import { CASTLE_HALF, ROAD_WIDTH } from '../../../shared/game-constants.ts';
 import { BODY, INK } from './comic-shading.ts';
 import { fuse, STILL } from './figure.ts';
 import type { Part } from './figure.ts';
-import { bone, egg, loft, plate, turned } from './sculpt.ts';
+import { bone, egg, plate, skirt, turned } from './sculpt.ts';
 
 /** Cheap repeatable noise in [0, 1) for scatter. */
 export function hash(x: number, z: number): number {
@@ -208,21 +208,29 @@ const part = (geo: BufferGeometry, color: number): Part => ({ geo, color: new Co
 
 const pine = (): Part[] => [
   part(bone([0, 0, 0], [0, 2.4, 0], 0.5, 0.34, 5), 0x6b4630),
-  part(loft([[1.4, 1.7], [1.7, 2.5], [2.3, 1.95], [4.4, 0.5]], 7), 0x3f7d43),
-  part(loft([[3.4, 1.3], [3.7, 1.95], [4.2, 1.5], [6.2, 0.35]], 7), 0x4c9150),
-  part(loft([[5.2, 0.85], [5.5, 1.35], [6, 1], [8.4, 0.05]], 7), 0x5da55c),
+  // Four tiers of drooping branches, each turned a little from the one below.
+  part(skirt(2.65, 1.25, 4.1, 9, 0.55, 0.3), 0x38733d),
+  part(skirt(2.15, 2.75, 5.6, 8, 0.5, 0.25).rotateY(0.5), 0x458848),
+  part(skirt(1.6, 4.25, 7, 7, 0.42, 0.2).rotateY(1.1), 0x529a52),
+  part(skirt(1.05, 5.7, 8.6, 6, 0.36, 0.04).rotateY(1.7), 0x66ae60),
 ];
+const LEAF_CLUMPS: ReadonlyArray<[turn: number, up: number, tone: number]> = [[0.2, 0.05, 0x6fae4a], [1.5, 0.35, 0x82c05a], [2.6, 0, 0x528f3a], [3.7, 0.3, 0x74b34e], [4.7, 0.05, 0x5a983e], [5.6, 0.45, 0x88c660], [0.9, 0.85, 0x8fcc66], [3.1, 0.9, 0x7dbb55]];
 const oak = (): Part[] => [
   part(bone([0, 0, 0], [0.1, 3, 0], 0.55, 0.36, 6), 0x7a5236),
   part(egg(2.3, 1.9, 2.2, 8, 4).translate(0, 4.3, 0), 0x5c9c40),
   part(egg(1.5, 1.3, 1.5, 7, 3).translate(1.4, 3.7, 0.7), 0x4d8a38),
   part(egg(1.4, 1.2, 1.4, 7, 3).translate(-0.8, 5.5, 0.5), 0x79b850),
+  part(bone([0.05, 1.9, 0], [1.2, 3.2, 0.6], 0.2, 0.12, 5), 0x7a5236),
+  // Tongues of leaves break the round outline.
+  ...LEAF_CLUMPS.map(([a, up, tone]) => part(plate([[-0.62, 0.3], [0.62, 0.3], [0.5, -0.45], [0.12, -0.2], [-0.2, -0.75], [-0.5, -0.25]], 0.3, 0.12).rotateX(-up * 0.8).rotateY(a).translate(Math.sin(a) * Math.cos(up) * 2.25, 4.3 + Math.sin(up) * 1.85, Math.cos(a) * Math.cos(up) * 2.15), tone)),
 ];
 const boulder = (): Part[] => [
   part(egg(1.1, 0.8, 0.9, 6, 3).translate(0, 0.35, 0), 0x9a958c),
   part(egg(0.55, 0.45, 0.5, 5, 3).translate(0.95, 0.15, 0.35), 0x85807a),
+  part(turned(egg(0.7, 0.5, 0.45, 5, 3), 0.2, 0.6, 0.3).translate(-0.45, 0.55, 0.35), 0xaaa59b),
+  part(egg(0.6, 0.16, 0.5, 6, 3).translate(0.12, 1.08, -0.1), 0x7f9a52),
 ];
-const tuft = (): Part[] => [-0.5, 0, 0.5].map(a => part(turned(plate([[-0.1, 0], [0.1, 0], [0.03, 0.75]], 0.06), 0.15, a * 2, -a).translate(a * 0.25, 0, 0), a ? 0x5f9a3c : 0x79b34a));
+const tuft = (): Part[] => [-0.5, 0, 0.5].flatMap(a => [part(turned(plate([[-0.1, 0], [0.1, 0], [0.03, 0.75]], 0.06), 0.15, a * 2, -a).translate(a * 0.25, 0, 0), a ? 0x5f9a3c : 0x79b34a), part(turned(plate([[-0.08, 0], [0.08, 0], [-0.03, 0.55]], 0.05), -0.45, a * 3 + 0.4, -a * 0.7).translate(a * 0.3, 0, 0.12), 0x8cc058)]);
 
 interface Scatter { model: () => Part[]; count: number; near: number; far: number; size: number; vary: number; seed: number; lined: boolean }
 

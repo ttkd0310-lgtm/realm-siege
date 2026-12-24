@@ -2,7 +2,6 @@
 // are collapsed in order of how little they change the surface (quadric error), across
 // all parts at once, so flat and tiny places give way first and silhouettes last longest.
 import { BufferAttribute, BufferGeometry } from 'three';
-import { mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Part } from './comic/figure.ts';
 
 /**
@@ -31,6 +30,8 @@ const BORDER_WEIGHT = 0.4;
 const MIN_TURN = 0.25;
 /** No part is worn down below this many faces; it would turn into a flat scrap. */
 const MIN_FACES = 10;
+/** How squarely a face of a laid stone must look outward (cosine) to be kept from afar. */
+const OUTER = 0.5;
 
 interface Candidate { cost: number; a: number; b: number; stamp: number; x: number; y: number; z: number }
 
@@ -281,17 +282,64 @@ class Welded {
   }
 
   parts(crease: number): Part[] {
-    const { corner, px, py, pz } = this, points = this.source.map(() => [] as number[]);
-    for (let f = 0; f < this.partOf.length; f++) {
-      if (!this.alive[f]) continue;
-      for (let k = 0; k < 3; k++) { const v = corner[f * 3 + k]; points[this.partOf[f]].push(px[v], py[v], pz[v]); }
+    const own = this.source.map(() => [] as number[]), sharp = Math.cos(crease);
+    for (let f = 0; f < this.partOf.length; f++) if (this.alive[f] && this.outer(f)) own[this.partOf[f]].push(f);
+    return this.source.flatMap((part, i) => own[i].length ? [{ ...part, geo: this.surface(own[i], sharp, part.flush) }] : []);
+  }
+
+  /**
+   * Of a stone or tile laid on a surface only the outer face is kept. From afar the ink line is wider than the
+   * tile is thick, so the ink of its back would come out on top and turn the whole roof black.
+   */
+  private outer(f: number): boolean {
+    const flush = this.source[this.partOf[f]].flush;
+    if (!flush) return true;
+    const { corner, px, py, pz } = this, a = corner[f * 3], b = corner[f * 3 + 1], c = corner[f * 3 + 2];
+    this.faceNormal(f);
+    const [x, y, z] = flush((px[a] + px[b] + px[c]) / 3, (py[a] + py[b] + py[c]) / 3, (pz[a] + pz[b] + pz[c]) / 3);
+    return x * this.nx + y * this.ny + z * this.nz > OUTER;
+  }
+
+  /**
+   * The faces of one part as an indexed mesh. A corner is lit by the faces around it that turn less than
+   * the crease, and corners that end up alike are shared: each one is animated once for three passes.
+   */
+  private surface(faces: ReadonlyArray<number>, sharp: number, flush: Part['flush']): BufferGeometry {
+    const { corner, facesOf, alive, px, py, pz } = this;
+    const flat = new Map<number, [number, number, number]>(), made = new Map<number, number[]>();
+    const pos: number[] = [], nor: number[] = [], index: number[] = [];
+    for (const f of faces) { this.faceNormal(f); flat.set(f, [this.nx, this.ny, this.nz]); }
+    for (const f of faces) {
+      const [fx, fy, fz] = flat.get(f)!;
+      for (let k = 0; k < 3; k++) {
+        const v = corner[f * 3 + k];
+        let x = 0, y = 0, z = 0;
+        if (flush) [x, y, z] = flush(px[v], py[v], pz[v]);
+        else {
+          for (const g of facesOf[v]) {
+            if (!alive[g]) continue;
+            const n = flat.get(g)!;
+            if (g === f || n[0] * fx + n[1] * fy + n[2] * fz > sharp) { x += n[0]; y += n[1]; z += n[2]; }
+          }
+          const l = Math.hypot(x, y, z) || 1;
+          x /= l; y /= l; z /= l;
+        }
+        let shared = made.get(v);
+        if (!shared) made.set(v, shared = []);
+        let id = shared.find(s => Math.abs(nor[s * 3] - x) + Math.abs(nor[s * 3 + 1] - y) + Math.abs(nor[s * 3 + 2] - z) < 1e-3);
+        if (id === undefined) {
+          id = pos.length / 3;
+          shared.push(id);
+          pos.push(px[v], py[v], pz[v]);
+          nor.push(x, y, z);
+        }
+        index.push(id);
+      }
     }
-    return this.source.flatMap((part, i) => {
-      if (points[i].length === 0) return [];
-      const flat = new BufferGeometry();
-      flat.setAttribute('position', new BufferAttribute(new Float32Array(points[i]), 3));
-      // Shared corners matter as much as fewer faces: each one is animated once for three passes.
-      return [{ ...part, geo: mergeVertices(toCreasedNormals(flat, crease), 1e-4) }];
-    });
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+    geo.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
+    geo.setIndex(index);
+    return geo;
   }
 }

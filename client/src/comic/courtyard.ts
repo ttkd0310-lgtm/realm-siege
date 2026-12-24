@@ -188,6 +188,7 @@ const heap = (n: number): Figure => {
     const k = 0.3 + hash(i, n) * 0.45, a = i * 2.4 + n;
     f.add(turned(block(k * 1.5, k, k * 1.1, 0.12), hash(i, n + 1) * 0.6, a, hash(i, n + 2) * 0.5).translate(Math.sin(a) * (0.3 + i * 0.2), k * 0.4, Math.cos(a) * (0.3 + i * 0.17)), i % 2 ? 0x9f968b : 0xb8ad9b);
   }
+  f.add(egg(0.3, 0.1, 0.26, 6, 3).translate(Math.sin(n) * 0.35, 0.62, Math.cos(n) * 0.3), 0x7f9a52);
   return f.add(turned(block(2.1, 0.16, 0.24, 0.2), 0.1, n, 0.22).translate(0.2, 0.5, 0.1), 0x6b4630);
 };
 const beams = (n: number): Figure => {
@@ -198,6 +199,7 @@ const beams = (n: number): Figure => {
 const weeds = (n: number): Figure => {
   const f = new Figure();
   for (let i = 0; i < 6; i++) f.add(turned(plate([[-0.11, 0], [0.11, 0], [0.02, 0.8 + hash(i, n) * 0.4]], 0.06), 0.3, i * 1.05).translate(Math.sin(i * 1.05) * 0.22, 0, Math.cos(i * 1.05) * 0.22), i % 2 ? 0x6b8f3c : 0x86a848);
+  for (const [x, z, h] of [[-0.3, 0.2, 0.5], [0.1, 0.42, 0.62], [-0.1, -0.35, 0.45]] as const) f.add(turned(thorn(0.1, 0.1, 5), Math.PI).translate(x, h + 0.1, z), n % 2 ? 0xffd84f : 0xfff6dc);
   return f.add(egg(0.36, 0.28, 0.32, 6, 3).translate(0.5, 0.1, 0.2), 0x9a958c);
 };
 const stake = (): Figure => new Figure().add(turned(block(0.2, 1.2, 0.2, 0.2), 0.06, 0.3, 0.08).translate(0, 0.6, 0), 0x8a5a34)

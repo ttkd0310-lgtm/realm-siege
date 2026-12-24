@@ -1,6 +1,7 @@
 // Monsters whose bodies are not a person in armour. Same conventions as the troopers.
 import { flap, Figure } from './figure.ts';
 import type { Rig } from './figure.ts';
+import { dressBomber, dressDemon, dressGargoyle, dressGhoul, dressWraith, dressZombie } from './horde-details.ts';
 import { block, bone, cloth, egg, loft, plate, strand, thorn, turned, type V3 } from './sculpt.ts';
 import { shade } from '../creatures/creature-kit.ts';
 
@@ -32,6 +33,7 @@ export function ghoul(): Figure {
   for (const x of [-0.09, -0.03, 0.03, 0.09]) fig.add(turned(thorn(0.02, 0.08, 4), Math.PI).translate(x, 1.06, 0.8), 0xffffff);
   eyes(fig, 0.095, 1.17, 0.78, 0xffd23a);
   fig.add(cloth(0.34, 0.28, 0.3, 2, 0.04, -0.04).translate(0, 0.62, 0.04), 0x6a4038);
+  dressGhoul(fig);
   return fig;
 }
 
@@ -58,6 +60,7 @@ export function zombie(): Figure {
   fig.add(egg(0.045, 0.02, 0.03, 5, 3).translate(0.04, 1.6, 0.3), DARK);
   for (const x of [-0.16, 0, 0.1]) fig.add(turned(thorn(0.03, 0.2, 4), -0.2, 0, x * -2).translate(x, 1.77, 0.04), 0x3a3040);
   fig.add(bone([0.1, 1.3, -0.3], [-0.24, 1.72, -0.42], 0.03, 0.03, 4), 0x7a4e2a).add(turned(block(0.2, 0.16, 0.08), 0, 0, 0.7).translate(-0.28, 1.76, -0.43), 0x8d93a0);
+  dressZombie(fig);
   return fig;
 }
 
@@ -77,6 +80,7 @@ export function wraith(): Figure {
     fig.add(loft([[0, 0.07], [0.06, 0.1], [0.42, 0.17], [0.46, 0.13]], 7).rotateX(Math.PI / 2 + 0.25).translate(s * 0.36, 1.24, 0.02), c, arm);
     for (const dx of [-0.07, 0, 0.07]) fig.add(strand([[s * 0.36 + dx, 1.13, 0.46], [s * 0.36 + dx * 1.5, 1.14, 0.64], [s * 0.36 + dx * 1.6, 1, 0.78]], 0.028, 0.008, 4, 3), light, arm, 1.1);
   }
+  dressWraith(fig);
   return fig;
 }
 
@@ -101,6 +105,7 @@ export function bomber(): Figure {
   fig.add(egg(0.1, 0.1, 0.1, 6, 3).translate(0.18, 2.46, 0.02), 0xffd24a, undefined, 2.4);
   fig.add(egg(0.12, 0.13, 0.04, 6, 3).translate(0, 1.76, 0.47), BONE);
   for (const s of [-1, 1]) fig.add(egg(0.032, 0.036, 0.02, 5, 3).translate(s * 0.045, 1.78, 0.51), DARK);
+  dressBomber(fig);
   return fig;
 }
 
@@ -112,6 +117,7 @@ export function batWing(fig: Figure, s: 1 | -1, at: V3, size: number, skin: numb
   const tip = (x: number, y: number): V3 => [at[0] + x * s * size, at[1] + y * size * Math.cos(0.9), at[2] - y * size * Math.sin(0.9) + 0.01];
   fig.add(bone(tip(0, 0), tip(0.5, 0.42), 0.06 * size, 0.045 * size, 5), spar, rig).add(bone(tip(0.5, 0.42), tip(1.5, 0.34), 0.045 * size, 0.02 * size, 5), spar, rig);
   fig.add(bone(tip(0.5, 0.42), tip(1.02, -0.3), 0.03 * size, 0.012 * size, 4), spar, rig).add(bone(tip(0.5, 0.42), tip(0.5, -0.42), 0.03 * size, 0.012 * size, 4), spar, rig);
+  fig.add(bone(tip(0.5, 0.42), tip(1.28, -0.02), 0.026 * size, 0.012 * size, 4), spar, rig).add(turned(thorn(0.04 * size, 0.2 * size, 4), 0.4, 0, s * -0.3).translate(...tip(0.5, 0.44)), 0xe4dcc4, rig);
 }
 
 /** Living stone: heavy brow, stub muzzle and bat wings. */
@@ -129,6 +135,7 @@ export function gargoyle(): Figure {
     fig.add(bone([s * 0.17, 0.9, -0.24], [s * 0.24, 0.62, -0.08], 0.12, 0.08), c).add(bone([s * 0.24, 0.62, -0.08], [s * 0.24, 0.46, -0.32], 0.075, 0.06), c);
   }
   fig.add(strand([[0, 0.86, -0.4], [0, 0.66, -0.8], [0.1, 0.8, -1.2]], 0.1, 0.02, 5, 5), c).add(turned(thorn(0.1, 0.22, 4), -1).translate(0.1, 0.8, -1.2), d);
+  dressGargoyle(fig);
   return fig;
 }
 
@@ -158,5 +165,6 @@ export function demon(): Figure {
   fig.add(block(0.3, 0.07, 0.1, 0.3).translate(0, 1.85, 0.28), d);
   eyes(fig, 0.09, 1.78, 0.31, 0xffe06a, 0.036);
   fig.add(strand([[0, 0.76, -0.2], [0, 0.5, -0.66], [0.2, 0.72, -1.1]], 0.1, 0.03, 6, 6), c, [0.8, 0, 0.12, 0]).add(turned(plate([[-0.13, 0], [0, -0.05], [0.13, 0], [0, 0.28]], 0.08), -0.7).translate(0.2, 0.72, -1.1), horn);
+  dressDemon(fig);
   return fig;
 }

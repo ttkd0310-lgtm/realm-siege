@@ -1,8 +1,11 @@
 // The stonework of the castle: wall pieces and gates at three levels, corner bastions and the keep.
 // Wall pieces lie along X with their outer face toward +Z, and stand on y = 0.
+import { Matrix4 } from 'three';
 import { KEEP_RADIUS, WALL_HEIGHT } from '../../../shared/game-constants.ts';
 import { Figure, STILL } from './figure.ts';
 import { hash } from './landscape.ts';
+import { coursedStone, facing, tint } from './masonry.ts';
+import { roundStone, tiledRound } from './round-masonry.ts';
 import { block, bone, cloth, egg, loft, plate, strand, thorn, turned } from './sculpt.ts';
 
 export const WALL_THICKNESS = 2.2;
@@ -24,7 +27,7 @@ function studs(fig: Figure, level: number, len: number, low: number, high: numbe
 }
 
 function cracks(fig: Figure, len: number): void {
-  for (const [x, s] of [[-len * 0.22, 1], [len * 0.27, -1]] as const) for (const z of [WALL_THICKNESS / 2, -WALL_THICKNESS / 2]) {
+  for (const [x, s] of [[-len * 0.22, 1], [len * 0.27, -1]] as const) for (const z of [WALL_THICKNESS / 2 + 0.14, -WALL_THICKNESS / 2 - 0.14]) {
     fig.add(strand([[x, WALL_HEIGHT - 0.1, z], [x + s * 0.35, 3.6, z], [x - s * 0.15, 2.7, z], [x + s * 0.3, 1.7, z]], 0.16, 0.03, 4, 6), SOOT);
     fig.add(strand([[x + s * 0.3, 3.5, z], [x + s * 0.95, 3, z]], 0.09, 0.02, 4, 3), SOOT);
   }
@@ -32,11 +35,16 @@ function cracks(fig: Figure, len: number): void {
 
 export function wallPiece(len: number, level: number, worn: boolean): Figure {
   const fig = new Figure(), [main, light, dark] = STONE[level - 1], half = WALL_THICKNESS / 2;
-  fig.add(block(len + 0.04, WALL_HEIGHT, WALL_THICKNESS, 0.02).translate(0, WALL_HEIGHT / 2, 0), main);
+  // Mortar first, then the stones laid over both faces and along the walk.
+  fig.add(block(len + 0.04, WALL_HEIGHT, WALL_THICKNESS, 0.02).translate(0, WALL_HEIGHT / 2, 0), tint(dark, 0.72));
+  const tones = [main, light, tint(dark, 1.08)];
+  coursedStone(fig, len, 0.9, WALL_HEIGHT - 0.36, 6, tones, 3 + level, new Matrix4().makeTranslation(0, 0, half + 0.1));
+  coursedStone(fig, len, 0.9, WALL_HEIGHT - 0.36, 6, tones, 23 + level, new Matrix4().makeRotationY(Math.PI).setPosition(0, 0, -half - 0.1));
+  coursedStone(fig, len, 0.4 - half, half, 2, tones, 43 + level, new Matrix4().makeRotationX(-Math.PI / 2).setPosition(0, WALL_HEIGHT, 0));
   fig.add(block(len + 0.04, 0.9, WALL_THICKNESS + 0.7, 0.12).translate(0, 0.45, 0), dark);
   fig.add(block(len + 0.04, 0.3, WALL_THICKNESS + 0.36, 0.15).translate(0, WALL_HEIGHT - 0.24, 0), level === 3 ? GOLD : light);
-  studs(fig, level, len, 1.4, 4.2, half, 3 + level, 9);
-  studs(fig, level, len, 1.4, 4.2, -half, 13 + level, 7);
+  studs(fig, level, len, 1.4, 4.2, half + 0.12, 3 + level, 4);
+  studs(fig, level, len, 1.4, 4.2, -half - 0.12, 13 + level, 3);
   // Teeth along the outer edge; a battered wall has lost some.
   const teeth = 4;
   for (let i = 0; i < teeth; i++) {
@@ -48,12 +56,12 @@ export function wallPiece(len: number, level: number, worn: boolean): Figure {
   fig.add(block(len + 0.04, 0.34, 0.3, 0.2).translate(0, WALL_HEIGHT + 0.1, half - 0.26), main);
   if (level >= 2) for (const s of [-1, 1]) {
     // Arrow slits, and wooden bracing on the inner face.
-    fig.add(block(0.2, 1.1, 0.1, 0.3).translate(s * len * 0.24, 3, half + 0.02), SOOT);
+    fig.add(block(0.2, 1.1, 0.1, 0.3).translate(s * len * 0.24, 3, half + 0.16), SOOT);
     fig.add(bone([s * len * 0.4, 0.4, -half - 0.5], [s * len * 0.4, 3.6, -half - 0.02], 0.15, 0.15, 5), WOOD);
   }
   if (level === 3) {
-    fig.add(cloth(1.5, 1.4, 2.7, 2, 0.05, 0.04).translate(0, WALL_HEIGHT - 0.4, half + 0.14), 0x3a5fc0);
-    fig.add(plate([[0, 0.42], [0.3, 0], [0, -0.42], [-0.3, 0]], 0.08).translate(0, 3.5, half + 0.27), GOLD);
+    fig.add(cloth(1.5, 1.4, 2.7, 2, 0.05, 0.04).translate(0, WALL_HEIGHT - 0.4, half + 0.26), 0x3a5fc0);
+    fig.add(plate([[0, 0.42], [0.3, 0], [0, -0.42], [-0.3, 0]], 0.08).translate(0, 3.5, half + 0.39), GOLD);
     // The spikes that hurt whoever claws at a level 3 wall.
     for (let i = 0; i < 7; i++) fig.add(turned(thorn(0.13, 0.95, 5), 1.15).translate(((i + 0.5) / 7 - 0.5) * len, 0.75, half + 0.3), IRON);
   }
@@ -64,10 +72,14 @@ export function wallPiece(len: number, level: number, worn: boolean): Figure {
 /** Twin turrets around a banded oak door. */
 export function gatePiece(half: number, level: number, worn: boolean): Figure {
   const fig = new Figure(), [main, light, dark] = STONE[level - 1], t = WALL_THICKNESS / 2, top = 7.1;
-  fig.add(block(half * 2, 1.7, WALL_THICKNESS, 0.06).translate(0, WALL_HEIGHT - 0.35, 0), main);
+  const tones = [main, light, tint(dark, 1.08)], mortar = tint(dark, 0.72);
+  fig.add(block(half * 2 - 1.5, 1.7, WALL_THICKNESS, 0.06).translate(0, WALL_HEIGHT - 0.35, 0), mortar);
+  for (const turn of [0, Math.PI]) coursedStone(fig, half * 2 - 2.6, WALL_HEIGHT - 1.16, WALL_HEIGHT + 0.46, 3, tones, 31 + level + turn, facing(0, Math.cos(turn) * (t + 0.1), turn));
   for (const s of [-1, 1]) {
     const x = s * (half - 0.72);
-    fig.add(loft([[0, 1.36], [0.7, 1.32], [0.9, 1.14], [top - 0.7, 1.1], [top - 0.45, 1.36], [top, 1.38], [top + 0.05, 1.2]], 10).translate(x, 0, 0), main);
+    fig.add(loft([[0, 1.36], [0.7, 1.32], [0.9, 1.14], [top - 0.7, 1.1], [top - 0.45, 1.36], [top, 1.38], [top + 0.05, 1.2]], 10).translate(x, 0, 0), mortar);
+    roundStone(fig, x, 0, 1.14, 1.12, 0.92, top - 0.72, 7, tones, 50 + s + level, 0.9);
+    roundStone(fig, x, 0, 1.36, 1.33, 0.05, 0.72, 1, [dark, main, dark], 60 + s, 1.1);
     fig.add(loft([[top - 0.55, 1.3], [top - 0.5, 1.44], [top - 0.3, 1.44], [top - 0.25, 1.3]], 10).translate(x, 0, 0), level === 3 ? GOLD : light);
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2 + 0.3;
@@ -108,15 +120,13 @@ export function rubblePile(len: number): Figure {
 /** A round bastion with an open top, where a watchtower may be built. */
 export function cornerBastion(): Figure {
   const fig = new Figure(), h = WALL_HEIGHT, r = 3.3;
-  fig.add(loft([[0, r + 0.7], [1, r + 0.6], [1.3, r + 0.15], [h - 0.7, r], [h - 0.3, r + 0.35], [h, r + 0.35], [h + 0.02, r - 0.4]], 14), 0xa9a29a);
+  fig.add(loft([[0, r + 0.7], [1, r + 0.6], [1.3, r + 0.15], [h - 0.7, r], [h - 0.3, r + 0.35], [h, r + 0.35], [h + 0.02, r - 0.4]], 14), 0x7a746d);
+  roundStone(fig, 0, 0, r + 0.15, r, 1.3, h - 0.72, 5, [0xa9a29a, 0xbcb5aa, 0x918a83], 71, 1.35);
+  roundStone(fig, 0, 0, r + 0.7, r + 0.62, 0.05, 1, 2, [0x938c85, 0xa9a29a, 0x827b75], 74, 1.6);
   fig.add(loft([[h - 0.42, r + 0.3], [h - 0.38, r + 0.45], [h - 0.12, r + 0.45], [h - 0.08, r + 0.3]], 14), 0xc2bbb0);
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2 + 0.15;
     fig.add(block(1.15, 1.05, 0.6, 0.15).rotateY(a).translate(Math.sin(a) * r, h + 0.5, Math.cos(a) * r), i % 2 ? 0xb6afa5 : 0xa9a29a);
-  }
-  for (let i = 0; i < 12; i++) {
-    const a = i * 2.4, y = 1.8 + ((i * 0.618) % 1) * 2.2;
-    fig.add(block(0.95, 0.45, 0.2, 0.3).rotateY(a).translate(Math.sin(a) * (r + 0.04), y, Math.cos(a) * (r + 0.04)), i % 3 ? 0xbcb5aa : 0x8d8680);
   }
   return fig;
 }
@@ -127,22 +137,26 @@ const windowAt = (fig: Figure, a: number, r: number, y: number, w: number, h: nu
 };
 /** A witch-hat roof with a flared eave. */
 const spire = (fig: Figure, x: number, y: number, z: number, r: number, h: number, color: number): void => {
-  fig.add(loft([[0, r * 0.9], [0.06, r * 1.18], [0.22, r * 1.16], [h * 0.3, r * 0.72], [h * 0.65, r * 0.34], [h, 0.05]], 12).translate(x, y, z), color);
+  tiledRound(fig, x, y, z, [[0, r * 1.2], [h * 0.3, r * 0.75], [h * 0.65, r * 0.36], [h, 0.06]], color, { rows: r > 2 ? 9 : 6, size: r > 2 ? 0.85 : 0.6 });
   fig.add(egg(r * 0.12 + 0.05, r * 0.14 + 0.06, r * 0.12 + 0.05, 7, 4).translate(x, y + h, z), GOLD);
   fig.add(thorn(0.06, 0.8 + r * 0.2, 5).translate(x, y + h, z), GOLD);
 };
 
 /** The keep: everything the night is about. Tallest thing on the field, warm light in every window. */
 export function keepTower(): Figure {
-  const fig = new Figure(), r = KEEP_RADIUS, stone = 0xe2d9c6, light = 0xf6efdf, dark = 0xb5aa9c, roof = 0x3566cc, half = Math.PI / 4;
-  fig.add(loft([[0, r + 1.1], [0.5, r + 1.1], [0.8, r + 0.75], [1.4, r + 0.7], [1.7, r + 0.2], [8.4, r - 0.1], [8.9, r + 0.6], [9.8, r + 0.65], [9.85, r - 0.2]], 16), stone);
+  const fig = new Figure(), r = KEEP_RADIUS, stone = 0xe2d9c6, light = 0xf6efdf, dark = 0xb5aa9c, roof = 0x3566cc, half = Math.PI / 4, tones = [stone, light, 0xcabfa9], mortar = 0xa89c88;
+  fig.add(loft([[0, r + 1.1], [0.5, r + 1.1], [0.8, r + 0.75], [1.4, r + 0.7], [1.7, r + 0.2], [8.4, r - 0.1], [8.9, r + 0.6], [9.8, r + 0.65], [9.85, r - 0.2]], 16), mortar);
+  roundStone(fig, 0, 0, r + 0.2, r - 0.1, 1.72, 8.35, 9, tones, 81, 1.35);
+  roundStone(fig, 0, 0, r + 1.1, r + 1.1, 0.02, 0.5, 1, [dark, stone, dark], 82, 1.7);
+  roundStone(fig, 0, 0, r + 0.6, r + 0.65, 9.16, 9.8, 1, tones, 83, 1.4);
   fig.add(loft([[8.75, r + 0.55], [8.8, r + 0.8], [9.1, r + 0.8], [9.15, r + 0.55]], 16), GOLD);
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
     fig.add(block(1.15, 1.05, 0.55, 0.16).rotateY(a).translate(Math.sin(a) * (r + 0.4), 10.2, Math.cos(a) * (r + 0.4)), light);
   }
   // Inner tower and its great roof.
-  fig.add(loft([[9.6, 2.7], [13.6, 2.5], [14, 2.95], [14.5, 2.95]], 12), stone);
+  fig.add(loft([[9.6, 2.7], [13.6, 2.5], [14, 2.95], [14.5, 2.95]], 12), mortar);
+  roundStone(fig, 0, 0, 2.68, 2.5, 9.9, 13.6, 5, tones, 84, 1.2);
   fig.add(loft([[13.9, 2.9], [13.95, 3.1], [14.2, 3.1], [14.25, 2.9]], 12), GOLD);
   spire(fig, 0, 14.4, 0, 2.95, 6.4, roof);
   fig.add(turned(cloth(1.7, 1.5, 1.1, 2, 0.06, 0.1), 0, Math.PI / 2, 0).rotateZ(0).translate(0, 23.2, 0.9), 0xd83a34);
@@ -150,7 +164,8 @@ export function keepTower(): Figure {
   for (let i = 0; i < 4; i++) {
     const a = half + (i * Math.PI) / 2, x = Math.sin(a) * (r + 0.35), z = Math.cos(a) * (r + 0.35);
     // Corner turrets hang on corbels above the buttresses.
-    fig.add(loft([[5.4, 0.2], [6.6, 1.05], [7, 1.15], [11.2, 1.1], [11.5, 1.35], [12, 1.35]], 10).translate(x, 0, z), stone);
+    fig.add(loft([[5.4, 0.2], [6.6, 1.05], [7, 1.15], [11.2, 1.1], [11.5, 1.35], [12, 1.35]], 10).translate(x, 0, z), mortar);
+    roundStone(fig, x, z, 1.15, 1.1, 7, 11.2, 6, tones, 90 + i, 0.95);
     fig.add(loft([[11.35, 1.3], [11.4, 1.45], [11.6, 1.45], [11.65, 1.3]], 10).translate(x, 0, z), GOLD);
     spire(fig, x, 11.9, z, 1.35, 3.4, roof);
     windowAt(fig, a, r + 1.42, 8.9, 0.3, 1.1);

@@ -3,6 +3,7 @@ import { cloth, egg, loft, plate, strand } from '../comic/sculpt.ts';
 import { ball, blow, breathe, horn, hull, Kit, limb, rock, shade, spike } from './creature-kit.ts';
 import type { CreatureRig } from './creature-kit.ts';
 import { giantFrame } from './creature-giants.ts';
+import { barbs, mushrooms, SIDES } from './creature-details.ts';
 
 const BONE = 0xf0e6cc;
 
@@ -17,6 +18,11 @@ export function lairOgre(color: number): CreatureRig {
     kit.add(g.body, rock(0.34), stone, [s * 0.76, 0.98, -0.02]);
     kit.add(g.body, rock(0.2), shade(stone, 1.25), [s * 0.92, 1.12, 0.14]);
   }
+  // Stone grown into the hide, moss, cave fungus and small crystals on arms and brow.
+  for (const [x, y, z, k] of [[-0.42, 0.62, 0.36, 0.13], [0.5, 0.5, 0.34, 0.15], [0.46, 0.76, 0.3, 0.1], [-0.56, 0.4, 0.2, 0.11], [0.3, 0.28, 0.62, 0.1]] as const) kit.add(g.body, egg(k, k * 0.85, k * 0.6, 6, 3), stone, [x, y, z], [0, Math.atan2(x, z), 0.4]);
+  for (const s of SIDES) kit.add(g.body, egg(0.26, 0.08, 0.24, 7, 3), 0x6f8f4a, [s * 0.76, 1.29, -0.04]);
+  mushrooms(kit, g.body, [[[-0.7, 1.3, 0.12], 0.2, 0.3], [[-0.84, 1.2, 0], 0.15, 0.6], [[0.82, 1.26, -0.1], 0.18, -0.4]], 0x8ae8d8);
+  for (const [hand, s] of [[g.rightHand, 1], [g.leftHand, -1]] as const) for (const [y, z] of [[0.2, -0.16], [0.36, -0.12]] as const) kit.add(hand, spike(0.07, 0.3), gem, [s * 0.12, y, z], [-1.4, 0, s * -0.4], 0.75);
   // Trophies on a cord across the belly.
   kit.add(g.body, limb(0.05, 0.05, 1.15), 0x3e2a1c, [-0.48, 0.92, 0.32], [0.62, 0.72, 0]);
   for (const [x, y] of [[-0.24, 0.66], [0.1, 0.48]] as const) kit.add(g.body, egg(0.11, 0.13, 0.11, 7, 4), BONE, [x, y, 0.64]);
@@ -49,6 +55,10 @@ export function lairSpider(color: number): CreatureRig {
     kit.add(tail, egg(0.1, 0.05, 0.12, 7, 3), mark, [s * 0.14, 1.13, -0.94], [0, 0, 0], 1.3);
     for (const [y, z, r] of [[0.62, -0.5, 0.2], [0.56, -1.12, 0.22], [0.3, -0.8, 0.17]] as const) kit.add(tail, ball(r), 0xdff2a0, [s * (0.55 + (r - 0.17) * 2), y, z], [0, 0, 0], 0.55);
   }
+  // Bristles, bands of shell and threads of web between the eggs.
+  for (const [x, y, z] of [[0.36, 0.86, -0.42], [0.5, 0.78, -0.84], [0.42, 0.74, -1.3], [0.16, 0.86, -1.42]] as const) for (const s of SIDES) kit.add(tail, spike(0.05, 0.34), 0x17101c, [s * x, y, z], [(z + 0.85) * 0.8, 0, -s * x * 1.4]);
+  for (const [z, w, h, up] of [[-0.42, 0.67, 0.61, 0.18], [-1.28, 0.62, 0.58, 0.24]] as const) kit.add(tail, loft([[-0.05, w * 0.96, h * 0.96], [0, w * 1.05, h * 1.05], [0.05, w * 0.96, h * 0.96]], 12), dark, [0, up, z], [Math.PI / 2, 0, 0]);
+  for (const s of SIDES) kit.add(tail, strand([[s * 0.62, 0.8, -0.46], [s * 0.8, 0.6, -0.8], [s * 0.72, 0.74, -1.12]], 0.02, 0.02, 4, 5), 0xf4f0ff);
   kit.animate(p => { tail.rotation.x = Math.sin(p.time * 1.6) * 0.06 + blow(p, 0, b => b * 0.2); });
   kit.add(body, hull([[-0.45, 0.24, 0.22], [0, 0.42, 0.34, 0.04], [0.4, 0.34, 0.28, 0.02], [0.6, 0.16, 0.16]], 10), dark);
   const head = kit.joint(body, [0, 0.02, 0.58]);
@@ -61,6 +71,7 @@ export function lairSpider(color: number): CreatureRig {
       const hip = kit.joint(body, [s * 0.3, 0.06, 0.36 - i * 0.24]), aim = [1.15, 0.42, -0.4, -1.2][i], out = s * [1.05, 1.5, 1.5, 1.15][i];
       kit.add(hip, strand([[0, 0, 0], [out * 0.45, 0.82, aim * 0.5], [out * 0.95, 0.24, aim * 0.95], [out * 1.2, -0.96, aim * 1.25]], 0.15, 0.03, 6, 9), i % 2 ? shell : dark);
       kit.add(hip, ball(0.13), mark, [out * 0.47, 0.8, aim * 0.52], [0, 0, 0], 0.25);
+      barbs(kit, hip, [[out * 0.7, 0.62, aim * 0.72], [out * 0.92, 0.3, aim * 0.92], [out * 1.06, -0.3, aim * 1.08]], 0.035, BONE, s);
       kit.animate(p => {
         hip.rotation.y = p.moving ? Math.sin(p.time * 7 + i * Math.PI + (s > 0 ? Math.PI : 0)) * 0.22 : 0;
         // The front pair rears up to stab.
@@ -94,6 +105,11 @@ export function lairWraith(color: number): CreatureRig {
     kit.add(arm, ball(0.12), glow, [s * 0.38, -0.36, 0.68], [0, 0, 0], 1.3);
     kit.animate(p => { arm.rotation.x = blow(p, Math.sin(p.time * 1.6 + s) * 0.14, b => -0.9 + b * 0.75); });
   }
+  // Folds, frost along the shoulders, a rope of pearls and shards caught in the train.
+  for (let i = 0; i < 9; i++) { const a = i * 0.698 + 0.35; kit.add(body, strand([[Math.sin(a) * 0.23, 0, Math.cos(a) * 0.2], [Math.sin(a) * 0.39, -0.42, Math.cos(a) * 0.34 - 0.05], [Math.sin(a) * 0.5, -0.9, Math.cos(a) * 0.46 - 0.15]], 0.03, 0.05, 4, 4), i % 2 ? shade(gown, 1.25) : shade(gown, 0.7)); }
+  for (let i = 0; i < 9; i++) { const a = (i - 4) * 0.32; kit.add(body, ball(0.032), 0xffffff, [Math.sin(a) * 0.25, 0.62 - Math.cos(a) * 0.12, 0.08 + Math.cos(a) * 0.14], [0, 0, 0], 0.4); }
+  for (const s of SIDES) for (const [x, y, l, lean] of [[0.24, 0.68, 0.34, 0.35], [0.4, 0.62, 0.42, 0.8]] as const) kit.add(body, spike(0.06, l), 0xbff8ff, [s * x, y, -0.06], [-0.3, 0, -s * lean], 0.5);
+  for (const [x, y] of [[-0.3, -0.2], [0.26, -0.35], [0, -0.55], [-0.16, 0.1], [0.2, 0.05]] as const) kit.add(body, plate([[-0.05, 0], [0, -0.12], [0.05, 0], [0, 0.12]], 0.06), glow, [x, y, -0.42 - (0.5 - y) * 0.12], [0.25, 0, x], 0.9);
   const head = kit.joint(body, [0, 0.96, 0.05]);
   head.scale.setScalar(1.25);
   kit.add(head, loft([[-0.2, 0.09, 0.1, 0, 0.06], [-0.04, 0.17, 0.18, 0, 0.02], [0.14, 0.17, 0.17], [0.25, 0.08, 0.09]], 10), pale);

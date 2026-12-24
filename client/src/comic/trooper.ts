@@ -4,8 +4,9 @@
 import { Figure } from './figure.ts';
 import type { Rig } from './figure.ts';
 import { addArms, type ArmsItem } from './trooper-arms.ts';
+import { dressCape, dressLegs, dressShoulders, dressTrunk } from './trooper-details.ts';
 import { addHead, type Headgear } from './trooper-heads.ts';
-import { block, bone, cloth, egg, loft, moved, plate, strand, thorn, turned } from './sculpt.ts';
+import { block, bone, chip, cloth, egg, loft, plate, strand, thorn, turned } from './sculpt.ts';
 
 export interface Recipe {
   body: 'tunic' | 'plate' | 'mail' | 'bare' | 'robe' | 'gown' | 'bones' | 'stone';
@@ -19,6 +20,8 @@ export interface Recipe {
   hair?: number;
   beard?: number;
   eyes?: number;
+  /** Pointed ears for elves; ears and tusks for orcs. */
+  folk?: 'elf' | 'orc';
   shoulders?: 'none' | 'small' | 'big' | 'fur' | 'spikes' | 'leaves';
   right?: ArmsItem;
   left?: ArmsItem;
@@ -60,6 +63,7 @@ export function trooper(r: Recipe, fig = new Figure()): Figure {
     add(bone([x, HIP, 0], [x * 1.1, 0.36, 0.03], 0.14 * w ** 0.6 * stout, 0.12 * stout), r.body === 'plate' ? metal : legs, step);
     // Tall boots with a heavy toe: the feet are what sells a step from far above.
     add(loft([[0, 0.12 * stout, 0.2, x * 1.1, 0.06], [0.07, 0.14 * stout, 0.21, x * 1.1, 0.06], [0.18, 0.11 * stout, 0.13, x * 1.1, 0.01], [0.38, 0.135 * stout, 0.14, x * 1.1, 0], [0.42, 0.12 * stout, 0.12, x * 1.1, 0]], 7), r.body === 'plate' ? metal : r.body === 'stone' ? r.cloth : 0x5a3a26, step);
+    dressLegs(fig, r, x, s, step, stout);
   }
 
   // Trunk.
@@ -103,10 +107,13 @@ export function trooper(r: Recipe, fig = new Figure()): Figure {
     }
   }
 
+  dressTrunk(fig, r, w);
+
   // Shoulders sit proud of the arms so each side reads as a separate mass.
   const sx = (robed ? 0.27 : bones ? 0.29 : 0.34) * w;
   for (const s of [-1, 1]) {
     const x = s * sx;
+    dressShoulders(fig, r, x, s);
     if (r.shoulders === 'big') {
       add(turned(egg(0.2, 0.15, 0.21, 9, 4), 0, 0, s * -0.25).translate(x * 1.06, 1.33, 0), metal);
       add(turned(egg(0.22, 0.05, 0.23, 9, 3), 0, 0, s * -0.3).translate(x * 1.1, 1.25, 0), r.trim);
@@ -121,7 +128,10 @@ export function trooper(r: Recipe, fig = new Figure()): Figure {
   addHead(fig, r);
   addArms(fig, r, sx, SHOULDER);
 
-  if (r.back === 'cape') add(cloth(0.46 * w, 0.72 * w, 1.02, 3, 0.05, 0.22).translate(0, 1.33, -0.2), r.trim, [1.33, -0.2, 0.1, -0.12]);
+  if (r.back === 'cape') {
+    add(cloth(0.46 * w, 0.72 * w, 1.02, 3, 0.05, 0.22).translate(0, 1.33, -0.2), r.trim, [1.33, -0.2, 0.1, -0.12]);
+    dressCape(fig, r, w);
+  }
   if (r.back === 'quiver') {
     add(turned(loft([[-0.28, 0.07], [-0.24, 0.09], [0.24, 0.1], [0.28, 0.08]], 7), 0, 0, 0.35).translate(-0.05, 1.08, -0.27), 0x6b4226);
     for (const dx of [-0.05, 0.02, 0.08]) add(turned(plate([[-0.05, 0], [0.05, 0], [0.05, 0.16], [0, 0.22], [-0.05, 0.16]], 0.03), 0, 0, 0.35).translate(-0.17 + dx, 1.34 + dx * 0.4, -0.27), r.trim);
@@ -134,7 +144,11 @@ export function trooper(r: Recipe, fig = new Figure()): Figure {
       add(egg(0.035, 0.05, 0.03, 5, 3).translate(s * 0.055, 2.37, -0.15), r.trim, undefined, 1.5);
     }
   }
-  if (r.back === 'pack') add(block(0.34, 0.36, 0.2, 0.3).translate(0, 1.12, -0.28), 0x6b4226);
+  if (r.back === 'pack') {
+    add(block(0.34, 0.36, 0.2, 0.3).translate(0, 1.12, -0.28), 0x6b4226);
+    add(bone([-0.2, 1.36, -0.28], [0.2, 1.36, -0.28], 0.075, 0.075, 6), 0xb89a68);
+    for (const s of [-1, 1]) add(chip(0.05, 0.4, 0.04).translate(s * 0.1, 1.14, -0.4), 0x3a2a24);
+  }
 
   if (lift) for (const part of fig.parts.slice(start)) {
     part.geo.translate(0, lift, 0);

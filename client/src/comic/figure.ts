@@ -8,14 +8,18 @@ export const STILL: Rig = [0, 0, 0, 0];
 /** A wing that beats around a hinge at the given height. */
 export const flap = (hingeY: number, reach: number): Rig => [hingeY, 0, reach, 10];
 
-export interface Part { geo: BufferGeometry; color: Color; glow: number; rig: Rig; bone: number }
+export interface Part { geo: BufferGeometry; color: Color; glow: number; rig: Rig; bone: number;
+  /** For stones and tiles laid on a surface. From afar they lie flush with it and carry no ink of their own. */
+  flush?: Flush }
+/** The way a surface looks at a point on it. */
+export type Flush = (x: number, y: number, z: number) => [number, number, number];
 
 export class Figure {
   readonly parts: Part[] = [];
 
   /** `glow` above 0 makes the part shine by itself: eyes, orbs, runes. */
-  add(geo: BufferGeometry, color: number, rig: Rig = STILL, glow = 0): this {
-    this.parts.push({ geo, color: new Color(color), glow, rig, bone: 0 });
+  add(geo: BufferGeometry, color: number, rig: Rig = STILL, glow = 0, flush?: Flush): this {
+    this.parts.push({ geo, color: new Color(color), glow, rig, bone: 0, flush });
     return this;
   }
 

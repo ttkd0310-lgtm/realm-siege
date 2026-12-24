@@ -69,6 +69,9 @@ function crag(seed: number): Figure {
     for (let i = 0; i < 2; i++) {
       const a = 0.4 + hash(seed, k * 5 + i) * 2.4 - 1.2, t = i ? 0.48 : 0.82, w = i ? 0.74 : 0.5, px = x + Math.sin(a) * r * w, pz = z + Math.cos(a) * r * w, y = h * t;
       fig.add(bone([px, y - 0.4, pz], [px + Math.sin(a) * 1.6, y + 3, pz + 0.6], 0.32, 0.2, 5), 0x5c4030);
+      // A ledge of broken rock juts out under every pine.
+      fig.add(egg(r * 0.24, h * 0.035, r * 0.2, 6, 3).translate(px, y - h * 0.02, pz), tone[(seed + k + 1) % 3]);
+      fig.add(egg(1.5, 0.5, 1.2, 7, 3).translate(px + Math.sin(a) * 2.7, y + 2.7, pz + 1), 0x3f6c3c);
       fig.add(egg(2, 0.7, 1.6, 7, 3).translate(px + Math.sin(a) * 1.8, y + 3.4, pz + 0.6), 0x4a7a45);
       fig.add(egg(1.3, 0.55, 1.1, 7, 3).translate(px + Math.sin(a) * 0.9, y + 4.3, pz + 0.4), 0x588a4e);
     }

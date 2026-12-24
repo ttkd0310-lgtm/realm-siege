@@ -5,8 +5,9 @@ import type { FactionId } from '../../shared/actor-types.ts';
 import { TOWER_SLOTS } from '../../shared/castle-layout.ts';
 import { WALL_HEIGHT } from '../../shared/game-constants.ts';
 import type { BuildingView, MatchView } from '../../shared/protocol.ts';
-import { beastDen, squadHouse, supportBuilding } from './comic/building-models.ts';
+import { beastDen, supportBuilding } from './comic/building-models.ts';
 import type { Part } from './comic/figure.ts';
+import { squadHouse } from './comic/squad-houses.ts';
 import { StaticBatch } from './static-batch.ts';
 import type { Placed } from './static-batch.ts';
 
@@ -17,7 +18,7 @@ function modelOf(b: BuildingView, faction: FactionId): { key: string; make: () =
   const calling = unit.cls === 'ranged' || unit.cls === 'mage' ? unit.cls : 'melee';
   return {
     key: `house:${unit.id}:${faction}:${level}`,
-    make: () => (unit.cls === 'giant' ? beastDen(faction, unit.color, level) : squadHouse(faction, unit.color, calling, level)).parts,
+    make: () => (unit.cls === 'giant' ? beastDen(faction, unit.color, level) : squadHouse(faction, unit.id, unit.color, calling, level)).parts,
   };
 }
 

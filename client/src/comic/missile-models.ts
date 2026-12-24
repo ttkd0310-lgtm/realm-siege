@@ -4,7 +4,7 @@ import type { BufferGeometry } from 'three';
 import type { Missile } from './attack-styles.ts';
 import type { Shape } from './comic-marks.ts';
 import { Figure, fuse, STILL } from './figure.ts';
-import { bone, egg, loft, plate, strand, thorn, turned } from './sculpt.ts';
+import { bone, egg, hoop, loft, plate, strand, thorn, turned } from './sculpt.ts';
 
 export interface MissileLook {
   /** Metres per second, and the longest a flight may take. */ speed: number; longest: number;
@@ -45,16 +45,17 @@ const along = (rings: Parameters<typeof loft>[0], sides = 7): BufferGeometry => 
 
 const DRAW: Record<Missile, (f: Figure) => void> = {
   arrow: f => {
-    f.add(bone([0, 0, -0.7], [0, 0, 0.6], 0.045, 0.045, 5), 0xd8b88a).add(along([[0.5, 0.13], [0.95, 0.01]], 4), 0xe8eef8, STILL, 0.3);
+    f.add(bone([0, 0, -0.7], [0, 0, 0.6], 0.045, 0.045, 5), 0xd8b88a).add(along([[0.5, 0.13], [0.95, 0.01]], 4), 0xe8eef8, STILL, 0.3).add(hoop([0, 0, 0.42], [0, 0, 0.52], 0.075, 5), 0x8a2f26);
     for (const a of [0, 2.1, 4.2]) f.add(plate([[0, 0], [0.18, -0.1], [0.18, -0.36], [0, -0.28]], 0.03).rotateX(Math.PI / 2).translate(0, 0, -0.35).rotateZ(a), 0xf4f0e4);
   },
   bolt: f => { f.add(bone([0, 0, -0.6], [0, 0, 0.6], 0.075, 0.075, 5), 0x7a5232).add(along([[0.5, 0.2], [0.62, 0.17], [1.15, 0.01]], 4), 0xf4f8ff, STILL, 0.5).add(along([[-0.75, 0.16], [-0.5, 0.05]], 4), 0xc23a3a); },
   javelin: f => { f.add(bone([0, 0, -1.2], [0, 0, 0.9], 0.07, 0.07, 6), 0x8a5a34).add(along([[0.8, 0.08], [1.05, 0.2], [1.75, 0.01]], 4), 0xd8dde8, STILL, 0.3).add(egg(0.12, 0.12, 0.22, 6, 3).translate(0, 0, 0.7), 0xd8432a); },
   axe: f => {
-    f.add(bone([0, -0.65, 0], [0, 0.6, 0], 0.07, 0.06, 5), 0x7a5232);
+    f.add(bone([0, -0.65, 0], [0, 0.6, 0], 0.07, 0.06, 5), 0x7a5232).add(egg(0.1, 0.12, 0.1, 6, 3).translate(0, -0.68, 0), 0xd8432a);
+    for (const h of [-0.4, -0.2]) f.add(hoop([0, h, 0], [0, h + 0.1, 0], 0.1, 5), 0x4a2e1c);
     for (const s of [-1, 1]) f.add(turned(plate([[0, 0.22], [0.5, 0.05], [0.58, 0.45], [0.5, 0.85], [0, 0.6]], 0.12), 0, s > 0 ? Math.PI / 2 : -Math.PI / 2), 0xff8a3a, STILL, 0.7);
   },
-  rock: f => { f.add(egg(0.62, 0.55, 0.6, 7, 4), 0x8a7f74).add(egg(0.4, 0.4, 0.36, 6, 3).translate(0.3, 0.22, 0.2), 0xa0958a); },
+  rock: f => { f.add(egg(0.62, 0.55, 0.6, 7, 4), 0x8a7f74).add(egg(0.4, 0.4, 0.36, 6, 3).translate(0.3, 0.22, 0.2), 0xa0958a).add(egg(0.34, 0.3, 0.36, 5, 3).translate(-0.3, -0.18, 0.24), 0x766c62).add(egg(0.3, 0.12, 0.3, 6, 3).translate(-0.1, 0.48, -0.12), 0x7f9a52); },
   fire: f => { f.add(egg(0.36, 0.36, 0.4, 8, 5).translate(0, 0, 0.1), 0xffd64a, STILL, 1.4); for (let i = 0; i < 5; i++) { const a = i * 1.257; f.add(strand([[Math.sin(a) * 0.24, Math.cos(a) * 0.24, 0.15], [Math.sin(a + 0.5) * 0.36, Math.cos(a + 0.5) * 0.36, -0.4], [Math.sin(a + 1) * 0.12, Math.cos(a + 1) * 0.12, -1]], 0.2, 0.02, 5, 4), i % 2 ? 0xff5a1a : 0xff8a22, STILL, 1); } },
   frost: f => { f.add(along([[-0.7, 0.04], [0, 0.26], [1, 0.01]], 5), 0xc8f4ff, STILL, 0.9); for (const a of [0.5, 2.6, 4.7]) f.add(along([[-0.5, 0.02], [-0.1, 0.13], [0.45, 0.01]], 4).translate(Math.sin(a) * 0.28, Math.cos(a) * 0.28, -0.1), 0x6fcaf4, STILL, 0.8); },
   holy: f => { for (const a of [0, Math.PI / 2]) f.add(plate([[0, 0.7], [0.13, 0.13], [0, -0.7], [-0.13, 0.13]], 0.16).rotateZ(a), 0xffe27a, STILL, 1.2); f.add(egg(0.24, 0.24, 0.42, 7, 4), 0xfffbe0, STILL, 1.6); },

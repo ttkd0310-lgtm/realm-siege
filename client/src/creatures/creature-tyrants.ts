@@ -3,6 +3,7 @@ import { cloth, egg, loft, plate, strand } from '../comic/sculpt.ts';
 import { ball, blow, breathe, horn, hull, Kit, limb, rock, shade, spike } from './creature-kit.ts';
 import type { CreatureRig } from './creature-kit.ts';
 import { giantFrame } from './creature-giants.ts';
+import { barbs, chainLinks, runes, SIDES } from './creature-details.ts';
 
 /** A crowned insect dragging a glowing, egg-filled abdomen. */
 export function broodQueen(color: number): CreatureRig {
@@ -17,6 +18,10 @@ export function broodQueen(color: number): CreatureRig {
     kit.add(tail, loft([[-0.05, w * 0.98, 0.2], [0, w, 0.22], [0.16, w * 0.78, 0.2], [0.24, w * 0.3, 0.12]], 11), i % 2 ? shell : color, [0, 0.3 + (i === 1 || i === 2 ? 0.18 : 0), -0.3 - i * 0.42], [-0.1, 0, 0]);
     for (const s of [-1, 1]) kit.add(tail, ball(0.19), 0xf4ff8a, [s * w * 0.92, -0.05, -0.45 - i * 0.36], [0, 0, 0], 0.9);
   }
+  // Veins through the sacs, barbs down the shell and an ovipositor.
+  for (const a of [-1.9, -1.3, 1.3, 1.9]) kit.add(tail, strand([[Math.sin(a) * 0.5, Math.cos(a) * 0.5, -0.25], [Math.sin(a) * 0.74, 0.06 + Math.cos(a) * 0.7, -0.95], [Math.sin(a) * 0.4, 0.08 + Math.cos(a) * 0.38, -1.62]], 0.035, 0.02, 4, 6), 0xa8842e);
+  for (let i = 0; i < 4; i++) for (const s of SIDES) kit.add(tail, spike(0.07, 0.3), bone, [s * 0.26, 0.5 + (i === 1 || i === 2 ? 0.2 : 0), -0.32 - i * 0.42], [-0.7, 0, s * -0.4]);
+  kit.add(tail, horn([[0, 0.1, -1.8], [0, 0.2, -2.1], [0, 0.46, -2.3]], 0.12), dark);
   kit.animate(p => { tail.scale.setScalar(1 + Math.sin(p.time * 2.4) * 0.035); tail.rotation.y = Math.sin(p.time * 1.1) * 0.12; });
   // Thorax rears up like a rider on its own back.
   kit.add(body, hull([[-0.55, 0.3, 0.28], [-0.1, 0.42, 0.4, 0.05], [0.35, 0.36, 0.36, 0.1], [0.6, 0.2, 0.2, 0.18]], 10), shell);
@@ -26,6 +31,8 @@ export function broodQueen(color: number): CreatureRig {
     const z = 0.35 - i * 0.42, hip = kit.joint(body, [s * 0.34, 0.02, z]), out = s * (1.25 + (i === 1 ? 0.15 : 0)), aim = (1 - i) * 0.7;
     kit.add(hip, strand([[0, 0, 0], [out * 0.5, 0.72, aim * 0.5], [out * 0.92, 0.1, aim * 0.9], [out * 1.1, -0.93, aim * 1.1]], 0.16, 0.03, 6, 8), i % 2 ? shell : dark);
     kit.add(hip, spike(0.07, 0.34), bone, [out * 0.5, 0.74, aim * 0.5], [0, 0, -s * 0.5]);
+    barbs(kit, hip, [[out * 0.72, 0.5, aim * 0.7], [out * 0.97, -0.1, aim * 0.95], [out * 1.03, -0.45, aim * 1.02]], 0.04, color, s);
+    kit.add(hip, ball(0.15), color, [out * 0.48, 0.66, aim * 0.48]);
     kit.animate(p => { hip.rotation.y = p.moving ? Math.sin(p.time * 6 + i * 2 + (s > 0 ? Math.PI : 0)) * 0.24 : 0; });
   }
   for (const s of [-1, 1]) {
@@ -39,6 +46,10 @@ export function broodQueen(color: number): CreatureRig {
     kit.add(wing, plate([[0, 0], [0.3, 0.3], [0.46, 1.1], [0.2, 1.6], [-0.08, 0.9]].map(([x, y]) => [x * s, y] as [number, number]), 0.05).rotateX(-1.15), 0xe8d8ff, [0, 0, 0], [0, 0, s * -0.55], 0.25);
     kit.animate(p => { wing.rotation.z = Math.sin(p.time * 26) * 0.12 * s; });
   }
+  // A collar of blades, a jewel in the breastplate and segment lines on the waist.
+  for (let i = 0; i < 7; i++) { const a = Math.PI + (i - 3) * 0.42; kit.add(body, plate([[-0.08, 0], [0.08, 0], [0.05, 0.3], [0, 0.44], [-0.05, 0.3]], 0.06, 0.03), i % 2 ? color : 0xf2c23e, [Math.sin(a) * 0.26, 1.02, 0.44 + Math.cos(a) * 0.24], [-0.6 * Math.cos(a), 0, -0.6 * Math.sin(a)]); }
+  runes(kit, body, [[[0, 0.92, 0.85], 0.12]], 0xff4a7a, 1.4);
+  for (const y of [0.42, 0.54, 0.66]) kit.add(body, loft([[-0.03, 0.25, 0.23], [0, 0.29, 0.26], [0.03, 0.25, 0.23]], 9), dark, [0, y, 0.45]);
   const head = kit.joint(body, [0, 1.3, 0.56]);
   head.scale.setScalar(1.25);
   kit.add(head, hull([[-0.24, 0.12, 0.12, 0.06], [0, 0.24, 0.2, 0.03], [0.22, 0.17, 0.13], [0.34, 0.07, 0.06, -0.03]], 9), shell);
@@ -73,9 +84,17 @@ export function giantKing(color: number): CreatureRig {
     const a = (i / 6) * Math.PI * 2;
     kit.add(g.head, loft([[0, 0.08], [0.2, 0.09], [0.36, 0.01]], 5), gold, [Math.sin(a) * 0.28, 0.38, Math.cos(a) * 0.28]);
   }
-  // The pillar still has its capital.
+  // Jewels in the crown, a chain of office, a hem of fur, rings and a cloak clasp at each shoulder.
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.52; kit.add(g.head, ball(0.05), i % 2 ? 0xe0344a : 0x5ad0ff, [Math.sin(a) * 0.32, 0.34, Math.cos(a) * 0.32], [0, 0, 0], 0.6); }
+  for (const s of SIDES) { chainLinks(kit, g.body, [s * 0.5, 1.08, 0.32], [s * 0.08, 0.84, 0.54], 6, 0.11, gold); kit.add(g.body, ball(0.13, 1), gold, [s * 0.56, 1.04, 0.32]); kit.add(g.head, plate([[0, -0.07], [s * 0.15, 0], [s * 0.13, 0.12], [0, 0.08]], 0.06), hide, [s * 0.28, 0.06, 0]); }
+  for (let i = 0; i < 7; i++) kit.add(g.body, egg(0.19, 0.13, 0.13, 6, 3), i % 2 ? fur : shade(fur, 1.3), [(i - 3) * 0.26, -0.6, -0.8]);
+  runes(kit, g.body, [[[0, 0.3, -0.72], 0.42]], gold, 0.1);
+  for (const x of [-1, 0, 1]) kit.add(g.leftHand, loft([[-0.03, 0.07], [0, 0.085], [0.03, 0.07]], 6), gold, [x * 0.13, -0.05, 0.23], [0, 0, 0]);
+  for (let i = -2; i <= 2; i += 2) kit.add(g.head, loft([[-0.04, 0.05], [0, 0.075], [0.04, 0.05]], 6), gold, [i * 0.08, -0.62 + Math.abs(i) * 0.08, 0.37]);
+  // Fluting and cracks: the pillar still has its capital.
   kit.add(g.rightHand, loft([[-0.5, 0.17], [0, 0.17], [1.3, 0.21], [1.34, 0.34], [1.5, 0.38], [1.62, 0.32], [1.66, 0.42], [1.86, 0.44], [1.9, 0.3]], 9), stone, [0, 0, 0.05], [Math.PI / 2 - 0.1, 0, 0]);
   for (const z of [0.3, 0.75]) kit.add(g.rightHand, loft([[-0.05, 0.2], [-0.03, 0.25], [0.03, 0.25], [0.05, 0.2]], 9), gold, [0, 0.05, z], [Math.PI / 2 - 0.1, 0, 0]);
+  for (let i = 0; i < 8; i++) { const a = i * 0.785; kit.add(g.rightHand, plate([[-0.03, 0], [0.03, 0], [0.035, 0.42], [-0.035, 0.42]], 0.07), shade(stone, 0.7), [Math.sin(a) * 0.2, 0.1 + Math.cos(a) * 0.2, 0.9], [Math.PI / 2 - 0.1, 0, 0]); }
   kit.add(g.leftHand, ball(0.01), color);
   return kit.finish(2.75);
 }

@@ -3,7 +3,8 @@ import { AdditiveBlending, CylinderGeometry, DoubleSide, Group, Mesh, ShaderMate
 import type { BufferGeometry } from 'three';
 import { BODY, INK, SHADE } from './comic-shading.ts';
 import { Figure, fuse, STILL } from './figure.ts';
-import { block, bone, egg, loft, strand, thorn, turned } from './sculpt.ts';
+import { moss } from './scenery-details.ts';
+import { block, bone, chip, egg, loft, plate, strand, thorn, turned } from './sculpt.ts';
 
 const ROCK = [0x77717a, 0x686370, 0x878088], BONE = 0xe9dfc6, RUNE = 0x5ff0dc, WOOD = 0x6b4630, IRON = 0x565d6e, GOLD = 0xffcf45;
 
@@ -33,6 +34,13 @@ function caveRock(): Figure {
   for (const [x, l] of [[-1.7, 1], [-0.9, 1.5], [0.1, 1.1], [0.9, 1.7], [1.7, 0.9]] as const) f.add(turned(thorn(0.3, l, 5), Math.PI).translate(x, 4.4 - Math.abs(x) * 0.25, 0), ROCK[0]);
   for (const [x, l] of [[-2.2, 1.1], [2.2, 1.3], [-1.6, 0.6]] as const) f.add(thorn(0.34, l, 5).translate(x, 0, 0.2), ROCK[0]);
   for (const [x, y, z, r] of [[-3.7, 5.2, -0.4, 0.9], [3.8, 4.8, -0.4, 0.8], [0.6, 6.7, -1.6, 1]] as const) f.add(egg(r, r * 0.3, r * 0.8, 7, 3).translate(x, y, z), 0x5c7a45);
+  // Slabs and cracks on the crags, creepers over the mouth, a beast's skull on the brow and cold crystals.
+  for (const [x, y, z, a, k] of [[-4.3, 2.4, 1.35, -0.25, 1], [-3.6, 3.7, 0.95, 0.1, 0.8], [4.2, 2.1, 1.3, 0.2, 1.1], [3.8, 3.5, 0.85, -0.1, 0.8], [-5.6, 1.4, 0.3, -1.1, 0.9], [5.6, 1.5, 0.2, 1.1, 0.9], [-2.6, 5.4, -0.9, 0.2, 0.9], [2.4, 5.3, -0.9, -0.2, 0.9]] as const) f.add(turned(chip(1.1 * k, 0.75 * k, 0.4), -0.15, a, a * 0.5).translate(x, y, z), ROCK[k > 0.95 ? 1 : 2]);
+  for (const [x, l] of [[-1.9, 1.5], [-1.2, 0.9], [0.5, 1.2], [1.4, 1.9], [2.1, 1.1]] as const) { f.add(strand([[x, 5.7, 0.5], [x + 0.1, 5.1, 0.75], [x - 0.05, 5.4 - l, 0.6]], 0.08, 0.03, 4, 5), 0x4f7a3c); for (const t of [0.4, 0.9]) f.add(plate([[0, -0.2], [0.14, 0], [0, 0.18], [-0.14, 0]], 0.05).translate(x, 5.4 - l * t, 0.74), 0x74a04c); }
+  f.add(egg(0.62, 0.55, 0.5, 8, 4).translate(0, 5.75, 0.5), BONE).add(egg(0.36, 0.3, 0.4, 7, 3).translate(0, 5.4, 0.85), BONE);
+  for (const s of [-1, 1]) f.add(egg(0.15, 0.16, 0.08, 6, 3).translate(s * 0.24, 5.8, 0.93), 0x120d18).add(strand([[s * 0.5, 6, 0.4], [s * 1.2, 6.2, 0.4], [s * 1.5, 6.9, 0.6]], 0.18, 0.03, 5, 5), 0x4a3c34);
+  for (const [x, z, h, a] of [[-5.2, 1.7, 1.3, 0.3], [-4.8, 2, 0.8, -0.4], [5.4, 1.8, 1.1, -0.3], [2.8, 1.1, 0.7, 0.4]] as const) f.add(turned(loft([[-0.1, 0.16], [h * 0.7, 0.2], [h, 0.01]], 5), 0.1, 0, a).translate(x, 0, z), 0x4fe0d0, STILL, 0.7);
+  moss(f, [[-4.6, 0.12, 2.6, 0.9], [4.2, 0.1, 3, 1]], 0x5c7a45);
   for (const [x, z, r] of [[-3.6, 2, 0.6], [3.5, 2.3, 0.7], [4.6, 1.4, 0.4]] as const) f.add(egg(r, r * 0.75, r, 6, 3).translate(x, r * 0.3, z), ROCK[2]);
   return f;
 }
@@ -86,6 +94,11 @@ function songStone(): Figure {
     const a = (i / 6) * Math.PI * 2 + 0.3;
     f.add(egg(0.2, 0.15, 0.17, 6, 3).translate(Math.sin(a) * 0.95, 0.04, Math.cos(a) * 0.95), 0x8f97a4);
   }
+  // Weathered chips, moss and grass at the foot, a band of gold around the middle.
+  for (const [x, y, z, a] of [[-0.36, 0.7, 0.18, -0.8], [0.3, 1.35, 0.16, 0.9], [-0.2, 1.7, -0.16, 2.6], [0.34, 0.5, -0.2, 2]] as const) f.add(turned(chip(0.24, 0.2, 0.09), 0, a, 0.2).translate(x, y, z), 0x9aa2ae);
+  f.add(loft([[0.2, 0.53, 0.37], [0.24, 0.56, 0.4], [0.34, 0.55, 0.39], [0.38, 0.51, 0.35]], 7), 0xc9a04a);
+  moss(f, [[-0.12, 1.98, -0.04, 0.24], [-0.45, 0.08, 0.3, 0.3]]);
+  for (let i = 0; i < 7; i++) f.add(turned(plate([[-0.06, 0], [0.06, 0], [0.02, 0.42]], 0.04), 0.4, i * 0.9).translate(Math.sin(i * 0.9) * 0.66, 0, Math.cos(i * 0.9) * 0.66), i % 2 ? 0x6fa046 : 0x8cc058);
   return f.add(egg(0.75, 0.02, 0.75, 14, 2).translate(0, 0.16, 0), RUNE, STILL, 0.5);
 }
 

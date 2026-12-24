@@ -6,13 +6,21 @@ import type { Color, Material, Scene, WebGLRenderer } from 'three';
 import { CROWD_BODY, CROWD_INK, CROWD_SHADE } from './comic/comic-shading.ts';
 
 const TABLE_WIDTH = 1024;
-/** Per fighter: place and turn, then width, height, phase and stride, then tint and strike, then tilt. */
+/** Per fighter: place and turn, then width, height, phase and stride, then tint and strike, then tilt, strike phase, hurt and suppleness. */
 const TEXELS = 4, FLOATS = TEXELS * 4;
 /** The first two rows of the table say where the fighters of each draw start: bodies and ink, then shadows. */
 const HEADER_ROWS = 2;
 const LAYOUT = { position: 3, normal: 3, color: 3, glow: 1, rig: 4 } as const;
 type Attribute = keyof typeof LAYOUT;
 const ATTRIBUTES = Object.keys(LAYOUT) as Attribute[];
+
+/** How one fighter is drawn this frame. */
+export interface Placement {
+  x: number; y: number; z: number; facing: number; pitch: number; wide: number; tall: number;
+  /** Walk phase, how much of it shows, strike phase, how much of that shows. */
+  phase: number; stride: number; blow: number; strike: number;
+  /** Thrown back by a hit, 0 to 1. */ flinch: number; supple: number; tint: Color;
+}
 
 /** One model at one detail level, and the fighters that wear it this frame. */
 interface Shape { first: number; corners: number; bodies: Float32Array; used: number }
@@ -111,17 +119,17 @@ export class CrowdPool {
     for (const kind of this.kinds) for (const shape of kind) shape.used = 0;
   }
 
-  place(kind: Kind, level: number, x: number, y: number, z: number, facing: number, pitch: number, wide: number, tall: number, phase: number, stride: number, strike: number, tint: Color): void {
+  place(kind: Kind, level: number, p: Readonly<Placement>): void {
     let shape = kind[Math.min(level, kind.length - 1)];
     // A lighter copy still waiting to be sent is no reason to send everything now.
     if (shape.first >= this.sent) shape = kind[0];
     const at = shape.used++ * FLOATS;
     if (at >= shape.bodies.length) shape.bodies = doubled(shape.bodies, new Float32Array(shape.bodies.length * 2));
     const b = shape.bodies;
-    b[at] = x; b[at + 1] = y; b[at + 2] = z; b[at + 3] = facing;
-    b[at + 4] = wide; b[at + 5] = tall; b[at + 6] = phase; b[at + 7] = stride;
-    b[at + 8] = tint.r; b[at + 9] = tint.g; b[at + 10] = tint.b; b[at + 11] = strike;
-    b[at + 12] = pitch;
+    b[at] = p.x; b[at + 1] = p.y; b[at + 2] = p.z; b[at + 3] = p.facing;
+    b[at + 4] = p.wide; b[at + 5] = p.tall; b[at + 6] = p.phase; b[at + 7] = p.stride;
+    b[at + 8] = p.tint.r; b[at + 9] = p.tint.g; b[at + 10] = p.tint.b; b[at + 11] = p.strike;
+    b[at + 12] = p.pitch; b[at + 13] = p.blow; b[at + 14] = p.flinch; b[at + 15] = p.supple;
   }
 
   /** Packs this frame's fighters into the table, those of one kind side by side. */
@@ -187,18 +195,18 @@ export class CrowdPool {
       const listed = renderer.extensions.has('WEBGL_multi_draw');
       shader.uniforms.uFighters = this.table;
       shader.vertexShader = shader.vertexShader
-        .replace('attribute vec3 act;', `
+        .replace('attribute vec3 act; attribute vec4 mood;', `
 #define USE_INSTANCING
 uniform highp sampler2D uFighters;
 ${listed ? '#define DRAW gl_DrawID' : 'uniform int uDraw;\n#define DRAW uDraw'}
-mat4 instanceMatrix; vec3 act; vec3 fighterTint;
+mat4 instanceMatrix; vec3 act; vec4 mood; vec3 fighterTint;
 vec4 fighterTexel(int i) { return texelFetch(uFighters, ivec2(i % ${TABLE_WIDTH}, i / ${TABLE_WIDTH} + ${HEADER_ROWS}), 0); }
 void readFighter() {
   int i = (int(texelFetch(uFighters, ivec2(DRAW, ${header}), 0).x + .5) + gl_InstanceID) * ${TEXELS};
-  vec4 spot = fighterTexel(i), size = fighterTexel(i + 1), look = fighterTexel(i + 2);
-  float pitch = fighterTexel(i + 3).x, c = cos(spot.w), s = sin(spot.w), cp = cos(pitch), sp = sin(pitch);
+  vec4 spot = fighterTexel(i), size = fighterTexel(i + 1), look = fighterTexel(i + 2), more = fighterTexel(i + 3);
+  float pitch = more.x, c = cos(spot.w), s = sin(spot.w), cp = cos(pitch), sp = sin(pitch);
   instanceMatrix = mat4(vec4(c, 0., -s, 0.) * size.x, vec4(s * sp, cp, c * sp, 0.) * size.y, vec4(s * cp, -sp, c * cp, 0.) * size.x, vec4(spot.xyz, 1.));
-  act = vec3(size.zw, look.w); fighterTint = look.rgb;
+  act = vec3(size.zw, look.w); mood = vec4(more.yzw, 0.); fighterTint = look.rgb;
 }`)
         .replace('void main() {', 'void main() {\n  readFighter();')
         .replace('vGlow = glow;', 'vGlow = glow; vColor.rgb *= fighterTint;');

@@ -10,15 +10,17 @@ import { packRank, rankScale } from '../../shared/ages.ts';
 import { TICK_SECONDS, SNAPSHOT_EVERY_TICKS, WALL_HEIGHT } from '../../shared/game-constants.ts';
 import { FLAG_AIRBORNE, FLAG_ATTACKING, FLAG_BUFFED, FLAG_ON_WALL, FLAG_STUNNED, OWNER_NONE } from '../../shared/snapshot-codec.ts';
 import { strikePose } from './attack-poses.ts';
+import { carriage, collectFallen, eachFallen, remember, suppleness, tickBodies } from './body-motion.ts';
 import { castPose } from './cast-poses.ts';
 import { comic } from './comic/comic-shading.ts';
 import { lighterCrowd } from './comic/figure.ts';
 import { troopGeometry } from './comic/troop-catalog.ts';
-import { CrowdPool, type Kind } from './crowd-pool.ts';
+import { CrowdPool, type Kind, type Placement } from './crowd-pool.ts';
 import { CreatureRenderer } from './creatures/creature-renderer.ts';
 import { footing, tickFooting } from './footing.ts';
 import type { GameState } from './game-state.ts';
 import { LOD_LEVELS, pickLod } from './geometry-lod.ts';
+import { motion } from './motion.ts';
 
 const BAR_CAPACITY = 900;
 const SNAPSHOT_MS = TICK_SECONDS * SNAPSHOT_EVERY_TICKS * 1000;
@@ -30,7 +32,9 @@ export const VISUAL_SCALE = 1.5;
 const WHITE = new Color(1, 1, 1);
 const SLOW_TINT = new Color(0x6fb7ff), POISON_TINT = new Color(0x7dd957), GOLD_TINT = new Color(0xffe27a), STUN_TINT = new Color(0x777788);
 /** Brighter than white: a body lights up from the skill it is throwing. */
-const FLARE = new Color(1.7, 1.55, 1.15);
+const FLARE = new Color(1.7, 1.55, 1.15), HURT = new Color(2.1, 1.7, 1.6), ASH = new Color(0.35, 0.33, 0.4);
+/** Added to the id of a dead beast, past any id the server gives out. */
+const DEAD = 100000;
 
 /** Sends only the instances in use to the GPU instead of the whole buffer. */
 function uploadRange(attr: BufferAttribute, count: number): void {
@@ -56,6 +60,7 @@ export class UnitRenderer {
   private c = new Color();
   private barQ = new Quaternion();
   private time = 0;
+  private spot: Placement = { x: 0, y: 0, z: 0, facing: 0, pitch: 0, wide: 1, tall: 1, phase: 0, stride: 0, blow: 0, strike: 0, flinch: 0, supple: 1, tint: this.c };
   private creatures: CreatureRenderer;
   /** Kinds whose models are not all built yet; the lobby builds one kind per frame. */
   private waiting: ActorDef[];
@@ -106,9 +111,28 @@ export class UnitRenderer {
     this.barQ.copy(q);
   }
 
+  private drawFallen(): void {
+    eachFallen((f, pose) => {
+      const { x, z, facing, scale, level } = f.look;
+      if (this.creatures.handles(f.def)) {
+        const pixels = scale * this.pixelsAtOne / Math.max(1, Math.hypot(x - this.eye.x, pose.y - this.eye.y, z - this.eye.z));
+        this.creatures.place(DEAD + f.id, f.def, x, pose.y, z, facing, scale, this.time - f.age, false, false, false, pixels, undefined, pose.pitch * 0.9, pose.wide, pose.tall);
+        return;
+      }
+      const s = this.spot;
+      s.x = x; s.y = pose.y; s.z = z; s.facing = facing; s.pitch = pose.pitch;
+      s.wide = scale * pose.wide; s.tall = scale * pose.tall;
+      // Limbs hang where the last step and the last blow left them.
+      s.phase = f.step; s.stride = 0.5; s.blow = 0; s.strike = 0; s.flinch = 0.8; s.supple = suppleness(f.def.id) * 0.6;
+      this.c.copy(WHITE).lerp(ASH, Math.max(0, 1 - pose.dim));
+      this.pool.place(this.kindOf(f.def), Math.max(1, level), s);
+    });
+  }
+
   update(state: GameState, dt: number): void {
     this.time += dt;
     tickFooting(dt);
+    tickBodies(dt);
     const standing = (id: number): boolean => (state.view?.structureHp[id] ?? 1) > 0;
     comic.time.value = this.time;
     if (this.waiting.length) {
@@ -131,16 +155,17 @@ export class UnitRenderer {
       const moving = Math.abs(e.x - t.prevX) + Math.abs(e.z - t.prevZ) > 0.02;
       const airborne = (e.flags & FLAG_AIRBORNE) !== 0;
       const attacking = (e.flags & FLAG_ATTACKING) !== 0;
-      const phase = this.time * (airborne ? 3 : 11) + e.id;
-      let y = airborne ? FLY_HEIGHT + Math.sin(phase) * 0.5 : (e.flags & FLAG_ON_WALL) ? WALL_HEIGHT : 0;
-      if (!airborne && moving) y += Math.abs(Math.sin(phase)) * 0.14 * def.scale;
+      const scale = def.scale * VISUAL_SCALE * rankScale(def.cls, packRank(e.level, e.rank));
+      const body = carriage(t, def, scale, moving && !airborne, dt);
+      let y = airborne ? FLY_HEIGHT + Math.sin(this.time * 3 + e.id) * 0.5 : (e.flags & FLAG_ON_WALL) ? WALL_HEIGHT : 0;
+      // Highest as one leg passes the other.
+      if (kind && !airborne) y += Math.abs(Math.cos(body.step)) * 0.12 * def.scale * body.gait;
 
       let face = e.facing - t.prevFacing;
       if (face > Math.PI) face -= Math.PI * 2; else if (face < -Math.PI) face += Math.PI * 2;
       // Moves the fighter as well, so it has to come before anything that uses its place.
       const foot = footing(t, def.behavior === 'climber' && !airborne, y, t.prevFacing + face * Math.min(1, alpha), dt, standing), { facing, pitch } = foot;
       t.y = y = foot.y;
-      const scale = def.scale * VISUAL_SCALE * rankScale(def.cls, packRank(e.level, e.rank));
       const cast = castPose(e.id), blow = cast ? null : strikePose(e.id);
       if (cast) t.y = y += cast.lift * scale;
       const pixels = scale * this.pixelsAtOne / Math.max(1, Math.hypot(t.x - this.eye.x, y - this.eye.y, t.z - this.eye.z));
@@ -156,10 +181,19 @@ export class UnitRenderer {
         else if (e.status & 3) this.c.lerp(SLOW_TINT, 0.7);
         else if (e.status & 4) this.c.lerp(POISON_TINT, 0.6);
         if (cast) this.c.lerp(FLARE, cast.flare);
-        this.pool.place(kind, level, t.x + Math.sin(facing) * lunge, y, t.z + Math.cos(facing) * lunge, facing, pitch, cast ? scale * cast.wide : scale, cast ? scale * cast.tall : scale,
-          airborne ? this.time * 7 + e.id : cast ? cast.swing : blow ? blow.swing : phase, moving && !cast && !blow ? 1 : 0, cast ? 1.3 : blow ? 1.25 : 0, this.c);
+        else if (motion.on && body.flinch > 0) this.c.lerp(HURT, body.flinch * 0.45);
+        const s = this.spot;
+        s.x = t.x + Math.sin(facing) * lunge; s.y = y; s.z = t.z + Math.cos(facing) * lunge;
+        s.facing = facing; s.pitch = pitch;
+        s.wide = cast ? scale * cast.wide : scale; s.tall = cast ? scale * cast.tall : scale;
+        s.phase = airborne ? this.time * 7 + e.id : body.step; s.stride = body.gait;
+        s.blow = cast ? cast.swing : blow ? blow.swing : 0; s.strike = cast ? 1.3 : blow ? 1.25 : 0;
+        s.flinch = body.flinch; s.supple = suppleness(def.id);
+        this.pool.place(kind, level, s);
+        remember(e.id, t.x, y, t.z, facing, scale, level);
       } else {
-        top = this.creatures.place(e.id, def, t.x, y, t.z, facing, scale * (cast?.tall ?? 1), this.time, moving, attacking || !!cast, airborne, pixels) + 0.2;
+        top = this.creatures.place(e.id, def, t.x, y, t.z, facing, scale * (cast?.tall ?? 1), this.time, moving, attacking || !!cast, airborne, pixels, body) + 0.2;
+        remember(e.id, t.x, y, t.z, facing, scale, 0);
       }
 
       if (barCount < BAR_CAPACITY && (e.hp < 250 || def.hp >= 10000)) {
@@ -176,6 +210,9 @@ export class UnitRenderer {
       }
     }
 
+    // Whoever is gone in the middle of a night was killed; by day houses are sold and guests leave.
+    collectFallen(state.view?.phase === 'night', f => this.creatures.rename(f.id, DEAD + f.id));
+    this.drawFallen();
     this.creatures.endFrame();
     this.pool.upload();
     for (const mesh of [this.barBacks, this.bars]) {

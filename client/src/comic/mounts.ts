@@ -1,6 +1,7 @@
 // Riding animals. Each adds itself to a figure and returns how high its rider sits.
 import type { Figure, Rig } from './figure.ts';
-import { bone, cloth, egg, loft, plate, strand, thorn, turned } from './sculpt.ts';
+import { shade } from '../creatures/creature-kit.ts';
+import { bone, chip, cloth, egg, hoop, loft, plate, strand, thorn, turned } from './sculpt.ts';
 
 const lying = (g: ReturnType<typeof loft>): ReturnType<typeof loft> => g.rotateX(Math.PI / 2);
 
@@ -11,6 +12,8 @@ function legs(fig: Figure, color: number, foot: number, hip: number, reach: numb
     fig.add(bone([x, hip, z], [x, hip * 0.5, z + (f > 0 ? 0.06 : -0.08)], thick * 1.35, thick * 0.8), color, rig);
     fig.add(bone([x, hip * 0.5, z + (f > 0 ? 0.06 : -0.08)], [x, 0.12, z], thick * 0.75, thick * 0.65), color, rig);
     fig.add(loft([[0, thick * 1.35], [0.12, thick * 1.05], [0.15, thick * 0.7]], 7).translate(x, 0, z + 0.03), foot, rig);
+    // Hair over the hoof or paw.
+    for (const a of [-0.9, 0.9, 2.6]) fig.add(turned(plate([[-thick * 0.7, 0.08], [thick * 0.7, 0.08], [0, -0.1]], 0.03, 0.02), -0.25, a).translate(x + Math.sin(a) * thick * 0.95, 0.19, z + Math.cos(a) * thick * 0.95), shade(color, 0.82), rig);
   }
 }
 
@@ -30,6 +33,19 @@ export function horse(fig: Figure, coat: number, cloth1: number): number {
   for (const s of [-1, 1]) fig.add(turned(cloth(1, 1.12, 0.66, 2, 0.04, -0.04), 0, s * Math.PI / 2).translate(s * 0.29, 1.22, -0.08), cloth1, [1.2, 0, 0.08 * s, 0]);
   fig.add(turned(plate([[-0.09, 0.12], [0.09, 0.12], [0.07, -0.26], [0, -0.34], [-0.07, -0.26]], 0.05, 0.04), -0.95).translate(0, 1.72, 1.12), 0xe6b93f);
   fig.add(egg(0.22, 0.08, 0.26, 8, 3).translate(0, 1.27, -0.04), 0x6b4226);
+  // Saddle, bridle, reins and stirrups; a gilt hem with tassels on the caparison.
+  const leather = 0x4a2e1c, gold = 0xe6b93f;
+  for (const z of [0.2, -0.27]) fig.add(turned(chip(0.3, 0.13, 0.06), z > 0 ? -0.3 : 0.3).translate(0, 1.36, z), leather);
+  for (const [a, b, r] of [[0.02, 0.07, 0.165], [0.28, 0.33, 0.128]] as const) fig.add(hoop([0, 1.7 - a * 0.523, 0.92 + a * 0.852], [0, 1.7 - b * 0.523, 0.92 + b * 0.852], r, 8), leather);
+  fig.add(lying(loft([[0.4, 0.302, 0.325], [0.48, 0.292, 0.312]], 9)).translate(0, 1, 0), leather).add(egg(0.07, 0.07, 0.04, 6, 3).translate(0, 1.02, 0.74), gold);
+  for (const s of [-1, 1]) {
+    fig.add(strand([[s * 0.12, 1.53, 1.18], [s * 0.2, 1.4, 0.75], [s * 0.1, 1.44, 0.26]], 0.02, 0.02, 4, 5), leather);
+    fig.add(egg(0.035, 0.04, 0.04, 5, 3).translate(s * 0.13, 1.53, 1.18), gold);
+    fig.add(turned(cloth(1.1, 1.14, 0.09, 2, 0.04, -0.01), 0, s * Math.PI / 2).translate(s * 0.29, 0.66, -0.08), gold, [1.2, 0, 0.08 * s, 0]);
+    for (const z of [-0.5, -0.08, 0.34]) fig.add(plate([[-0.04, 0], [0.04, 0], [0.02, -0.12], [-0.02, -0.12]], 0.05).translate(s * 0.29, 0.57, z), gold, [1.2, 0, 0.08 * s, 0]);
+    fig.add(turned(plate([[-0.12, 0], [0, -0.14], [0.12, 0], [0, 0.14]], 0.04), 0, s * Math.PI / 2).translate(s * 0.33, 0.95, -0.42), gold, [1.2, 0, 0.08 * s, 0]);
+    fig.add(plate([[-0.03, 0.1], [0.03, 0.1], [0, -0.14]], 0.05).translate(s * 0.03, 1.74, 1.02), mane);
+  }
   return 0.62;
 }
 
@@ -48,5 +64,18 @@ export function wolf(fig: Figure, coat: number, saddle = true): number {
   }
   fig.add(strand([[0, 0.9, -0.72], [0, 1, -1.05], [0, 0.86, -1.4]], 0.13, 0.03, 6, 5), coat, [0.9, -0.7, 0.25, 0]);
   if (saddle) fig.add(egg(0.2, 0.07, 0.24, 8, 3).translate(0, 1.04, -0.04), 0x8a2f26);
+  // Rough fur on haunch, brisket and tail, toes, and a harness when it is ridden.
+  for (const s of [-1, 1]) {
+    for (const [y, z, k] of [[0.86, -0.5, 0.17], [0.74, -0.3, 0.13], [0.72, 0.3, 0.15], [0.86, 0.14, 0.13]] as const) fig.add(turned(plate([[-k * 0.6, k], [k * 0.6, k], [0, -k * 1.3]], 0.06, 0.03), 0.9, s * 1.9).translate(s * 0.25, y, z), shade(coat, 0.8));
+    fig.add(turned(plate([[-0.06, 0.08], [0.06, 0.08], [0, -0.2]], 0.05, 0.03), 0.6, s * 1.5).translate(s * 0.2, 0.96, 0.84), pale);
+    fig.add(turned(chip(0.1, 0.035, 0.05), 0.2, 0, s * 0.4).translate(s * 0.1, 1.12, 1.04), dark);
+    for (const f of [-1, 1]) for (const k of [-0.05, 0.05]) fig.add(turned(thorn(0.028, 0.11, 4), 1.7).translate(s * 0.2 + k, 0.04, f * 0.46 + 0.12), 0xe4dcc4, [0.66, f * 0.46, s * f * 0.75, 0]);
+  }
+  for (const [y, z] of [[0.98, -0.98], [0.92, -1.2]] as const) fig.add(turned(plate([[-0.1, 0], [0.1, 0], [0, 0.26]], 0.07, 0.03), -2.1).translate(0, y + 0.05, z), dark, [0.9, -0.7, 0.25, 0]);
+  if (saddle) {
+    fig.add(lying(loft([[0.3, 0.32, 0.33], [0.38, 0.325, 0.34]], 9)).translate(0, 0.82, 0), 0x4a2e1c).add(lying(loft([[-0.22, 0.25, 0.24], [-0.14, 0.25, 0.24]], 9)).translate(0, 0.82, 0), 0x4a2e1c);
+    for (const s of [-1, 1]) { fig.add(plate([[-0.03, 0], [0.03, 0], [0, -0.13]], 0.05).translate(s * 0.12, 0.62, 0.68), 0xf0e6cc); fig.add(strand([[s * 0.09, 0.96, 1.16], [s * 0.24, 1.08, 0.7], [s * 0.1, 1.16, 0.2]], 0.02, 0.02, 4, 5), 0x4a2e1c); }
+    fig.add(turned(chip(0.3, 0.1, 0.05), -0.3).translate(0, 1.12, 0.18), 0x4a2e1c);
+  }
   return 0.38;
 }
