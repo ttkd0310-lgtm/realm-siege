@@ -1,0 +1,79 @@
+// Shots that really fly: they hit whatever stands in their way, so they can miss.
+import { round1 } from './damage.ts';
+import type { Entity } from './sim-types.ts';
+import type { World } from './world.ts';
+
+/** Widest body a bolt has to look for beside its path. */
+const BODY = 3;
+
+export interface Bolt {
+  id: number;
+  x: number;
+  z: number;
+  dx: number;
+  dz: number;
+  speed: number;
+  left: number;
+  length: number;
+  width: number;
+  pierce: boolean;
+  /** Still has its way back ahead of it. */
+  back: boolean;
+  source: Entity;
+  seen: Set<Entity>;
+  strike: (o: Entity) => void;
+  /** Goes off once, at the first body or, for a shot that does not pierce, where it ends. */
+  land: ((x: number, z: number) => void) | null;
+}
+
+let nextId = 1;
+
+export function addBolt(world: World, fx: string, bolt: Omit<Bolt, 'id' | 'seen' | 'left'>): void {
+  const b: Bolt = { ...bolt, id: nextId = (nextId % 60000) + 1, seen: new Set(), left: bolt.length };
+  world.bolts.push(b);
+  announce(world, fx, b);
+}
+
+function announce(world: World, fx: string, b: Bolt): void {
+  world.emit(['b', b.id, fx, round1(b.x), round1(b.z), Math.round(b.dx * 1000) / 1000, Math.round(b.dz * 1000) / 1000, round1(b.left), b.speed, round1(b.width), b.back ? 1 : 0]);
+}
+
+export function tickBolts(world: World, dt: number): void {
+  if (world.bolts.length === 0) return;
+  for (const b of world.bolts) {
+    const step = Math.min(b.left, b.speed * dt);
+    const fromX = b.x, fromZ = b.z;
+    const met: Array<{ o: Entity; at: number }> = [];
+    world.hash.forEachNear(fromX + b.dx * step / 2, fromZ + b.dz * step / 2, step / 2 + b.width + BODY, o => {
+      if (o.team === b.source.team || b.seen.has(o)) return;
+      const rx = o.x - fromX, rz = o.z - fromZ;
+      const at = Math.max(0, Math.min(step, rx * b.dx + rz * b.dz));
+      if (Math.hypot(rx - b.dx * at, rz - b.dz * at) <= b.width + o.radius) met.push({ o, at });
+    });
+    met.sort((p, q) => p.at - q.at);
+    for (const { o, at } of met) {
+      b.seen.add(o);
+      b.strike(o);
+      const land = b.land;
+      b.land = null;
+      land?.(fromX + b.dx * at, fromZ + b.dz * at);
+      if (!b.pierce) { b.left = 0; world.emit(['x', b.id]); break; }
+    }
+    if (b.left <= 0) continue;
+    b.x += b.dx * step;
+    b.z += b.dz * step;
+    b.left -= step;
+    if (b.left > 0.01) continue;
+    b.left = 0;
+    if (!b.pierce) b.land?.(b.x, b.z);
+    else if (b.back) {
+      // Flies home to where it was thrown and strikes everything a second time.
+      b.back = false;
+      b.dx = -b.dx;
+      b.dz = -b.dz;
+      b.left = b.length;
+      b.seen.clear();
+    }
+  }
+  world.bolts = world.bolts.filter(b => b.left > 0);
+}

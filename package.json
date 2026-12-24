@@ -1,0 +1,29 @@
+{
+  "name": "realm-siege",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Co-op castle defense for friends: several factions hold one castle against the horde.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "bundle": "node scripts/bundle-client.ts",
+    "start": "node server/main.ts",
+    "dev": "node scripts/bundle-client.ts --dev && node server/main.ts",
+    "play": "node scripts/bundle-client.ts && node server/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "three": "0.187.0",
+    "ws": "8.22.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/three": "0.187.0",
+    "@types/ws": "^8.18.0",
+    "esbuild": "0.25.12",
+    "typescript": "5.9.3"
+  }
+}

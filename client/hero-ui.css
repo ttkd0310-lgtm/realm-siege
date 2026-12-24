@@ -1,0 +1,98 @@
+/* The hero plate in the dock and the upgrade sheet. Colours and shared pieces come from style.css. */
+#hero-plate { padding: 8px 9px; cursor: pointer; }
+#hero-plate:hover { filter: brightness(1.1); }
+.hero-line { display: flex; gap: 10px; align-items: center; }
+.hero-face { position: relative; flex: none; }
+.hero-face .pic { display: block; width: 72px; height: 72px; border: 2.5px solid var(--ink); border-radius: 12px; background-color: #6d5a94; }
+.hero-line.fallen .pic { filter: grayscale(1) brightness(.55); }
+.hero-level { position: absolute; left: -7px; bottom: -7px; min-width: 28px; padding: 0 4px; border: 2.5px solid var(--ink); border-radius: 9px; background: var(--gold); color: #2a1503; font-family: var(--head); font-size: 15px; line-height: 20px; text-align: center; }
+.hero-bars { flex: 1; min-width: 0; line-height: 1.2; }
+.hero-bars b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hero-bars small { font-size: 11.5px; }
+.hero-bars .bar { margin-top: 4px; }
+.xpline { height: 6px; margin-top: 3px; border: 1.5px solid var(--ink); border-radius: 4px; background: #120c18; overflow: hidden; }
+.xpline i { display: block; height: 100%; background: var(--gold); transition: width .3s; }
+.hero-side { display: flex; flex-direction: column; gap: 5px; }
+.hero-side span { display: block; width: 44px; padding: 2px 0 1px; border: 2px solid var(--ink); border-radius: 8px; background: var(--bg-lift); text-align: center; line-height: 1; }
+.hero-side .ico { width: 19px; height: 19px; display: block; margin: 0 auto 1px; }
+.hero-side small { font-size: 10px; font-weight: 700; }
+.hero-side .wait { opacity: .5; }
+.hero-side .ready { background: #6a4fd0; animation: pulse 1.4s ease-in-out infinite; }
+#hero-sheet { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(920px, 95vw); max-height: 92vh; overflow-y: auto; padding: 16px 22px; z-index: 18; scrollbar-width: thin; scrollbar-color: #6d5a94 transparent; }
+#hero-sheet .hero-big { width: 92px; height: 92px; border: 3px solid var(--ink); border-radius: 14px; background-color: #6d5a94; }
+#hero-sheet .grow { flex: 1; }
+/* The kit on the skill bar: passive, four skills with their ranks, energy underneath. */
+.hero-kit { display: flex; flex-direction: column; align-items: center; gap: 5px; pointer-events: auto; }
+.kit-row { display: flex; align-items: flex-end; gap: 9px; }
+.hero-slot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.hero-slot .aimed.heroic { margin-top: 0; }
+.hero-slot .ultimate { width: 76px !important; height: 76px !important; }
+.hero-slot .pips i { width: 8px; height: 8px; }
+.aimed.passive { width: 44px; height: 44px; margin-bottom: 16px; border-radius: 50%; cursor: help; }
+.aimed.passive .ico { width: 30px; height: 30px; }
+.aimed.unlearned { filter: grayscale(.8); }
+.aimed.poor .ico { filter: saturate(.2) brightness(.8); }
+.aimed.poor { box-shadow: inset 0 0 0 3px #4a86e8, var(--drop); }
+.learn { position: absolute; top: -34px; left: 50%; z-index: 3; width: 30px; height: 30px; margin-left: -15px; padding: 0; background: var(--gold); color: #2a1503; font-size: 21px; line-height: 1; pointer-events: auto; animation: pulse 1.2s ease-in-out infinite; }
+.learn.evolve { background: #b06cff; color: #fff; font-size: 16px; }
+.energy { position: relative; width: 100%; height: 15px; border: 2.5px solid var(--ink); border-radius: 7px; background: #120c18; overflow: hidden; }
+.energy i { display: block; height: 100%; background: linear-gradient(#7fc4ff 45%, #3f7fe0 46%); transition: width .15s; }
+.energy span { position: absolute; inset: 0; font-size: 11px; line-height: 10px; font-weight: 800; text-align: center; text-shadow: 0 1px 0 #000, 0 0 3px #000; }
+.troop-skills { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 7px; margin-bottom: 38px; }
+.skill-facts { display: flex; flex-wrap: wrap; gap: 3px 14px; margin-top: 4px; font-size: 12.5px; }
+.slot-key { position: absolute; left: 8px; top: 7px; z-index: 1; min-width: 20px; border: 2px solid var(--ink); border-radius: 7px; background: #fff6e3; color: #2a1503; font-size: 12px; line-height: 16px; font-weight: 900; text-align: center; }
+.learn-rank { float: right; margin-left: 10px; font-size: 12.5px; }
+.evolutions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 7px; }
+.evolutions button { display: flex; flex-direction: column; gap: 2px; text-align: left; font-size: 12px; font-weight: 500; }
+.evolutions button:disabled { filter: none; opacity: .62; }
+.evolutions .picked:disabled { opacity: 1; background: #5b3d94; box-shadow: inset 0 0 0 2px #c79bff; }
+.evolutions .lost:disabled { opacity: .3; }
+.evolutions .open { background: #5b3d94; animation: pulse 1.6s ease-in-out infinite; }
+#hero-sheet h4 { margin: 12px 0 6px; font-size: 16px; }
+.hero-traits { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 10px; }
+.hero-trait { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 11px; border: 2.5px solid var(--ink); border-radius: 11px; background: var(--bg-deep); font-size: 12.5px; text-align: center; }
+.hero-trait > .ico { width: 44px; height: 44px; }
+.hero-trait .duo .ico { width: 46px; height: 46px; margin: 0 4px; }
+.hero-trait b { font-size: 15px; }
+.hero-trait button { margin-top: auto; }
+.paths .hero-trait { background: linear-gradient(#4f3a7c, var(--bg-deep) 60%); }
+/* One-time picks: bigger art, and all five elements in one row where they fit. */
+.paths .hero-trait > .ico { width: 68px; height: 68px; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .35)); }
+.paths .hero-trait { transition: transform .12s; }
+.paths .hero-trait:hover { transform: translateY(-3px); }
+.paths .hero-trait:has([data-act="relic"]) { border-color: var(--gold); background: linear-gradient(#7a5426, var(--bg-deep) 62%); }
+@media (min-width: 900px) { .paths:has(> :nth-child(5)) { grid-template-columns: repeat(5, 1fr); } .paths:has(> :nth-child(5)) button { padding-inline: 6px; font-size: 12.5px; } }
+.hero-skill { position: relative; min-height: 70px; margin-bottom: 8px; padding: 9px 12px 9px 76px; border: 2.5px solid var(--ink); border-radius: 11px; background: var(--bg-deep); font-size: 13px; }
+.hero-skill .big { position: absolute; left: 14px; top: 11px; width: 48px; height: 48px; }
+.hero-skill.closed { opacity: .6; }
+.hero-sigils { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 5px; }
+.hero-sigil { width: 28px; height: 28px; }
+.hero-sigil .ico { width: 28px; height: 28px; display: block; }
+.hero-sigil.empty { border: 2px dashed #7b6d92; border-radius: 8px; }
+.hero-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; margin-top: 8px; }
+.hero-choices button { position: relative; display: flex; flex-direction: column; gap: 1px; padding-left: 46px; text-align: left; font-size: 12px; font-weight: 500; }
+.hero-choices .ico { position: absolute; left: 9px; top: 9px; width: 28px; height: 28px; }
+
+/* What to do next, in the left column. */
+#advice { padding: 7px 9px 8px; border-color: var(--gold); }
+#advice[hidden] { display: none; }
+#advice .fold-head { display: flex; align-items: center; cursor: pointer; font-size: 14px; }
+#advice .arrow { margin-left: auto; width: 9px; height: 9px; border: solid var(--dim); border-width: 0 3px 3px 0; transform: rotate(-45deg); }
+#advice .arrow.open { transform: translateY(-3px) rotate(45deg); }
+#advice .step { display: flex; align-items: center; gap: 7px; width: 100%; margin-top: 5px; padding: 4px 7px; text-align: left; font-size: 12.5px; line-height: 1.2; }
+#advice .step svg { flex: none; width: 20px; height: 20px; }
+#advice .step.first { background: var(--gold); color: #2a1503; padding: 7px 8px; }
+#advice .step.first b { font-size: 13.5px; }
+#advice .step small { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 400; opacity: .85; }
+/* The column ends above the hero plate; the forecast gives way and scrolls. */
+#left { max-height: calc(100vh - 240px); }
+#left > * { flex: none; }
+#left > #forecast { flex: 0 1 auto; min-height: 44px; }
+
+/* Feedback of the hero's own fight: numbers over the targets and a red edge when hurt. */
+#hits, #hurt-edge { position: absolute; inset: 0; overflow: hidden; pointer-events: none !important; }
+#hits b { position: absolute; left: 0; top: 0; opacity: 0; font-family: var(--head); font-size: 19px; color: #fff6dc; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; will-change: transform; }
+#hits .heavy { color: #ffc93c; }
+#hits .kill { color: #ff7a4d; }
+#hurt-edge { opacity: 0; box-shadow: inset 0 0 110px 26px rgba(214, 30, 30, .8); }
+#hurt-edge.low { opacity: .35; }

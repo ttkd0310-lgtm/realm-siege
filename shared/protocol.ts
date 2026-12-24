@@ -1,0 +1,292 @@
+// Messages between browser and server. Commands are validated here so the
+// simulation only ever sees well-formed input.
+import { FACTION_IDS, type FactionId } from './actor-types.ts';
+import type { BuildingKind } from './building-catalog.ts';
+import type { ActiveFormation } from './formations.ts';
+import type { Side } from './game-constants.ts';
+import type { Rotation } from './placement-rules.ts';
+import { HERO_ELEMENTS, type HeroElement } from './hero-elements.ts';
+import { HERO_SLOTS } from './hero-kits.ts';
+import type { RelicId } from './hero-relics.ts';
+import type { LairView } from './wilds.ts';
+import { HERO_TRAITS, type HeroRanks, type HeroTrait } from './hero-growth.ts';
+import { SIGILS, type CommonSigil } from './sigil-catalog.ts';
+import type { Card, SquadBuild } from './squad-build.ts';
+import type { HordeId, NightEventId } from './wave-table.ts';
+
+export type Phase = 'lobby' | 'day' | 'night' | 'won' | 'lost';
+export type Stance = 'hold' | 'sortie';
+
+export type Command =
+  | { t: 'join'; name: string; key?: string }   // key: which browser this is, so its newest tab gets the seat
+  | { t: 'faction'; faction: FactionId }
+  | { t: 'ready'; ready: boolean }
+  | { t: 'start' }
+  | { t: 'build'; kind: BuildingKind; unit?: string; x: number; z: number; rot: Rotation }
+  | { t: 'move'; id: number; x: number; z: number; rot: Rotation }
+  | { t: 'tower'; slot: number }
+  | { t: 'upgrade'; id: number }
+  | { t: 'sell'; id: number }
+  | { t: 'assign'; id: number; side: Side | -1 }   // side -1 = go wherever the next attack comes
+  | { t: 'stance'; id: number; stance: Stance }   // id -1 = every melee squad of the player
+  | { t: 'wall'; side: Side }
+  /** Sends the hero to a place; with `attack` it fights whatever it meets on the way. */
+  | { t: 'hero'; x: number; z: number; attack?: boolean }
+  /** The enemy the hero should go after. */
+  | { t: 'focus'; id: number }
+  | { t: 'halt' }
+  | { t: 'learn'; slot: number }
+  | { t: 'evolve'; slot: number; index: number }
+  /** Starts drawing a skill that gathers strength; the cast lets it go. */
+  | { t: 'gather'; slot: number }
+  /** Direction the hero is held in, -1 to 1 on each axis; 0, 0 lets go. */
+  | { t: 'steer'; x: number; z: number }
+  | { t: 'dash'; x: number; z: number }
+  | { t: 'trait'; trait: HeroTrait }
+  | { t: 'engrave'; slot: number; sigil: CommonSigil }
+  | { t: 'element'; element: HeroElement }
+  /** Takes one of the artifacts on offer. */
+  | { t: 'relic'; index: number }
+  | { t: 'cast'; id: number; slot: number; x: number; z: number } // id -1 = the hero
+  | { t: 'card'; index: number }
+  | { t: 'reroll' }
+  | { t: 'pin'; id: number }
+  | { t: 'school'; id: number; unit: string }
+  | { t: 'chest'; id: number; use: ChestUse; partner: number }
+  | { t: 'path'; index: number }
+  /** Moves one sigil between two of the player's squads. */
+  | { t: 'sigil'; from: number; slot: number; index: number; to: number; toSlot: number }
+  | { t: 'difficulty'; level: number }
+  | { t: 'pause'; on: boolean }
+  | { t: 'autocast'; on: boolean }
+  | { t: 'tech'; node: string }
+  | { t: 'skipDay' }
+  | { t: 'restart' }
+  /** Fights a lost night again from its morning. */
+  | { t: 'retry' }
+  /** Test aid, accepted only when the server runs with REALM_SIEGE_CHEATS=1. */
+  | { t: 'cheat'; gold: number; night: number };
+
+/** What a job chest is spent on: two cards, an advanced branch, or a legendary job. */
+export type ChestUse = 'cards' | 'branch0' | 'branch1' | 'pure' | 'fuse';
+const CHEST_USES: ReadonlyArray<ChestUse> = ['cards', 'branch0', 'branch1', 'pure', 'fuse'];
+
+const BUILDING_KINDS: ReadonlyArray<string> = [
+  'squad', 'forge', 'academy', 'catapult', 'tower', 'library', 'drill_yard', 'infirmary', 'sigil_forge', 'holy_chapel', 'ivory_spire', 'fury_arena', 'wild_grove',
+];
+
+const isInt = (v: unknown, min: number, max: number): v is number =>
+  typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
+const isCoord = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 200;
+
+const isSpot = (c: Record<string, unknown>): c is Record<string, unknown> & { x: number; z: number; rot: Rotation } =>
+  isCoord(c.x) && isCoord(c.z) && isInt(c.rot, 0, 3);
+
+/** Returns a clean command or null when the payload is not one. */
+export function parseCommand(raw: unknown): Command | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const c = raw as Record<string, unknown>;
+  switch (c.t) {
+    case 'join':
+      return typeof c.name === 'string' ? { t: 'join', name: c.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 16) || 'Khách',
+        ...(typeof c.key === 'string' && /^[a-z0-9]{8,40}$/.test(c.key) ? { key: c.key } : {}) } : null;
+    case 'faction':
+      return FACTION_IDS.includes(c.faction as FactionId) ? { t: 'faction', faction: c.faction as FactionId } : null;
+    case 'ready': return typeof c.ready === 'boolean' ? { t: 'ready', ready: c.ready } : null;
+    case 'start': return { t: 'start' };
+    case 'skipDay': return { t: 'skipDay' };
+    case 'retry': return { t: 'retry' };
+    case 'restart': return { t: 'restart' };
+    case 'cheat': return isInt(c.gold, 0, 100000) && isInt(c.night, 0, 10) ? { t: 'cheat', gold: c.gold, night: c.night } : null;
+    case 'build':
+      if (typeof c.kind !== 'string' || !BUILDING_KINDS.includes(c.kind) || c.kind === 'tower' || !isSpot(c)) return null;
+      if (c.kind === 'squad' && (typeof c.unit !== 'string' || c.unit.length > 32)) return null;
+      return { t: 'build', kind: c.kind as BuildingKind, unit: c.kind === 'squad' ? c.unit as string : undefined, x: c.x, z: c.z, rot: c.rot };
+    case 'move': return isInt(c.id, 0, 65535) && isSpot(c) ? { t: 'move', id: c.id, x: c.x, z: c.z, rot: c.rot } : null;
+    case 'tower': return isInt(c.slot, 0, 11) ? { t: 'tower', slot: c.slot } : null;
+    case 'upgrade': return isInt(c.id, 0, 65535) ? { t: 'upgrade', id: c.id } : null;
+    case 'sell': return isInt(c.id, 0, 65535) ? { t: 'sell', id: c.id } : null;
+    case 'assign': return isInt(c.id, 0, 65535) && isInt(c.side, -1, 3) ? { t: 'assign', id: c.id, side: c.side as Side | -1 } : null;
+    case 'stance':
+      return isInt(c.id, -1, 65535) && (c.stance === 'hold' || c.stance === 'sortie') ? { t: 'stance', id: c.id, stance: c.stance } : null;
+    case 'wall': return isInt(c.side, 0, 3) ? { t: 'wall', side: c.side as Side } : null;
+    case 'hero': return isCoord(c.x) && isCoord(c.z) ? { t: 'hero', x: c.x, z: c.z, attack: c.attack === true } : null;
+    case 'focus': return isInt(c.id, 0, 65535) ? { t: 'focus', id: c.id } : null;
+    case 'halt': return { t: 'halt' };
+    case 'learn': case 'gather': return isInt(c.slot, 0, HERO_SLOTS - 1) ? { t: c.t, slot: c.slot } : null;
+    case 'evolve': return isInt(c.slot, 0, HERO_SLOTS - 2) && isInt(c.index, 0, 2) ? { t: 'evolve', slot: c.slot, index: c.index } : null;
+    case 'steer': case 'dash':
+      return isCoord(c.x) && isCoord(c.z) && Math.abs(c.x) <= 1 && Math.abs(c.z) <= 1 ? { t: c.t, x: c.x, z: c.z } : null;
+    case 'trait': { const trait = HERO_TRAITS.find(x => x.id === c.trait); return trait ? { t: 'trait', trait: trait.id } : null; }
+    case 'engrave': { const sigil = SIGILS.find(x => x.id === c.sigil); return sigil && isInt(c.slot, 0, HERO_SLOTS - 1) ? { t: 'engrave', slot: c.slot, sigil: sigil.id } : null; }
+    case 'element': { const e = HERO_ELEMENTS.find(x => x.id === c.element); return e ? { t: 'element', element: e.id } : null; }
+    case 'relic': return isInt(c.index, 0, 2) ? { t: 'relic', index: c.index } : null;
+    case 'cast':
+      return isInt(c.id, -1, 65535) && isInt(c.slot, 0, 7) && isCoord(c.x) && isCoord(c.z) ? { t: 'cast', id: c.id, slot: c.slot, x: c.x, z: c.z } : null;
+    case 'card': return isInt(c.index, 0, 3) ? { t: 'card', index: c.index } : null;
+    case 'reroll': return { t: 'reroll' };
+    case 'pin': return isInt(c.id, -1, 65535) ? { t: 'pin', id: c.id } : null;
+    case 'school': return isInt(c.id, 0, 65535) && typeof c.unit === 'string' && c.unit.length <= 32 ? { t: 'school', id: c.id, unit: c.unit } : null;
+    case 'chest':
+      return isInt(c.id, -1, 65535) && isInt(c.partner, -1, 65535) && CHEST_USES.includes(c.use as ChestUse)
+        ? { t: 'chest', id: c.id, use: c.use as ChestUse, partner: c.partner } : null;
+    case 'path': return isInt(c.index, 0, 2) ? { t: 'path', index: c.index } : null;
+    case 'sigil':
+      return isInt(c.from, 0, 65535) && isInt(c.to, 0, 65535) && isInt(c.slot, 0, 7) && isInt(c.toSlot, 0, 7) && isInt(c.index, 0, 3)
+        ? { t: 'sigil', from: c.from, slot: c.slot, index: c.index, to: c.to, toSlot: c.toSlot } : null;
+    case 'difficulty': return isInt(c.level, 0, 5) ? { t: 'difficulty', level: c.level } : null;
+    case 'pause': return typeof c.on === 'boolean' ? { t: 'pause', on: c.on } : null;
+    case 'autocast': return typeof c.on === 'boolean' ? { t: 'autocast', on: c.on } : null;
+    case 'tech': return typeof c.node === 'string' && c.node.length <= 24 ? { t: 'tech', node: c.node } : null;
+    default: return null;
+  }
+}
+
+export interface PlayerView {
+  id: number;
+  name: string;
+  faction: FactionId;
+  ready: boolean;
+  connected: boolean;
+  gold: number;
+  techPoints: number;
+  tech: string[];
+  kills: number;
+  autocast: boolean;
+  heroAlive: boolean;
+  /** Seconds until each hero skill is ready; a dead hero lists only the seconds until respawn. */
+  heroCooldowns: number[];
+  /** Chosen hero path, or -1. */
+  heroPath: number;
+  /** Entity id of the hero, or -1 while it is dead. */
+  heroId: number;
+  heroHp: number;
+  heroMaxHp: number;
+  heroLevel: number;
+  /** Progress to the hero's next level, 0..1. */
+  heroXp: number;
+  heroPoints: number;
+  /** Points for traits and sigils. */
+  heroMastery: number;
+  /** Rank of each skill slot; 0 is not learned. */
+  heroSkills: number[];
+  /** Chosen evolution of each skill, or -1. */
+  heroEvolutions: number[];
+  heroEnergy: number;
+  heroRanks: HeroRanks;
+  /** Sigils engraved on each hero skill, in slot order. */
+  heroSigils: CommonSigil[][];
+  heroElements: HeroElement[];
+  relics: RelicId[];
+  relicOffer: RelicId[];
+  /** Seconds until the hero can dash again. */
+  dashIn: number;
+  /** Progress to the next card, 0..1. */
+  xp: number;
+  cardLevel: number;
+  pendingCards: number;
+  offer: Card[];
+  rerolls: number;
+  pinned: number;
+  chests: number;
+  /** Sigils that can still be moved today at the sigil forge. */
+  sigilMoves: number;
+}
+
+export interface BuildingView {
+  id: number;
+  /** The player chose this squad's side; otherwise it follows the attack. */
+  pinned: boolean;
+  owner: number;
+  kind: BuildingKind;
+  /** Actor id housed by a squad building. */
+  unit?: string;
+  x: number;
+  z: number;
+  /** Ground taken after turning; 0 for towers on the wall. */
+  w: number;
+  d: number;
+  rot: Rotation;
+  /** Tower slot on the wall, or -1 for a courtyard building. */
+  slot: number;
+  level: number;
+  hp: number;
+  maxHp: number;
+  side: Side;
+  stance: Stance;
+  alive: number;
+  size: number;
+  /** The squad's jobs, skills and sigils; absent for beasts and support buildings. */
+  build?: SquadBuild;
+  /** Per skill slot: seconds until a manual skill is ready, -1 for one that casts itself. */
+  cooldowns: number[];
+  spent: number;
+  formations: ActiveFormation[];
+}
+
+/** What the next (or current) night brings. */
+export interface ForecastView {
+  event: NightEventId | null;
+  kinds: Array<[unit: string, count: number]>;
+  bosses: string[];
+  elites: number;
+}
+
+export interface MatchView {
+  phase: Phase;
+  night: number;
+  /** Seconds left of the day, or 0 at night. */
+  timer: number;
+  enemiesLeft: number;
+  keepHp: number;
+  keepMax: number;
+  structureHp: number[];
+  structureMax: number[];
+  wallLevel: number[];
+  /** Sides the next (or current) wave comes from. */
+  attackSides: number[];
+  /** Main and second army of this match. */
+  hordes: [HordeId, HordeId];
+  forecast: ForecastView;
+  players: PlayerView[];
+  buildings: BuildingView[];
+  /** Today's lair outside the castle. */
+  lair: LairView | null;
+  /** Singing stones still lying around. */
+  stones: Array<[x: number, z: number]>;
+  hostId: number;
+  difficulty: number;
+  /** Lost nights that may still be fought again. */
+  retries: number;
+  paused: boolean;
+}
+
+/** Visual-only events; tuples keep the 10 Hz stream small. */
+export type FxEvent =
+  | ['s', fx: string, x: number, z: number, radius: number]
+  | ['p', fromId: number, toId: number, kind: number]
+  | ['t', x1: number, z1: number, x2: number, z2: number, kind: number]
+  /** A lasting zone: its first position, radius, seconds and drift per second. */
+  | ['z', fx: string, x: number, z: number, radius: number, seconds: number, vx: number, vz: number]
+  /** Warning ring on the ground before something lands there. */
+  | ['g', x: number, z: number, radius: number, seconds: number]
+  /** A shot flies off: fx, start, direction, length, speed, width, and 1 when it comes back the same way. */
+  | ['b', id: number, fx: string, x: number, z: number, dx: number, dz: number, length: number, speed: number, width: number, back: number]
+  /** That shot has hit something and is gone. */
+  | ['x', id: number]
+  /** A skill goes off: who casts it, its name as in the data files, and where it lands. */
+  | ['c', casterId: number, skill: string, x: number, z: number, radius: number]
+  /** A hero's own blow landed: whose hero, on whom, where, how much, and 0 plain, 1 heavy, 2 deadly. */
+  | ['h', owner: number, targetId: number, x: number, z: number, amount: number, kind: number]
+  | ['d', x: number, z: number, scale: number]
+  | ['w', structureId: number]
+  | ['a', text: string];
+
+export type ServerMessage =
+  | { t: 'welcome'; id: number; version: string }
+  | { t: 'view'; v: MatchView }
+  | { t: 'fx'; e: FxEvent[] }
+  | { t: 'replaced' }   // the same browser opened the game in a newer tab
+  | { t: 'error'; msg: string };
+
+export const PROTOCOL_VERSION = '12';

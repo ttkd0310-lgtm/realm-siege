@@ -1,0 +1,139 @@
+// What attacks each night. Two of the four horde armies come in a match: the main one from
+// the first night, the second one a night behind, so no night shows more than two new kinds.
+import type { FactionId } from './actor-types.ts';
+
+export type HordeId = 'undead' | 'abyss' | 'plague' | 'savage';
+export interface HordeKind { id: string; weight: number }
+export interface HordeDef {
+  id: HordeId;
+  name: string;
+  style: string;
+  color: number;
+  /** In order of appearance: the first is the rank and file, one more joins every night. */
+  kinds: HordeKind[];
+  bosses: string[];
+}
+
+const k = (id: string, weight: number): HordeKind => ({ id, weight });
+export const HORDES: Record<HordeId, HordeDef> = {
+  undead: { id: 'undead', name: 'Tử linh', style: 'Đông, chết rồi vẫn gây phiền', color: 0xa9b7c6, bosses: ['m_bonedragon', 'm_lichking'],
+    kinds: [k('m_skeleton', 1), k('m_archer', 1), k('m_shield', 0.8), k('m_boneknight', 0.8), k('m_pallbearer', 0.45), k('m_banshee', 0.35),
+      k('m_wraith', 0.8), k('m_necro', 0.25), k('m_headless', 0.35)] },
+  abyss: { id: 'abyss', name: 'Vực sâu', style: 'Ít mà mạnh, phá đội hình và kỹ năng', color: 0xd1432f, bosses: ['m_pitlord'],
+    kinds: [k('m_imp', 1), k('m_bomber', 0.6), k('m_gargoyle', 0.7), k('m_leaper', 0.6), k('m_warlock', 0.3), k('m_demon', 0.35), k('m_silencer', 0.25), k('m_twin', 0.5)] },
+  plague: { id: 'plague', name: 'Dịch hạch', style: 'Vượt tường, tràn vào nhà trong thành', color: 0x93a83a, bosses: ['m_broodqueen'],
+    kinds: [k('m_ghoul', 1), k('m_bloater', 0.6), k('m_zombie', 0.6), k('m_spider', 0.8), k('m_spitter', 0.5), k('m_burrower', 0.35)] },
+  savage: { id: 'savage', name: 'Man tộc', style: 'Công thành có tổ chức, có máy móc', color: 0xc79a5a, bosses: ['m_giantking'],
+    kinds: [k('m_raider', 1), k('m_ladder', 0.3), k('m_priest', 0.35), k('m_ram', 0.15), k('m_ogre', 0.18), k('m_stonethrower', 0.15), k('m_netter', 0.3)] },
+};
+export const HORDE_IDS = Object.keys(HORDES) as HordeId[];
+
+/** Monsters for a lone player, first night first. Later nights grow in kind more than in number. */
+const TOTALS = [30, 50, 74, 100, 120, 155, 190, 225, 270, 310];
+/** Share of the horde that is not rank and file. */
+const SPECIAL_SHARE = [0, 0.14, 0.18, 0.22, 0.24, 0.27, 0.3, 0.32, 0.36, 0.4];
+/** The second army's share of the whole. */
+const SECOND_SHARE = [0, 0, 0.2, 0.28, 0.3, 0.35, 0.38, 0.4, 0.42, 0.45];
+const SIDES = [1, 1, 2, 2, 2, 3, 3, 4, 4, 4];
+const SPAWN_SECONDS = [35, 45, 55, 60, 65, 72, 80, 85, 95, 105];
+
+export const BOSS_NIGHTS: ReadonlyArray<number> = [5, 8, 10];
+export const isBossNight = (night: number): boolean => BOSS_NIGHTS.includes(night);
+
+export interface WaveSpec {
+  sides: number;
+  spawnSeconds: number;
+  /** Counts for one player; the director scales them. */
+  groups: Array<[monsterId: string, count: number]>;
+  bosses: string[];
+}
+
+function shareOut(total: number, horde: HordeDef, known: number, special: number): Array<[string, number]> {
+  const kinds = horde.kinds.slice(0, Math.max(1, known));
+  const rare = kinds.slice(1);
+  const weight = rare.reduce((s, x) => s + x.weight, 0);
+  const specials = rare.length > 0 ? total * special : 0;
+  const out: Array<[string, number]> = [[kinds[0].id, total - specials]];
+  for (const x of rare) out.push([x.id, Math.max(1, (specials * x.weight) / weight)]);
+  return out;
+}
+
+export function waveFor(night: number, main: HordeId, second: HordeId): WaveSpec {
+  const i = Math.max(0, Math.min(TOTALS.length, night) - 1);
+  const a = HORDES[main], b = HORDES[second];
+  const total = TOTALS[i];
+  const groups = shareOut(total * (1 - SECOND_SHARE[i]), a, night, SPECIAL_SHARE[i]);
+  if (SECOND_SHARE[i] > 0) groups.push(...shareOut(total * SECOND_SHARE[i], b, night - 1, SPECIAL_SHARE[i]));
+  const last = a.bosses.at(-1)!;
+  const bosses = night === 5 ? [a.bosses[0]] : night === 8 ? [b.bosses[0]] : night >= 10
+    ? [...new Set([a.bosses[0], b.bosses[0], last === a.bosses[0] ? b.bosses.at(-1)! : last])] : [];
+  return { sides: SIDES[i], spawnSeconds: SPAWN_SECONDS[i], groups, bosses };
+}
+
+/** Horde size multiplier for the number of players. */
+export function hordeScale(players: number): number {
+  return 0.15 + 0.85 * Math.max(1, players);
+}
+
+/** Monsters grow tougher every night, faster towards the end when builds multiply. */
+const HP_BY_NIGHT = [1, 1.1, 1.25, 1.4, 1.6, 1.8, 2.1, 2.45, 2.9, 3.5];
+/** Friends cover for each other, so monsters are a little tougher against a team. */
+export const teamHpScale = (players: number): number => 1 + 0.25 * (Math.max(1, players) - 1);
+export function monsterHpScale(night: number): number {
+  return HP_BY_NIGHT[Math.max(0, Math.min(HP_BY_NIGHT.length, night) - 1)];
+}
+const DMG_BY_NIGHT = [1, 1.05, 1.1, 1.15, 1.2, 1.3, 1.4, 1.5, 1.6, 1.75];
+export function monsterDmgScale(night: number): number {
+  return DMG_BY_NIGHT[Math.max(0, Math.min(DMG_BY_NIGHT.length, night) - 1)];
+}
+/** Bosses met early are younger. */
+export function bossHpScale(night: number, players: number): number {
+  return (night <= 5 ? 0.45 : night <= 8 ? 0.8 : 1) * (0.5 + 0.5 * players);
+}
+
+/** Gold every player earns from killing the whole horde of a night. */
+export const GOLD_PER_NIGHT = [260, 340, 440, 560, 700, 840, 980, 1120, 1280, 1400];
+
+// ---- Difficulty: every step keeps the ones before it ----
+export const DIFFICULTIES: ReadonlyArray<{ name: string; desc: string }> = [
+  { name: 'Tập sự', desc: 'Luật cơ bản. Thua đêm nào được đánh lại đêm đó, tối đa 3 lần mỗi trận.' },
+  { name: 'Dũng sĩ', desc: 'Quái nhiều máu hơn 15%. Chỉ được đánh lại 1 đêm.' },
+  { name: 'Kỳ cựu', desc: 'Mỗi đêm từ đêm 3 thêm một tinh anh.' },
+  { name: 'Anh hùng', desc: 'Đêm có trùm cũng có biến cố.' },
+  { name: 'Huyền thoại', desc: 'Chính điện không tự sửa mỗi sáng.' },
+  { name: 'Ác mộng', desc: 'Quái nhiều máu hơn 40% và đánh đau hơn 20%.' },
+];
+/** How often a lost night may be fought again, so that one bad night does not end an evening. */
+export const retriesFor = (level: number): number => (level === 0 ? 3 : level === 1 ? 1 : 0);
+export const difficultyHp = (level: number): number => (level >= 5 ? 1.4 : level >= 1 ? 1.15 : 1);
+
+// ---- Night events ----
+export type NightEventId = 'iron' | 'blue_moon' | 'wings' | 'fog' | 'tunnels' | 'hunt';
+export interface NightEventDef { id: NightEventId; name: string; desc: string; advice: string; /** A team made only of this faction never meets it. */ unfairTo?: FactionId }
+export const NIGHT_EVENTS: ReadonlyArray<NightEventDef> = [
+  { id: 'iron', name: 'Đêm giáp sắt', desc: 'Mọi quái chặn thêm 7 sát thương mỗi đòn.', advice: 'Đòn nhỏ và nhanh mất tác dụng, cần đòn to.' },
+  { id: 'blue_moon', name: 'Trăng xanh', desc: 'Mọi quái kháng thêm 35% phép.', advice: 'Dựa vào lính, cung và tháp canh.', unfairTo: 'ivory' },
+  { id: 'wings', name: 'Bầy cánh', desc: 'Một phần tư bầy quái biết bay.', advice: 'Cần cung, pháp sư hoặc người kéo quái xuống.' },
+  { id: 'fog', name: 'Sương mù', desc: 'Tầm đánh của quân trên tường giảm 30%.', advice: 'Xông ra ngoài hoặc đánh sát tường.', unfairTo: 'wild' },
+  { id: 'tunnels', name: 'Đào hầm', desc: 'Sâu đào hầm chui lên giữa sân.', advice: 'Giữ một đội cận chiến và tướng trong thành.' },
+  { id: 'hunt', name: 'Đêm săn', desc: 'Một tinh anh rất mạnh xuất hiện, hạ được thì thêm một rương.', advice: 'Dồn đòn to vào nó.' },
+];
+export const eventDef = (id: NightEventId): NightEventDef => NIGHT_EVENTS.find(e => e.id === id)!;
+
+// ---- Elites ----
+export type EliteTrait = 'plated' | 'warded' | 'stoneskin' | 'splitting' | 'undying' | 'leeching' | 'chieftain' | 'reflecting' | 'blazing' | 'sheltering';
+export const ELITE_TRAITS: ReadonlyArray<{ id: EliteTrait; name: string; desc: string }> = [
+  { id: 'plated', name: 'Bọc thép', desc: 'Chặn đòn rất nặng' },
+  { id: 'warded', name: 'Bùa hộ', desc: 'Kháng phép cao' },
+  { id: 'stoneskin', name: 'Da đá', desc: 'Kháng vật lý cao' },
+  { id: 'splitting', name: 'Phân thân', desc: 'Chết tách thành hai con nhỏ' },
+  { id: 'undying', name: 'Bất diệt', desc: 'Đứng dậy một lần với nửa máu' },
+  { id: 'leeching', name: 'Hút máu', desc: 'Đánh trúng thì hồi máu' },
+  { id: 'chieftain', name: 'Thủ lĩnh', desc: 'Quái quanh nó đánh nhanh hơn' },
+  { id: 'reflecting', name: 'Phản đòn', desc: 'Trả lại một phần sát thương cận chiến' },
+  { id: 'blazing', name: 'Bốc hỏa', desc: 'Để lại vệt cháy khi đi' },
+  { id: 'sheltering', name: 'Che chở', desc: 'Quái quanh nó nhận ít sát thương hơn' },
+];
+export const ELITE_HP = 6;
+export const elitesFor = (night: number, players: number): number => (night < 3 ? 0 : (night < 6 ? 1 : night < 9 ? 2 : 3) + Math.floor(players / 2));
+export const eliteTraitCount = (night: number): number => (night < 6 ? 1 : night < 9 ? 2 : 3);

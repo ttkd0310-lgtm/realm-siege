@@ -1,0 +1,193 @@
+// Damage, healing, statuses and death. Monsters are defined by three defences:
+// block is subtracted from every hit first, then the matching resist applies.
+import type { DamageType, StatusId } from '../../shared/actor-types.ts';
+import { STRUCTURE_SPOTS } from '../../shared/castle-layout.ts';
+import { WALL_SPIKE_DAMAGE } from '../../shared/building-catalog.ts';
+import { HERO_RESPAWN_SECONDS } from '../../shared/game-constants.ts';
+import type { TechStat } from '../../shared/tech-catalog.ts';
+import { awardKill } from './gold-rewards.ts';
+import { isBossKind } from '../../shared/actor-catalog.ts';
+import { cheatsDeath, onMonsterDeath } from './monster-tricks.ts';
+import { isPerched, reachesWall } from './combat.ts';
+import { updatePosts } from './squad-posts.ts';
+import { perkOf } from './stat-modifiers.ts';
+import { onHeroKill, relicSavesHero } from './hero-relics.ts';
+import { onLairDeath } from './wilds.ts';
+import { castleRule } from './tech-rules.ts';
+import { ST, type Building, type Entity } from './sim-types.ts';
+import type { World } from './world.ts';
+
+const LONG_SHOT = 18;
+/** A blow worth this many plain ones feels heavy. */
+const HEAVY_BLOW = 1.9;
+const WALL_BLAST_RADIUS = 9;
+
+export function hasStatus(e: Entity, status: number): boolean {
+  return e.statusTime[status] > 0;
+}
+
+export function applyStatus(e: Entity, status: StatusId, seconds: number, power = 1, source: Entity | null = null): void {
+  if (!e.alive) return;
+  const i = ST[status];
+  // Bosses shrug off most of a stun or root so control cannot lock them down.
+  const boss = isBossKind(e.def);
+  if (boss && (status === 'stun' || status === 'root')) seconds *= 0.25;
+  if (boss && status === 'taunt') return;
+  if (e.statusTime[i] > 0 && e.statusPower[i] > power) {
+    e.statusTime[i] = Math.max(e.statusTime[i], seconds * 0.5);
+  } else {
+    e.statusTime[i] = Math.max(e.statusTime[i], seconds);
+    e.statusPower[i] = power;
+  }
+  if (status === 'taunt') e.tauntBy = source;
+  if (status === 'dot') e.dotSource = source;
+}
+
+export function isAirborne(e: Entity): boolean {
+  return e.flying && e.statusTime[ST.grounded] <= 0;
+}
+
+export interface DamageOptions {
+  ignoreBlock?: boolean;
+}
+
+/** Returns the damage actually dealt. */
+export function dealDamage(world: World, target: Entity, amount: number, dtype: DamageType, source: Entity | null, opts: DamageOptions = {}): number {
+  if (!target.alive || amount <= 0) return 0;
+  if (target.statusTime[ST.invuln] > 0) return 0;
+  if (isPerched(target) && !(source && reachesWall(source))) return 0;
+  if (source && source.team === 0) amount *= attackerRules(world, source, target);
+  if (source && source.statusTime[ST.weak] > 0) amount *= 1 - source.statusPower[ST.weak];
+  if (target.statusTime[ST.vuln] > 0) amount *= 1 + target.statusPower[ST.vuln];
+  if (target.statusTime[ST.guard] > 0) amount *= 1 - target.statusPower[ST.guard];
+  if (target.team === 0) {
+    const perk = (stat: TechStat) => perkOf(world.players, target, stat);
+    // Damage over time carries `ignoreBlock`; it can be neither dodged nor reflected.
+    const direct = !opts.ignoreBlock;
+    const dodge = direct ? perk('dodge') : 0;
+    if (dodge > 0 && world.rng() < dodge) return 0;
+    if (target.onWall) amount *= 1 - perk('wallCover');
+    if (target.hp < target.maxHp * 0.35) amount *= 1 - perk('lastStand');
+    const thorns = direct && source && source.alive && source.team === 1 && source.range <= 6 ? perk('thorns') : 0;
+    if (thorns > 0) dealDamage(world, source!, amount * thorns, 'phys', target, { ignoreBlock: true });
+  }
+  if (target.traits.length > 0 && !opts.ignoreBlock && source && source.range <= 6 && source.team !== target.team && target.traits.includes('reflecting')) {
+    dealDamage(world, source, amount * 0.25, 'phys', null, { ignoreBlock: true });
+  }
+  if (!opts.ignoreBlock && target.block > 0) {
+    const sunder = source ? perkOf(world.players, source, 'sunder') : 0;
+    amount = Math.max(1, amount - target.block * (1 - sunder));
+  }
+  amount *= 1 - (dtype === 'phys' ? target.physRes : target.magRes);
+  target.hp -= amount;
+  if (target.team === 1 && source?.team === 0 && !opts.ignoreBlock) { target.hurtBy = source; target.hurtAt = world.time; }
+  const told = source?.def.cls === 'hero' && target.team === 1 && !opts.ignoreBlock;
+  if (target.hp <= 0) kill(world, target, source, dtype);
+  if (told) world.heroHits.push({ owner: source!.owner, id: target.id, x: target.x, z: target.z, amount, kind: !target.alive ? 2 : amount >= source!.dmg * HEAVY_BLOW ? 1 : 0 });
+  return amount;
+}
+
+/** Damage rules of the attacker's tech: hurt fighters, squads outside the walls, long shots. */
+function attackerRules(world: World, source: Entity, target: Entity): number {
+  const perk = (stat: TechStat) => perkOf(world.players, source, stat);
+  let k = 1 + perk('rage') * (1 - source.hp / source.maxHp);
+  if (source.home?.stance === 'sortie' && source.def.cls === 'melee') k += perk('sortieDmg');
+  if (Math.hypot(target.x - source.x, target.z - source.z) > LONG_SHOT) k += perk('longshot');
+  return k;
+}
+
+export function heal(target: Entity, amount: number): void {
+  if (target.alive) target.hp = Math.min(target.maxHp, target.hp + amount);
+}
+
+export function kill(world: World, e: Entity, source: Entity | null, dtype: DamageType = 'phys'): void {
+  if (!e.alive || (e.traits.length > 0 && source && cheatsDeath(world, e))) return;
+  if (e.def.cls === 'hero' && relicSavesHero(world, e)) return;
+  e.alive = false;
+  e.hp = 0;
+  if (e.team === 1) onHeroKill(world, source);
+  if (e.lair) { onLairDeath(world, e); return; }
+  if (e.team === 1) {
+    world.monstersAlive--;
+    awardKill(world, e, source, dtype);
+    onMonsterDeath(world, e);
+    if (e.def.scale >= 1.7) world.emit(['d', round1(e.x), round1(e.z), e.def.scale]);
+    const bloodlust = source && source.alive ? perkOf(world.players, source, 'bloodlust') : 0;
+    if (bloodlust > 0) applyStatus(source!, 'haste', 4, bloodlust, source);
+    return;
+  }
+  if (e.home) {
+    const i = e.home.members.indexOf(e);
+    if (i >= 0) e.home.members.splice(i, 1);
+    const secondWind = e.def.cls === 'giant' ? 0 : perkOf(world.players, e, 'secondWind');
+    if (secondWind > 0 && world.rng() < secondWind) e.home.refillTimer = 0;
+    if (e.home.members.length === 0 && e.home.ralliedOn !== world.night && e.def.cls !== 'giant' && perkOf(world.players, e, 'rally') > 0) {
+      e.home.ralliedOn = world.night;
+      e.home.reviveNow = true;
+      world.emit(['s', 'resurrect', round1(e.x), round1(e.z), 5]);
+    }
+  }
+  const player = world.players[e.owner];
+  if (player && player.hero === e) {
+    player.hero = null;
+    player.heroRespawn = HERO_RESPAWN_SECONDS;
+  }
+  if (e.def.cls === 'giant' || e.def.cls === 'hero') world.emit(['d', round1(e.x), round1(e.z), e.def.scale]);
+}
+
+export function damageStructure(world: World, id: number, amount: number, attacker: Entity | null): void {
+  const s = world.structures[id];
+  if (s.hp <= 0) return;
+  s.hp -= amount;
+  const spot = STRUCTURE_SPOTS[id];
+  if (attacker && attacker.range <= 6 && world.wallLevel[spot.side] >= 3) {
+    dealDamage(world, attacker, WALL_SPIKE_DAMAGE, 'phys', null, { ignoreBlock: true });
+  }
+  const reflect = attacker ? castleRule(world, 'wallReflect') : 0;
+  if (reflect > 0) dealDamage(world, attacker!, amount * reflect, 'phys', null, { ignoreBlock: true });
+  if (s.hp <= 0) {
+    s.hp = 0;
+    updatePosts(world);
+    const blast = castleRule(world, 'wallBlast') * world.monsterHp;
+    if (blast > 0) {
+      world.hash.forEachNear(spot.x, spot.z, WALL_BLAST_RADIUS, o => {
+        if (o.team !== 1) return;
+        applyStatus(o, 'stun', 2);
+        dealDamage(world, o, blast, 'phys', null);
+      });
+    }
+    world.emit(['w', id]);
+    world.emit(['s', 'wallCrater', spot.x, spot.z, spot.isGate ? 5 : 6]);
+  }
+}
+
+export function damageBuilding(world: World, b: Building, amount: number): void {
+  if (!b.alive) return;
+  b.hp -= amount;
+  if (b.hp > 0) return;
+  b.hp = 0;
+  b.alive = false;
+  for (const m of [...b.members]) kill(world, m, null);
+  world.emit(['s', 'wallCrater', b.x, b.z, 4]);
+}
+
+export function damageKeep(world: World, amount: number): void {
+  world.keepHp = Math.max(0, world.keepHp - amount);
+}
+
+/** Ticks status timers and damage over time for one entity. */
+export function tickStatuses(world: World, e: Entity, dt: number): void {
+  const t = e.statusTime;
+  if (t[ST.dot] > 0) {
+    dealDamage(world, e, e.statusPower[ST.dot] * dt, 'magic', e.dotSource, { ignoreBlock: true });
+    if (!e.alive) return;
+  }
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] > 0) t[i] = Math.max(0, t[i] - dt);
+  }
+  if (t[ST.taunt] <= 0 || !e.tauntBy?.alive) e.tauntBy = null;
+}
+
+export function round1(v: number): number {
+  return Math.round(v * 10) / 10;
+}

@@ -1,0 +1,189 @@
+// Places the rank and file for the crowd pool, which draws them all together, plus
+// instanced HP bars. Beasts, bosses and other jointed models go to the creature renderer.
+import {
+  Color, DynamicDrawUsage, InstancedMesh, Matrix4, MeshBasicMaterial, PlaneGeometry, Quaternion, Scene, Vector3,
+} from 'three';
+import type { BufferAttribute, PerspectiveCamera } from 'three';
+import { ACTORS } from '../../shared/actor-catalog.ts';
+import type { ActorDef } from '../../shared/actor-types.ts';
+import { packRank, rankScale } from '../../shared/ages.ts';
+import { TICK_SECONDS, SNAPSHOT_EVERY_TICKS, WALL_HEIGHT } from '../../shared/game-constants.ts';
+import { FLAG_AIRBORNE, FLAG_ATTACKING, FLAG_BUFFED, FLAG_ON_WALL, FLAG_STUNNED, OWNER_NONE } from '../../shared/snapshot-codec.ts';
+import { strikePose } from './attack-poses.ts';
+import { castPose } from './cast-poses.ts';
+import { comic } from './comic/comic-shading.ts';
+import { lighterCrowd } from './comic/figure.ts';
+import { troopGeometry } from './comic/troop-catalog.ts';
+import { CrowdPool, type Kind } from './crowd-pool.ts';
+import { CreatureRenderer } from './creatures/creature-renderer.ts';
+import { footing, tickFooting } from './footing.ts';
+import type { GameState } from './game-state.ts';
+import { LOD_LEVELS, pickLod } from './geometry-lod.ts';
+
+const BAR_CAPACITY = 900;
+const SNAPSHOT_MS = TICK_SECONDS * SNAPSHOT_EVERY_TICKS * 1000;
+const FLY_HEIGHT = 7;
+/** Height of a fighter's model at scale 1, for judging its size on screen. */
+const TROOP_HEIGHT = 1.9;
+/** Bodies are drawn larger than their collision size so they read from the siege camera. */
+export const VISUAL_SCALE = 1.5;
+const WHITE = new Color(1, 1, 1);
+const SLOW_TINT = new Color(0x6fb7ff), POISON_TINT = new Color(0x7dd957), GOLD_TINT = new Color(0xffe27a), STUN_TINT = new Color(0x777788);
+/** Brighter than white: a body lights up from the skill it is throwing. */
+const FLARE = new Color(1.7, 1.55, 1.15);
+
+/** Sends only the instances in use to the GPU instead of the whole buffer. */
+function uploadRange(attr: BufferAttribute, count: number): void {
+  attr.clearUpdateRanges();
+  attr.addUpdateRange(0, count * attr.itemSize);
+  attr.needsUpdate = true;
+}
+
+export class UnitRenderer {
+  private pool: CrowdPool;
+  /** Models by kind of fighter. The lighter copies arrive in the lobby. */
+  private kinds = new Map<string, Kind>();
+  /** Detail level each entity id was last drawn at. */
+  private levels = new Uint8Array(65536);
+  private eye = new Vector3();
+  /** Screen pixels covered by one metre at a distance of one metre. */
+  private pixelsAtOne = 0;
+  private bars: InstancedMesh;
+  private barBacks: InstancedMesh;
+  private m = new Matrix4();
+  private p = new Vector3();
+  private s = new Vector3();
+  private c = new Color();
+  private barQ = new Quaternion();
+  private time = 0;
+  private creatures: CreatureRenderer;
+  /** Kinds whose models are not all built yet; the lobby builds one kind per frame. */
+  private waiting: ActorDef[];
+
+  constructor(scene: Scene) {
+    this.pool = new CrowdPool(scene);
+    this.creatures = new CreatureRenderer(scene);
+    const kinds = Object.values(ACTORS).filter((d): d is ActorDef => !!d);
+    this.waiting = [...kinds.filter(d => this.creatures.handles(d)), ...kinds.filter(d => !this.creatures.handles(d))];
+    // The view is read as it is drawn, so sizes are one frame old at worst.
+    const before = scene.onBeforeRender;
+    scene.onBeforeRender = (renderer, s, camera, ...rest) => {
+      before.call(scene, renderer, s, camera, ...rest);
+      this.eye.setFromMatrixPosition(camera.matrixWorld);
+      this.pixelsAtOne = (camera as PerspectiveCamera).projectionMatrix.elements[5] * renderer.domElement.height / 2;
+    };
+    const barGeo = new PlaneGeometry(1, 0.14);
+    barGeo.translate(0.5, 0, 0);
+    this.barBacks = new InstancedMesh(barGeo, new MeshBasicMaterial({ color: 0x15151a, depthTest: false, transparent: true, opacity: 0.8 }), BAR_CAPACITY);
+    this.bars = new InstancedMesh(barGeo, new MeshBasicMaterial({ depthTest: false, transparent: true }), BAR_CAPACITY);
+    this.bars.setColorAt(0, WHITE);
+    for (const mesh of [this.barBacks, this.bars]) {
+      mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+      mesh.frustumCulled = false;
+      mesh.count = 0;
+      scene.add(mesh);
+    }
+    this.barBacks.renderOrder = 10;
+    this.bars.renderOrder = 11;
+  }
+
+  private kindOf(def: ActorDef): Kind {
+    let kind = this.kinds.get(def.id);
+    if (!kind) this.kinds.set(def.id, kind = this.pool.add(troopGeometry(def)));
+    return kind;
+  }
+
+  /** Builds everything one kind needs, so nothing has to be made in the middle of a fight. */
+  private prepare(def: ActorDef): void {
+    if (this.creatures.handles(def)) { this.creatures.prepare(def); return; }
+    const kind = this.kindOf(def);
+    for (const geo of lighterCrowd(troopGeometry(def))) this.pool.add(geo, kind);
+    if (kind.length !== LOD_LEVELS) console.warn('visual.lod_missing', { actor: def.id, levels: kind.length });
+  }
+
+  /** Bars face the camera; its orientation is fixed, so one quaternion serves them all. */
+  setCameraQuaternion(q: Quaternion): void {
+    this.barQ.copy(q);
+  }
+
+  update(state: GameState, dt: number): void {
+    this.time += dt;
+    tickFooting(dt);
+    const standing = (id: number): boolean => (state.view?.structureHp[id] ?? 1) > 0;
+    comic.time.value = this.time;
+    if (this.waiting.length) {
+      this.prepare(this.waiting.pop()!);
+      if (!this.waiting.length) this.pool.send();
+    }
+    const alpha = Math.min(1.25, (performance.now() - state.snapshotAt) / SNAPSHOT_MS);
+    this.pool.begin();
+    let barCount = 0;
+    this.creatures.beginFrame();
+
+    for (const t of state.tracks.values()) {
+      const e = t.cur;
+      const def = ACTORS[e.def];
+      if (!def) continue;
+      const kind = this.creatures.handles(def) ? null : this.kindOf(def);
+
+      t.x = t.prevX + (e.x - t.prevX) * alpha;
+      t.z = t.prevZ + (e.z - t.prevZ) * alpha;
+      const moving = Math.abs(e.x - t.prevX) + Math.abs(e.z - t.prevZ) > 0.02;
+      const airborne = (e.flags & FLAG_AIRBORNE) !== 0;
+      const attacking = (e.flags & FLAG_ATTACKING) !== 0;
+      const phase = this.time * (airborne ? 3 : 11) + e.id;
+      let y = airborne ? FLY_HEIGHT + Math.sin(phase) * 0.5 : (e.flags & FLAG_ON_WALL) ? WALL_HEIGHT : 0;
+      if (!airborne && moving) y += Math.abs(Math.sin(phase)) * 0.14 * def.scale;
+
+      let face = e.facing - t.prevFacing;
+      if (face > Math.PI) face -= Math.PI * 2; else if (face < -Math.PI) face += Math.PI * 2;
+      // Moves the fighter as well, so it has to come before anything that uses its place.
+      const foot = footing(t, def.behavior === 'climber' && !airborne, y, t.prevFacing + face * Math.min(1, alpha), dt, standing), { facing, pitch } = foot;
+      t.y = y = foot.y;
+      const scale = def.scale * VISUAL_SCALE * rankScale(def.cls, packRank(e.level, e.rank));
+      const cast = castPose(e.id), blow = cast ? null : strikePose(e.id);
+      if (cast) t.y = y += cast.lift * scale;
+      const pixels = scale * this.pixelsAtOne / Math.max(1, Math.hypot(t.x - this.eye.x, y - this.eye.y, t.z - this.eye.z));
+      let top = 2.15;
+      if (kind) {
+        const level = this.levels[e.id] = pickLod(TROOP_HEIGHT * pixels, this.levels[e.id]);
+        // A short forward lunge adds weight to the swing of the arms.
+        const lunge = blow ? blow.lunge * (def.range < 6 ? 0.55 : -0.16) * def.scale : 0;
+        // Models carry their own colours; the tint only tells of a lasting effect.
+        this.c.copy(WHITE);
+        if (e.flags & FLAG_STUNNED) this.c.lerp(STUN_TINT, 0.7);
+        else if (e.status & 32 || e.flags & FLAG_BUFFED) this.c.lerp(GOLD_TINT, 0.4 + Math.sin(this.time * 8) * 0.2);
+        else if (e.status & 3) this.c.lerp(SLOW_TINT, 0.7);
+        else if (e.status & 4) this.c.lerp(POISON_TINT, 0.6);
+        if (cast) this.c.lerp(FLARE, cast.flare);
+        this.pool.place(kind, level, t.x + Math.sin(facing) * lunge, y, t.z + Math.cos(facing) * lunge, facing, pitch, cast ? scale * cast.wide : scale, cast ? scale * cast.tall : scale,
+          airborne ? this.time * 7 + e.id : cast ? cast.swing : blow ? blow.swing : phase, moving && !cast && !blow ? 1 : 0, cast ? 1.3 : blow ? 1.25 : 0, this.c);
+      } else {
+        top = this.creatures.place(e.id, def, t.x, y, t.z, facing, scale * (cast?.tall ?? 1), this.time, moving, attacking || !!cast, airborne, pixels) + 0.2;
+      }
+
+      if (barCount < BAR_CAPACITY && (e.hp < 250 || def.hp >= 10000)) {
+        const boss = def.hp >= 10000;
+        const w = boss ? 7 : Math.max(1, def.scale * 0.9);
+        const h = boss ? 3 : 1;
+        this.p.set(t.x - w / 2, y + top * scale + 0.4, t.z);
+        this.s.set(w, h, 1);
+        this.barBacks.setMatrixAt(barCount, this.m.compose(this.p, this.barQ, this.s));
+        this.s.set(Math.max(0.02, (e.hp / 255) * w), h, 1);
+        this.bars.setMatrixAt(barCount, this.m.compose(this.p, this.barQ, this.s));
+        this.bars.setColorAt(barCount, this.c.setHex(e.owner === OWNER_NONE ? 0xe5484d : e.owner === state.myId ? 0x5ee06a : 0x62b5ff));
+        barCount++;
+      }
+    }
+
+    this.creatures.endFrame();
+    this.pool.upload();
+    for (const mesh of [this.barBacks, this.bars]) {
+      mesh.count = barCount;
+      mesh.visible = barCount > 0;
+      if (barCount === 0) continue;
+      uploadRange(mesh.instanceMatrix, barCount);
+      if (mesh.instanceColor) uploadRange(mesh.instanceColor, barCount);
+    }
+  }
+}

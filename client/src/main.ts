@@ -1,0 +1,349 @@
+// Browser entry point: wires the network, the 3D layers and the UI together and runs the frame loop.
+import { ACTORS } from '../../shared/actor-catalog.ts';
+import { BattleMusic } from './audio/battle-music.ts';
+import { GameSounds } from './audio/game-sounds.ts';
+import { SoundSynth } from './audio/sound-synth.ts';
+import { BuildingViewLayer } from './building-view.ts';
+import { CameraController } from './camera-controller.ts';
+import { CastleView } from './castle-view.ts';
+import { playFxEvents } from './fx-events.ts';
+import { GameState } from './game-state.ts';
+import { GroundWarnings } from './ground-warnings.ts';
+import { InputController } from './input-controller.ts';
+import { controls, setControls, type ControlScheme } from './controls.ts';
+import { shaderSamples } from './model-bake.ts';
+import { Net } from './net.ts';
+import { recordProgress } from './progress-store.ts';
+import { ProjectileView } from './projectile-view.ts';
+import { SceneSetup, type Quality } from './scene-setup.ts';
+import { techSum } from '../../shared/tech-catalog.ts';
+import { isBossNight } from '../../shared/wave-table.ts';
+import { FLAG_ATTACKING } from '../../shared/snapshot-codec.ts';
+import type { MatchView } from '../../shared/protocol.ts';
+import { AdvicePanel } from './ui/advice-panel.ts';
+import { CardPanel } from './ui/card-panel.ts';
+import { HeroMarkers } from './comic/hero-marker.ts';
+import { HitFeedback } from './hit-feedback.ts';
+import { motion, setMotion } from './motion.ts';
+import { ConstructionBar } from './ui/construction-bar.ts';
+import { h } from './ui/dom-helpers.ts';
+import { ForecastPanel } from './ui/forecast-panel.ts';
+import { HeroPanel } from './ui/hero-panel.ts';
+import { HudTop } from './ui/hud-top.ts';
+import { icon } from './ui/icon-set.ts';
+import { LobbyScreen } from './ui/lobby-screen.ts';
+import { NotebookPanel } from './ui/notebook-panel.ts';
+import { OrdersSelection } from './ui/orders-selection.ts';
+import { SkillBar } from './ui/skill-bar.ts';
+import { TechPanel } from './ui/tech-panel.ts';
+import type { UiContext } from './ui/ui-context.ts';
+import { UnitRenderer } from './unit-renderer.ts';
+import { WildSites } from './wild-sites.ts';
+import { VfxManager } from './vfx-manager.ts';
+
+const canvas = document.getElementById('scene') as HTMLCanvasElement;
+const uiRoot = document.getElementById('ui') as HTMLElement;
+
+const state = new GameState();
+const setup = new SceneSetup(canvas);
+const camera = new CameraController(canvas);
+const castle = new CastleView();
+const buildings = new BuildingViewLayer();
+setup.scene.add(castle.root, buildings.root);
+const units = new UnitRenderer(setup.scene);
+const heroMarkers = new HeroMarkers(setup.scene);
+const wilds = new WildSites(setup.scene);
+const projectiles = new ProjectileView(setup.scene);
+const warnings = new GroundWarnings(setup.scene);
+const vfx = new VfxManager(setup.scene, setup.renderer, camera.camera);
+const synth = new SoundSynth();
+const sounds = new GameSounds(synth);
+const music = new BattleMusic(synth);
+
+// --- UI -------------------------------------------------------------------
+const tooltip = h('div', { id: 'tooltip', class: 'panel' });
+/** Where the tooltip's owner is, to notice when a panel covers it or it goes away. */
+let tipOwner: { root: Element; x: number; y: number } | null = null;
+const perf = h('div', { id: 'perf' });
+const settings = h('div', { class: 'panel settings', hidden: true });
+const perfText = h('span', {});
+const qualitySelect = h('select', {},
+  h('option', { value: 'low', text: 'Đồ hoạ: Thấp' }), h('option', { value: 'medium', text: 'Đồ hoạ: Vừa' }), h('option', { value: 'high', text: 'Đồ hoạ: Cao' }));
+const controlSelect = h('select', {}, h('option', { value: 'moba', text: 'Tướng: chuột và Q W E R' }), h('option', { value: 'wasd', text: 'Tướng: WASD và Q E X R' }));
+controlSelect.value = controls();
+controlSelect.addEventListener('change', () => { setControls(controlSelect.value as ControlScheme); controlSelect.blur(); state.notify(); });
+const volume = h('input', { type: 'range', min: '0', max: '100', value: String(Math.round(synth.volume * 100)), title: 'Âm lượng' });
+volume.addEventListener('input', () => synth.setVolume(Number(volume.value) / 100));
+const shakeBox = h('input', { type: 'checkbox' });
+shakeBox.checked = motion.on;
+shakeBox.addEventListener('change', () => setMotion(shakeBox.checked));
+const hits = new HitFeedback(state, vfx, camera, sounds);
+const numberBox = h('input', { type: 'checkbox' });
+numberBox.checked = hits.numbers;
+numberBox.addEventListener('change', () => hits.setNumbers(numberBox.checked));
+/** Two presses, so that a match is never thrown away by accident. */
+const leave = h('button', { text: 'Bỏ trận, về phòng chờ' });
+leave.addEventListener('click', () => {
+  if (!leave.classList.toggle('sure')) { ctx.send({ t: 'restart' }); settings.hidden = true; }
+  leave.textContent = leave.classList.contains('sure') ? 'Bấm lần nữa để bỏ trận' : 'Bỏ trận, về phòng chờ';
+});
+settings.append(controlSelect, qualitySelect, h('label', { class: 'volume', text: 'Âm lượng ' }, volume), h('label', { class: 'volume', text: 'Rung và chớp màn hình ' }, shakeBox), h('label', { class: 'volume', text: 'Số sát thương của tướng ' }, numberBox), perfText, leave);
+
+let hud: HudTop;
+const ctx: UiContext = {
+  state,
+  send: cmd => {
+    if (cmd.t === 'build' || cmd.t === 'move' || cmd.t === 'tower') sounds.place();
+    // Sent all the time while the movement keys are held, so they stay silent.
+    else if (!['steer', 'dash', 'hero', 'focus', 'halt', 'gather', 'cast'].includes(cmd.t)) sounds.click();
+    net.send(cmd);
+  },
+  toast: (text, error) => {
+    if (error) sounds.error();
+    hud.toast(text, error);
+  },
+  tooltip: (html, anchor) => {
+    if (!html || !anchor) { tooltip.style.display = 'none'; tipOwner = null; return; }
+    tooltip.innerHTML = html;
+    tooltip.style.display = 'block';
+    const r = anchor.getBoundingClientRect();
+    let root: Element = anchor;
+    while (root.parentElement && root.parentElement !== uiRoot) root = root.parentElement;
+    tipOwner = { root, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    const w = tooltip.offsetWidth, hgt = tooltip.offsetHeight;
+    tooltip.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
+    tooltip.style.top = `${Math.max(8, r.top - hgt - 10)}px`;
+  },
+};
+const tech = new TechPanel(ctx);
+const notebook = new NotebookPanel();
+/** A square button with a picture, its key in the corner. */
+function tool(art: string, title: string, key: string, press: () => void): HTMLButtonElement {
+  const el = h('button', { class: 'tool', title });
+  el.innerHTML = icon(art) + (key ? `<small>${key}</small>` : '');
+  el.addEventListener('click', press);
+  return el;
+}
+const techButton = tool('tech', 'Cây công nghệ', 'T', () => tech.toggle());
+perf.append(techButton, tool('book', 'Sổ tay nghề', 'N', () => notebook.toggle(state.me?.faction)),
+  tool('auto', 'Đồ hoạ và âm lượng', '', () => { settings.hidden = !settings.hidden; }), settings);
+hud = new HudTop(ctx);
+const bar = new ConstructionBar(ctx);
+const orders = new OrdersSelection(ctx);
+const cards = new CardPanel(ctx);
+const skills = new SkillBar(ctx);
+const hero = new HeroPanel(ctx);
+skills.openSheet = () => hero.open();
+const forecast = new ForecastPanel(ctx);
+const lobby = new LobbyScreen(ctx, name => net.connect(name));
+const advice = new AdvicePanel(ctx, step => {
+  if (step.open === 'cards' || step.open === 'chest') cards.toggle(step.open);
+  else if (step.open === 'tech') tech.toggle();
+  else if (step.open === 'hero') hero.open();
+  else if (step.squad !== undefined) { state.selectedBuilding = step.squad; state.notify(); }
+});
+const left = h('div', { id: 'left' }, hud.players, advice.root, forecast.root, hud.toasts);
+const dock = h('div', { id: 'dock' }, hero.plate, orders.orders);
+const deck = h('div', { id: 'deck' }, hud.errors, skills.root, bar.root);
+uiRoot.append(wilds.signs, left, dock, deck, hud.root, perf, orders.root, hero.sheet, cards.root, tech.root, notebook.root, tooltip, lobby.root);
+
+function setQuality(q: Quality, save = true): void {
+  setup.setQuality(q);
+  vfx.setQuality(q);
+  qualitySelect.value = q;
+  if (save) localStorage.setItem('realm-siege-quality', q);
+  resize();
+}
+qualitySelect.addEventListener('change', () => setQuality(qualitySelect.value as Quality));
+
+function refreshUi(): void {
+  if (tipOwner && !tipOwner.root.contains(document.elementFromPoint(tipOwner.x, tipOwner.y))) ctx.tooltip(null);
+  lobby.update();
+  hud.update();
+  bar.update();
+  orders.update();
+  skills.update();
+  hero.update();
+  forecast.update();
+  advice.update();
+  cards.update();
+  tech.update();
+  techButton.classList.toggle('ready', (state.me?.techPoints ?? 0) > 0);
+  techButton.hidden = !state.view || state.view.phase === 'lobby';
+  // Only the host may end a match for everyone.
+  leave.hidden = techButton.hidden || state.myId !== state.view?.hostId;
+  const place = state.place.type;
+  castle.showPlacement(place === 'build' || place === 'move' ? 'yard' : place === 'tower' ? 'slots' : 'none', state.view);
+  canvas.style.cursor = place === 'none' ? 'default' : 'crosshair';
+}
+state.onChange(refreshUi);
+
+// --- Impact ---------------------------------------------------------------
+const HOLD_SECONDS = 0.08;
+const flash = h('div', { id: 'flash' });
+uiRoot.prepend(flash, hits.edge, hits.root);
+let hold = 0, holdRest = 0;
+/** Stops bodies and effects for a few frames and lights the screen; not more than once a second. */
+function impact(): void {
+  if (holdRest > 0 || !motion.on) return;
+  hold = HOLD_SECONDS;
+  holdRest = 1;
+  camera.punch(6);
+  flash.animate([{ opacity: 0.5 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' });
+}
+
+// --- Network --------------------------------------------------------------
+let lastPhase = 'lobby';
+const net: Net = new Net({
+  welcome: id => { state.myId = id; state.notify(); },
+  view: v => {
+    state.view = v;
+    recordProgress(v, state.myId);
+    hits.watchHero();
+    if (v.phase !== lastPhase) {
+      // Houses cannot be moved at night, so drop one that is still in hand.
+      if (v.phase === 'night' && state.place.type === 'move' && techSum(state.me?.tech ?? [], 'nightMove') <= 0) state.place = { type: 'none' };
+      if (v.phase === 'lobby') {
+        state.clearEntities();
+        buildings.clear();
+        vfx.clear();
+        state.selectedBuilding = -1;
+        state.place = { type: 'none' };
+      }
+      if (lastPhase === 'lobby' && v.phase === 'day') camera.focus(0, 6);
+      if (v.phase === 'won') sounds.victory();
+      else if (v.phase === 'lost') sounds.defeat();
+      else if (v.phase === 'day' && lastPhase === 'night') sounds.dawn();
+      console.info('match.phase', { phase: v.phase, night: v.night });
+      lastPhase = v.phase;
+    }
+    state.notify();
+  },
+  fx: events => playFxEvents(events, {
+    state, vfx, projectiles, warnings, camera, sounds, hits, toast: text => hud.toast(text), banner: text => hud.showBanner(text), impact,
+  }),
+  snapshot: (tick, entities) => state.applySnapshot(tick, entities),
+  error: msg => ctx.toast(msg, true),
+  replaced: () => {
+    const here = h('button', { class: 'primary big', text: 'Chơi ở tab này' });
+    here.addEventListener('click', () => location.reload());
+    uiRoot.append(h('div', { id: 'end' }, h('div', { class: 'box panel' },
+      h('h1', { text: 'Game đang mở ở tab khác' }), h('p', { text: 'Chỗ của bạn đã chuyển sang tab mới hơn.' }), here)));
+  },
+  closed: () => {
+    hud.toast('Mất kết nối với máy chủ. Đang thử nối lại...', true);
+    console.warn('net.closed');
+  },
+});
+
+const input = new InputController(setup.scene, canvas, camera.camera, state, {
+  send: cmd => ctx.send(cmd),
+  toggleTech: () => tech.toggle(),
+  toggleHero: () => hero.toggle(),
+  toggleNotebook: () => notebook.toggle(state.me?.faction),
+  closeOverlay: () => cards.close() || hero.close() || notebook.close() || tech.close(),
+  digit: i => { if (!cards.key(i)) skills.key(i); },
+  toggleCards: which => cards.toggle(which),
+  learn: slot => skills.learn(slot),
+});
+uiRoot.append(input.preview.hint);
+
+projectiles.watch(state);
+vfx.marks = projectiles.marks;
+projectiles.onImpact = (x, z) => {
+  vfx.play('boulder', x, z, 4.5);
+  sounds.boom(5);
+  camera.addShake(0.5);
+};
+
+function resize(): void {
+  setup.resize(innerWidth, innerHeight);
+  camera.resize(innerWidth / innerHeight);
+}
+addEventListener('resize', resize);
+setQuality((localStorage.getItem('realm-siege-quality') as Quality | null) ?? 'medium', false);
+refreshUi();
+
+// Build every shader now, while the player is still in the lobby.
+setup.renderer.compile(setup.scene, camera.camera);
+setup.renderer.compile(shaderSamples(), camera.camera, setup.scene);
+
+// --- Audio ---------------------------------------------------------------
+let clashClock = 0;
+function updateAudio(dt: number): void {
+  const view = state.view;
+  if (view?.phase === 'night') music.setScene('battle', view.enemiesLeft, isBossNight(view.night));
+  else music.setScene(view?.phase === 'won' || view?.phase === 'lost' ? 'silent' : 'calm');
+  music.update();
+  // Steel on steel while a melee is going on: sample a few units instead of scanning them all.
+  clashClock += dt;
+  if (clashClock < 0.13 || view?.phase !== 'night') return;
+  clashClock = 0;
+  let checked = 0;
+  for (const t of state.tracks.values()) {
+    if (t.cur.flags & FLAG_ATTACKING) { sounds.clash(); break; }
+    if (++checked >= 24) break;
+  }
+}
+
+// --- Frame loop -----------------------------------------------------------
+/** The castle shown behind the lobby: whole, at full level, on a stormy night. */
+const SHOWCASE = { structureHp: [], structureMax: [], wallLevel: [3, 3, 3, 3], keepHp: 1, keepMax: 1 } as unknown as MatchView;
+let last = performance.now(), time = 0, frames = 0, fpsClock = 0, fps = 60, slowSeconds = 0, autoLowered = false;
+function frame(now: number): void {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  time += dt;
+  const view = state.view;
+  const night = view?.phase === 'night';
+  const lobbyView = !view || view.phase === 'lobby';
+  camera.attract = lobbyView;
+  camera.follow = !lobbyView && state.followHero && state.me ? state.tracks.get(state.me.heroId) ?? null : null;
+  camera.letters = controls() === 'wasd';
+  camera.update(dt);
+  units.setCameraQuaternion(camera.camera.quaternion);
+  setup.update(dt, night || lobbyView);
+  if (lobbyView) castle.update(SHOWCASE, true);
+  else if (view) {
+    castle.update(view, night);
+    buildings.update(view, state.selectedBuilding, time);
+  }
+  hold = Math.max(0, hold - dt);
+  holdRest = Math.max(0, holdRest - dt);
+  const shown = hold > 0 ? dt * 0.05 : dt;
+  units.update(state, shown);
+  heroMarkers.update(state, time);
+  wilds.update(view, camera.camera, state.me ? state.tracks.get(state.me.heroId) ?? null : null, time);
+  projectiles.update(shown);
+  warnings.update(dt);
+  vfx.update(shown);
+  hits.update(dt, camera.camera);
+  input.update(dt);
+  updateAudio(dt);
+
+  frames++;
+  fpsClock += dt;
+  if (fpsClock >= 1) {
+    fps = frames / fpsClock;
+    frames = 0;
+    fpsClock = 0;
+    const info = setup.renderer.info.render;
+    perfText.textContent = `${fps.toFixed(0)} FPS · ${state.tracks.size} quân · ${info.calls} lệnh vẽ`;
+    // A weak machine drops itself to the lowest quality once, instead of crawling through a siege.
+    const fair = night && !vfx.warming && document.hasFocus();
+    slowSeconds = fps < 26 && qualitySelect.value !== 'low' && fair ? slowSeconds + 1 : 0;
+    if (slowSeconds >= 5 && !autoLowered) {
+      autoLowered = true;
+      setQuality('low', false);
+      hud.toast('Máy đang chậm: đã tự hạ đồ hoạ xuống mức Thấp.');
+      console.info('visual.quality_auto_lowered', { fps: Math.round(fps) });
+    }
+  }
+  // Last, because a change of quality resizes the canvas, which wipes whatever was drawn before it.
+  setup.renderer.render(setup.scene, camera.camera);
+}
+requestAnimationFrame(frame);
+
+// Handy when chasing a visual bug from the browser console.
+Object.assign(window, { realmSiege: { state, vfx, setup, camera, net, actors: ACTORS } });

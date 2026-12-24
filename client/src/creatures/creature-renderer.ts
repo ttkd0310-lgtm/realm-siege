@@ -1,0 +1,125 @@
+// Animates mythical beasts and bosses. Each has its own joints and moves on its own, but
+// all of one kind are drawn together, so dozens of them stay cheap.
+import type { Scene, SkinnedMesh } from 'three';
+import type { ActorDef } from '../../../shared/actor-types.ts';
+import { strikePose } from '../attack-poses.ts';
+import { pickLod } from '../geometry-lod.ts';
+import { bakeJointed, jointedGeometry, lighterJointed } from '../model-bake.ts';
+import { BeastCrowd, jointTable, syncBeastPasses } from './beast-crowd.ts';
+import { behemoth, chimera, griffin, unicorn } from './creature-beasts.ts';
+import { boneDragon, fireDragon, frostWyrm, hydra, shadowDragon } from './creature-dragons.ts';
+import { cyclops, lichKing, ogre, pitLord, treant } from './creature-giants.ts';
+import { lairOgre, lairSpider, lairWraith } from './creature-lairs.ts';
+import type { CreatureRig, Pose } from './creature-kit.ts';
+import { broodQueen, giantKing } from './creature-tyrants.ts';
+import { phoenix, seraph, thunderbird } from './creature-winged.ts';
+
+const BUILDERS: Record<string, (color: number) => CreatureRig> = {
+  holy_seraph: seraph, holy_griffin: griffin, holy_unicorn: unicorn,
+  ivory_dragon: fireDragon, ivory_frostwyrm: frostWyrm, ivory_phoenix: phoenix,
+  fury_behemoth: behemoth, fury_cyclops: cyclops, fury_hydra: hydra,
+  wild_treant: treant, wild_thunderbird: thunderbird, wild_chimera: chimera,
+  ivory_shadowdragon: shadowDragon, wild_forestgod: treant,
+  m_ogre: ogre, m_bonedragon: boneDragon, m_pitlord: pitLord, m_lichking: lichKing,
+  m_broodqueen: broodQueen, m_giantking: giantKing,
+  m_lair_ogre: lairOgre, m_lair_spider: lairSpider, m_lair_wraith: lairWraith, ally_ent: treant,
+};
+
+export const CREATURE_IDS = Object.keys(BUILDERS);
+
+/** Builds one creature as a model of its own, for showing it outside a battle. */
+export function spawnCreature(def: Pick<ActorDef, 'id' | 'color'>): { rig: CreatureRig; mesh: SkinnedMesh } {
+  const rig = BUILDERS[def.id](def.color);
+  const mesh = bakeJointed(def.id, rig.parts, rig.joints);
+  rig.root.add(mesh);
+  return { rig, mesh };
+}
+
+interface Live {
+  rig: CreatureRig;
+  actor: string;
+  /** Detail level drawn last frame; 0 is the full model. */
+  level: number;
+  seen: number;
+}
+
+export class CreatureRenderer {
+  private live = new Map<number, Live>();
+  private frame = 0;
+  private pose: Pose = { time: 0, moving: false, attacking: false, airborne: false };
+  private scene: Scene;
+  /** Per kind, one crowd for each detail level, full first. The lighter ones arrive in the lobby. */
+  private crowds = new Map<string, BeastCrowd[]>();
+
+  constructor(scene: Scene) {
+    this.scene = scene;
+    // One crowd up front, so its shaders are compiled with the rest of the scene.
+    this.crowdsOf('m_ogre', ogre(0xffffff));
+  }
+
+  private crowdsOf(kind: string, rig: CreatureRig): BeastCrowd[] {
+    let crowds = this.crowds.get(kind);
+    if (!crowds) this.crowds.set(kind, crowds = [new BeastCrowd(this.scene, jointedGeometry(kind, rig.parts))]);
+    return crowds;
+  }
+
+  handles(def: ActorDef): boolean {
+    return def.id in BUILDERS;
+  }
+
+  /** Makes the lighter copies of one kind ahead of the battle. */
+  prepare(def: ActorDef): void {
+    const rig = BUILDERS[def.id](def.color), crowds = this.crowdsOf(def.id, rig);
+    if (crowds.length > 1) return;
+    const lighter = lighterJointed(rig.parts);
+    for (const geo of lighter) crowds.push(new BeastCrowd(this.scene, geo));
+    for (const crowd of crowds) crowd.castFrom(lighter[lighter.length - 1]);
+  }
+
+  beginFrame(): void {
+    this.frame++;
+    jointTable.begin();
+    for (const crowds of this.crowds.values()) for (const crowd of crowds) crowd.begin();
+  }
+
+  /**
+   * Places and animates the model of one entity; returns the model height at scale 1.
+   * `pixels` is how tall one metre of the unscaled model is on screen.
+   */
+  place(id: number, def: ActorDef, x: number, y: number, z: number, facing: number, scale: number, time: number,
+    moving: boolean, attacking: boolean, airborne: boolean, pixels: number): number {
+    let entry = this.live.get(id);
+    // The server reuses ids, so the same id can come back as a different creature.
+    if (!entry || entry.actor !== def.id) {
+      entry = { rig: BUILDERS[def.id](def.color), actor: def.id, level: 0, seen: this.frame };
+      this.live.set(id, entry);
+      console.info('visual.creature_spawned', { actor: def.id, live: this.live.size });
+    }
+    entry.seen = this.frame;
+    const { rig } = entry;
+    entry.level = pickLod(rig.height * pixels, entry.level);
+    rig.root.rotation.y = facing;
+    rig.root.scale.setScalar(scale);
+    const pose = this.pose;
+    pose.time = time + id * 1.37;
+    pose.moving = moving;
+    pose.attacking = attacking;
+    const blow = strikePose(id);
+    pose.beat = blow?.beat;
+    pose.weight = blow ? blow.weight : attacking ? 1 : 0;
+    pose.airborne = airborne;
+    for (const animate of rig.animators) animate(pose);
+    rig.root.updateMatrixWorld(true);
+    const crowds = this.crowdsOf(def.id, rig);
+    crowds[Math.min(entry.level, crowds.length - 1)].add(rig.joints, x, y, z);
+    return rig.height;
+  }
+
+  /** Forgets entities that were not placed this frame and hands the rest to the GPU. */
+  endFrame(): void {
+    for (const [id, entry] of this.live) if (entry.seen !== this.frame) this.live.delete(id);
+    syncBeastPasses();
+    jointTable.upload();
+    for (const crowds of this.crowds.values()) for (const crowd of crowds) crowd.upload();
+  }
+}

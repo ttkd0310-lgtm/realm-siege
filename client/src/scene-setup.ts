@@ -1,0 +1,95 @@
+// Renderer, lighting and the day/night mood shared by the whole scene.
+import {
+  AmbientLight, Color, DirectionalLight, Fog, HemisphereLight, NeutralToneMapping, Scene, SRGBColorSpace, WebGLRenderer,
+} from 'three';
+import { Backdrop } from './comic/backdrop.ts';
+import { comic, installComicBands, setComicPasses } from './comic/comic-shading.ts';
+import { ash, makeGround, makeWilds } from './comic/landscape.ts';
+import { makeScenery } from './comic/war-scenery.ts';
+import { NightTorches } from './night-torches.ts';
+import { PixelBudget } from './pixel-budget.ts';
+
+export type Quality = 'low' | 'medium' | 'high';
+
+/** Day is sunlit and open; the night's storm drains the colour so fire, eyes and spells carry the picture. */
+const DAY = { sky: new Color(0x9fd0ee), sun: new Color(0xfff0cf), sunPower: 2.7, up: new Color(0xd4e8ff), down: new Color(0x8a7aa0), hemi: 1.25, fog: new Color(0xbcd9e4), shade: 0.4 };
+const NIGHT = { sky: new Color(0x3c4a58), sun: new Color(0xd6e2ff), sunPower: 1.5, up: new Color(0x8ba2c0), down: new Color(0x4c4258), hemi: 0.68, fog: new Color(0x64757f), shade: 0.55 };
+
+// Three builds its shaders from shared text, so the bands must be in place before any material is used.
+installComicBands();
+
+export class SceneSetup {
+  readonly renderer: WebGLRenderer;
+  readonly scene = new Scene();
+  private sun = new DirectionalLight(0xffffff, 2);
+  private hemi = new HemisphereLight(0xcfe4ff, 0x3a4a2a, 1);
+  private fog = new Fog(0x000000, 260, 560);
+  private nightAmount = 0;
+  private torches = new NightTorches();
+  private backdrop = new Backdrop();
+  private ground = makeGround(4);
+  private sky = new Color();
+  private pixels = new PixelBudget();
+
+  constructor(canvas: HTMLCanvasElement) {
+    // The stencil keeps overlapping shadows from darkening the same spot twice.
+    this.renderer = new WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
+    // Reading shader logs back stalls the page for each shader; ?debug in the address turns the checks on again.
+    this.renderer.debug.checkShaderErrors = location.search.includes('debug');
+    this.renderer.outputColorSpace = SRGBColorSpace;
+    // Neutral keeps flat colours as they were picked; a filmic curve would grey them.
+    this.renderer.toneMapping = NeutralToneMapping;
+    this.scene.fog = this.fog;
+    this.sun.position.set(-60, 120, 70);
+    comic.sun.value.copy(this.sun.position).normalize();
+    this.scene.add(this.sun, this.hemi, new AmbientLight(0xffffff, 0.18));
+    this.scene.add(this.ground, makeWilds(), makeScenery(27.6), this.torches.root, this.backdrop.root);
+    // Haze starts behind whatever the camera looks at, so the field stays crisp at any zoom.
+    this.scene.onBeforeRender = (_r, _s, camera) => {
+      const down = Math.max(0.2, camera.matrixWorld.elements[9]), reach = Math.min(260, camera.matrixWorld.elements[13] / down);
+      this.fog.near = reach + 70;
+      this.fog.far = reach + 430;
+    };
+    this.setQuality('medium');
+    this.applyMood(0);
+  }
+
+  setQuality(q: Quality): void {
+    const cap = q === 'low' ? 1 : q === 'medium' ? 1.5 : 2;
+    // High is a choice for sharpness, so it gives up less of it when a battle gets heavy.
+    this.renderer.setPixelRatio(this.pixels.reset(Math.min(devicePixelRatio, cap), q === 'high' ? 1 : 0.85));
+    setComicPasses(q !== 'low');
+    this.backdrop.setRich(q !== 'low');
+  }
+
+  resize(w: number, h: number): void {
+    this.renderer.setSize(w, h, false);
+  }
+
+  /** Eases toward day (0) or night (1). */
+  update(dt: number, night: boolean): void {
+    const ratio = this.pixels.frame(performance.now());
+    if (ratio !== null) this.renderer.setPixelRatio(ratio);
+    const want = night ? 1 : 0;
+    this.torches.update(dt, this.nightAmount);
+    this.backdrop.update(dt);
+    if (this.nightAmount === want) return;
+    const step = dt / 3;
+    this.nightAmount = want > this.nightAmount ? Math.min(want, this.nightAmount + step) : Math.max(want, this.nightAmount - step);
+    this.applyMood(this.nightAmount);
+  }
+
+  private applyMood(n: number): void {
+    this.sky.copy(DAY.sky).lerp(NIGHT.sky, n);
+    this.scene.background = this.sky;
+    this.fog.color.copy(DAY.fog).lerp(NIGHT.fog, n);
+    this.sun.color.copy(DAY.sun).lerp(NIGHT.sun, n);
+    this.sun.intensity = DAY.sunPower + (NIGHT.sunPower - DAY.sunPower) * n;
+    this.hemi.color.copy(DAY.up).lerp(NIGHT.up, n);
+    this.hemi.groundColor.copy(DAY.down).lerp(NIGHT.down, n);
+    this.hemi.intensity = DAY.hemi + (NIGHT.hemi - DAY.hemi) * n;
+    ash.value = n;
+    this.backdrop.setMood(n, this.fog.color);
+    comic.shadowAlpha.value = DAY.shade + (NIGHT.shade - DAY.shade) * n;
+  }
+}

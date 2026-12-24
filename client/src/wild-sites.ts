@@ -1,0 +1,82 @@
+// The lair and the singing stones outside the castle, with signs at the edge of the screen
+// that lead the player to them by day.
+import { type Group, type PerspectiveCamera, type Scene, Vector3 } from 'three';
+import { actorById } from '../../shared/actor-catalog.ts';
+import type { MatchView } from '../../shared/protocol.ts';
+import { makeLair, makeSongStone } from './comic/wild-models.ts';
+import { h, setHtml } from './ui/dom-helpers.ts';
+import { icon } from './ui/icon-set.ts';
+
+/** Room kept for the panels around the free middle of the screen, in pixels. */
+const MARGIN = { left: 350, top: 125, right: 115, bottom: 235 };
+
+export class WildSites {
+  /** Signs drawn over the scene, below the panels. */
+  readonly signs = h('div', { id: 'wild-signs' });
+  private scene: Scene;
+  private lair: ReturnType<typeof makeLair> | null = null;
+  private stones: Group[] = [];
+  private pool: HTMLElement[] = [];
+  private spot = new Vector3();
+
+  constructor(scene: Scene) {
+    this.scene = scene;
+    this.signs.style.cssText = 'position:absolute;inset:0;pointer-events:none;overflow:hidden';
+  }
+
+  update(view: MatchView | null, camera: PerspectiveCamera, hero: { x: number; z: number } | null, time: number): void {
+    const playing = !!view && (view.phase === 'day' || view.phase === 'night');
+    const lair = playing ? view.lair : null, stones = playing ? view.stones : [];
+    if (lair && !this.lair) this.scene.add((this.lair = makeLair()).root);
+    if (this.lair) {
+      this.lair.root.visible = !!lair;
+      if (lair) {
+        // The mouth looks towards the castle; its lord stands in front of it.
+        const d = Math.hypot(lair.x, lair.z) || 1;
+        this.lair.root.position.set(lair.x + (lair.x / d) * 7, 0, lair.z + (lair.z / d) * 7);
+        this.lair.root.rotation.y = Math.atan2(-lair.x, -lair.z);
+        this.lair.setCleared(lair.cleared);
+      }
+    }
+    while (this.stones.length < stones.length) {
+      const stone = makeSongStone();
+      this.stones.push(stone);
+      this.scene.add(stone);
+    }
+    this.stones.forEach((s, i) => {
+      s.visible = i < stones.length;
+      if (s.visible) s.position.set(stones[i][0], Math.sin(time * 2 + i) * 0.12, stones[i][1]);
+    });
+    const signs: Array<[x: number, z: number, art: string, name: string]> = [];
+    if (playing && view.phase === 'day') {
+      if (lair && !lair.cleared) signs.push([lair.x, lair.z, 'skull', actorById(lair.unit).name]);
+      for (const [x, z] of stones) signs.push([x, z, 'element-life', 'Đá hát']);
+    }
+    signs.forEach((s, i) => this.sign(i, s, camera, hero));
+    for (let i = signs.length; i < this.pool.length; i++) this.pool[i].hidden = true;
+  }
+
+  private sign(i: number, [x, z, art, name]: [number, number, string, string], camera: PerspectiveCamera, hero: { x: number; z: number } | null): void {
+    let el = this.pool[i];
+    if (!el) {
+      el = this.pool[i] = h('div', { class: 'panel wild-sign' });
+      el.style.cssText = 'position:absolute;left:0;top:0;padding:3px 9px;display:flex;gap:6px;align-items:center;font-size:12.5px;white-space:nowrap';
+      this.signs.append(el);
+    }
+    const p = this.spot.set(x, 5, z).project(camera);
+    // Behind the camera the projection is mirrored.
+    const flip = p.z > 1 ? -1 : 1;
+    const midX = (MARGIN.left + innerWidth - MARGIN.right) / 2, midY = (MARGIN.top + innerHeight - MARGIN.bottom) / 2;
+    const halfX = Math.max(40, innerWidth - MARGIN.right - midX), halfY = Math.max(40, innerHeight - MARGIN.bottom - midY);
+    const dx = ((p.x * flip + 1) / 2) * innerWidth - midX, dy = ((1 - p.y * flip) / 2) * innerHeight - midY;
+    const over = Math.max(Math.abs(dx) / halfX, Math.abs(dy) / halfY, 0.01);
+    const away = flip < 0 || over > 1;
+    // A sign is only needed while its place is out of sight.
+    el.hidden = !away;
+    el.style.display = away ? 'flex' : 'none';
+    if (!away) return;
+    el.style.transform = `translate(${Math.round(midX + dx / over)}px, ${Math.round(midY + dy / over)}px) translate(-50%, -50%)`;
+    const metres = hero ? ` · ${Math.round(Math.hypot(x - hero.x, z - hero.z))} m` : '';
+    setHtml(el, `${icon(art)}<span><b>${name}</b>${metres}</span>`);
+  }
+}

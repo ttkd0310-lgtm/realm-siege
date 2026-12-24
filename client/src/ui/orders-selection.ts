@@ -1,0 +1,145 @@
+// Left: army-wide orders and the hero. Right: the selected building and its squad.
+import { findActor, standsOnWall } from '../../../shared/actor-catalog.ts';
+import { MAX_BUILDING_LEVEL, SELL_REFUND } from '../../../shared/building-catalog.ts';
+import { formationDef } from '../../../shared/formations.ts';
+import { SIDE_NAMES, type Side } from '../../../shared/game-constants.ts';
+import { esc, h, onAction, setHtml } from './dom-helpers.ts';
+import { techSum } from '../../../shared/tech-catalog.ts';
+import { slotSkill } from '../../../shared/squad-build.ts';
+import { housePic, pips, unitPic } from './art.ts';
+import { icon } from './icon-set.ts';
+import { squadBuildHtml, type HeldSigil } from './squad-build-view.ts';
+import { buildingName, unitTooltip, upgradeCost, type UiContext } from './ui-context.ts';
+
+export class OrdersSelection {
+  readonly root = h('div', {});
+  private ctx: UiContext;
+  private held: HeldSigil | null = null;
+  /** Lives in the dock at the bottom left, under the skill bar. */
+  readonly orders = h('div', { id: 'orders', class: 'panel' });
+  private selection = h('div', { id: 'selection', class: 'panel' });
+
+  constructor(ctx: UiContext) {
+    this.ctx = ctx;
+    this.root.append(this.selection);
+    for (const part of [this.orders, this.selection]) this.listen(part);
+  }
+
+  private listen(part: HTMLElement): void {
+    const { ctx } = this;
+    onAction(part, (act, arg) => this.act(act, arg));
+    part.addEventListener('pointerover', ev => {
+      const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-unit-tip]');
+      const unit = el ? findActor(el.dataset.unitTip!) : undefined;
+      if (el && unit) ctx.tooltip(unitTooltip(unit, Number(el.dataset.level) || 1), el);
+    });
+    part.addEventListener('pointerout', () => ctx.tooltip(null));
+  }
+
+  /** Arms targeting for a manual skill of a squad or a legendary beast. */
+  beginCast(id: number, slot = 0): void {
+    const { state } = this.ctx;
+    const me = state.me;
+    if (!me) return;
+    const house = state.view?.buildings.find(b => b.id === id);
+    const unit = findActor(house?.unit ?? '');
+    const sk = house?.build ? slotSkill(house.build.slots[slot]) : unit?.skill;
+    if (!unit || !sk) return;
+    state.setPlace({ type: 'cast', id, slot, radius: sk.radius, range: sk.range > 0 ? sk.range : Math.max(unit.range, sk.radius) });
+  }
+
+  private act(act: string, arg: string): void {
+    const { state, send } = this.ctx;
+    const sel = state.selected;
+    switch (act) {
+      case 'sortie': send({ t: 'stance', id: -1, stance: 'sortie' }); break;
+      case 'recall': send({ t: 'stance', id: -1, stance: 'hold' }); break;
+      case 'autocast': send({ t: 'autocast', on: !state.me?.autocast }); break;
+      case 'side': if (sel) send({ t: 'assign', id: sel.id, side: Number(arg) as Side | -1 }); break;
+      case 'stance': if (sel) send({ t: 'stance', id: sel.id, stance: sel.stance === 'hold' ? 'sortie' : 'hold' }); break;
+      case 'move':
+        if (sel) {
+          state.rot = sel.rot;
+          state.setPlace(state.place.type === 'move' ? { type: 'none' } : { type: 'move', id: sel.id });
+        }
+        break;
+      case 'upgrade': if (sel) send({ t: 'upgrade', id: sel.id }); break;
+      case 'sell': if (sel) { send({ t: 'sell', id: sel.id }); state.select(-1); } break;
+      case 'sigilFrom': {
+        const [slot, index] = arg.split(':').map(Number);
+        const same = this.held?.from === sel?.id && this.held?.slot === slot && this.held.index === index;
+        this.held = sel && !same ? { from: sel.id, slot, index } : null;
+        this.update();
+        break;
+      }
+      case 'sigilTo':
+        if (sel && this.held) send({ t: 'sigil', ...this.held, to: sel.id, toSlot: Number(arg) });
+        this.held = null;
+        break;
+      case 'cast': if (sel) this.beginCast(sel.id, Number(arg) || 0); break;
+      case 'school': if (sel) send({ t: 'school', id: sel.id, unit: arg }); break;
+      default:
+    }
+  }
+
+  update(): void {
+    const { view, me, selected, myId } = this.ctx.state;
+    const playing = !!view && !!me && (view.phase === 'day' || view.phase === 'night');
+    this.root.hidden = this.orders.hidden = !playing;
+    if (!view || !me || !playing) return;
+    const melee = view.buildings.filter(b => b.owner === myId && b.unit && findActor(b.unit)?.cls === 'melee');
+    const out = melee.filter(b => b.stance === 'sortie').length;
+    setHtml(this.orders, `
+      <div class="row army" title="Quân cận chiến: ${out}/${melee.length} đội đang ở ngoài thành (phím Space)">
+        <button class="big ${out > 0 ? 'on' : 'primary'}" data-act="sortie">${icon('sortie')}<span>Xông ra<small>${out}/${melee.length} đội</small></span></button>
+        <button class="big" data-act="recall">${icon('recall')}<span>Thu quân<small>Space</small></span></button>
+        <button class="auto ${me.autocast ? 'on' : ''}" data-act="autocast" title="Thánh thú và tướng tự dùng chiêu: ${me.autocast ? 'đang bật' : 'đang tắt'}">${icon('auto')}</button></div>`);
+
+    this.selection.hidden = !selected;
+    if (!selected) return;
+    const unit = selected.unit ? findActor(selected.unit) : undefined;
+    const mine = selected.owner === myId;
+    const owner = view.players[selected.owner];
+    const cost = upgradeCost(selected);
+    const maxed = selected.level >= MAX_BUILDING_LEVEL;
+    const sideButtons = ([0, 1, 2, 3] as const).map(s =>
+      `<button class="${selected.side === s && (selected.pinned || !onWall) ? 'on' : ''} ${view.attackSides.includes(s) ? 'hot' : ''}" data-act="side" data-arg="${s}">${SIDE_NAMES[s]}${''}</button>`).join('');
+    const onWall = !!unit && standsOnWall(unit);
+    const sides = unit ? `<div class="stat">Giữ mặt:</div><div class="row">${sideButtons}</div>
+      <div class="row"><button class="${selected.pinned ? '' : 'on'}" data-act="side" data-arg="-1" title="${onWall ? 'Ban ngày dàn quanh tường, ban đêm tự chạy tới chỗ có quái' : 'Mỗi sáng đội tự sang mặt sắp bị đánh'}">${selected.pinned ? 'Cho đội tự chọn mặt' : onWall ? 'Tự chạy tới chỗ có quái' : 'Tự sang mặt sắp bị đánh'}</button></div>
+      ${view.attackSides.includes(selected.side) || onWall && !selected.pinned ? '' : '<div class="dim">Đêm này quái không đánh mặt đội đang giữ.</div>'}` : '';
+    // Wall-top squads never leave the wall, so they get no sortie toggle.
+    const leavesCastle = !!unit && (unit.flying || unit.range <= 6);
+    const stance = leavesCastle
+      ? `<div class="row"><button class="${selected.stance === 'sortie' ? 'on' : ''}" data-act="stance">${
+        selected.stance === 'sortie' ? 'Đang xông ra (bấm để thu về)' : 'Đang giữ cổng (bấm để xông ra)'}</button></div>` : '';
+    const wait = selected.build ? -1 : selected.cooldowns[0] ?? -1;
+    const cast = wait >= 0
+      ? `<div class="row"><button class="primary" data-act="cast" ${wait > 0 || selected.alive === 0 ? 'disabled' : ''}>${
+        esc(unit?.skill?.name ?? 'Chiêu')}${wait > 0 ? ` (${wait}s)` : ''}</button></div>` : '';
+    const build = squadBuildHtml(selected, view, me, mine, this.held);
+    const moving = this.ctx.state.place.type === 'move';
+    const fixed = view.phase === 'night' && techSum(me.tech, 'nightMove') <= 0;
+    const move = selected.slot < 0
+      ? `<div class="row"><button class="${moving ? 'on' : ''}" data-act="move" ${fixed ? 'disabled' : ''}>${
+        fixed ? 'Chỉ dời nhà được ban ngày' : moving ? 'Bấm vào chỗ mới trong sân' : `${icon('move')}Dời nhà`}</button></div>` : '';
+    const formations = selected.formations.map(f => formationDef(f.id))
+      .map(f => `<div class="formation"><b>${f.name}</b> ${esc(f.effect)}</div>`).join('');
+    // Raising and selling come first, so they never hide below the fold of a long panel.
+    const trade = mine ? `<div class="row">
+          <button class="${maxed ? '' : 'primary'}" data-act="upgrade" ${maxed || me.gold < cost ? 'disabled' : ''}>${maxed ? 'Cấp tối đa' : `${icon('upgrade')}Nâng cấp ${icon('gold')}${cost}`}</button>
+          <button data-act="sell" ${view.phase === 'night' ? 'disabled' : ''}>${icon('sell')}Bán +${Math.round(selected.spent * (techSum(me.tech, 'salvage') > 0 ? 1 : SELL_REFUND))}</button>
+        </div>` : '<div class="dim">Công trình của đồng đội.</div>';
+    const controls = mine ? `${sides}${stance}${cast}${move}` : '';
+    setHtml(this.selection, `
+      <div class="sel-head" ${unit ? `data-unit-tip="${unit.id}" data-level="${selected.level}"` : ''}>
+        ${unit ? unitPic(unit.id) : housePic(selected.kind, owner?.faction ?? me.faction, selected.level)}
+        <div><h4>${esc(buildingName(selected))}</h4>${pips(selected.level, MAX_BUILDING_LEVEL)}<span class="dim">${mine ? '' : `của ${esc(owner?.name ?? '?')}`}</span></div></div>
+      <div class="meter" title="Máu của nhà">${icon('keep')}<div class="bar"><div class="fill" style="width:${Math.round((selected.hp / Math.max(1, selected.maxHp)) * 100)}%"></div><span>${selected.hp}/${selected.maxHp}</span></div></div>
+      ${unit ? `<div class="meter" title="Số quân còn sống">${icon('swords')}<div class="bar"><div class="fill troops" style="width:${Math.round((selected.alive / Math.max(1, selected.size)) * 100)}%"></div><span>${selected.alive}/${selected.size} quân</span></div></div>` : ''}
+      ${trade}
+      ${build}
+      ${formations}
+      ${controls}`);
+  }
+}

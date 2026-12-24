@@ -1,0 +1,8 @@
+node_modules/
+client/out/
+*.log
+*.tmp
+.env
+.env.*
+artifacts/*.png
+artifacts/*.jpg

@@ -1,0 +1,75 @@
+// The "Nên làm" panel: its advice is always possible, and following it is enough to win on the
+// first difficulty. Also the right to fight a lost night again.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { FactionId } from '../shared/actor-types.ts';
+import { nextSteps } from '../shared/advice.ts';
+import { parseCommand } from '../shared/protocol.ts';
+import { Match } from '../server/sim/match.ts';
+import { followAdvice } from './advice-player.ts';
+
+function solo(seed: number, faction: FactionId = 'holy'): Match {
+  const m = new Match(seed);
+  m.addPlayer('A', faction);
+  m.start();
+  return m;
+}
+
+test('the first morning starts with the two squads the gold is for', () => {
+  const m = solo(1);
+  assert.equal(nextSteps(m.view(0), 0)[0].id, 'squad');
+  assert.deepEqual(followAdvice(m, 0), []);
+  assert.deepEqual(m.world.buildings.map(b => b.unit?.cls).sort(), ['melee', 'ranged']);
+  assert.equal(m.world.players[0].growth.points, 0);
+});
+
+for (const [i, faction] of (['holy', 'ivory', 'fury', 'wild'] as const).entries()) {
+  test(`${faction}: advice is never refused, and following it wins all ten nights`, () => {
+    const m = solo(40 + i, faction), w = m.world;
+    let day = 0;
+    for (let t = 0; t < 20 * 60 * 40 && (w.phase === 'day' || w.phase === 'night'); t++) {
+      if (w.phase === 'day' && day !== w.night) {
+        day = w.night;
+        assert.deepEqual(followAdvice(m, 0), [], `night ${day}`);
+        m.command(0, { t: 'skipDay' });
+      }
+      m.step();
+      m.drainFx();
+    }
+    assert.equal(w.phase, 'won', `reached night ${w.night}`);
+  });
+}
+
+test('commands without details arrive as what they are', () => {
+  for (const t of ['start', 'skipDay', 'retry', 'restart']) assert.deepEqual(parseCommand({ t }), { t });
+});
+
+test('a lost night can be fought again three times on the first difficulty, once on the second, never later', () => {
+  for (const [level, times] of [[0, 3], [1, 1], [2, 0]]) {
+    const m = solo(9), w = m.world;
+    w.difficulty = level;
+    assert.equal(m.retry(), false, 'nothing is lost yet');
+    m.cheat(0, 900, 4);
+    m.command(0, { t: 'build', kind: 'squad', unit: 'holy_hunter', x: 10, z: 10, rot: 0 });
+    for (let n = 0; n < times; n++) {
+      m.command(0, { t: 'skipDay' });
+      for (let i = 0; i < 200; i++) { m.step(); m.drainFx(); }
+      assert.ok(w.monstersAlive > 0);
+      const p = w.players[0], before = [p.gold, p.techPoints, p.chests, w.buildings.length];
+      w.keepHp = 0;
+      m.step();
+      assert.equal(w.phase, 'lost');
+      assert.equal(m.view(0).retries, times - n);
+      assert.equal(m.retry(), true);
+      assert.deepEqual([w.phase, w.night, w.keepHp, w.monstersAlive], ['day', 4, w.keepMax, 0]);
+      assert.deepEqual([p.gold, p.techPoints, p.chests, w.buildings.length], before, 'nothing gained, nothing lost');
+      assert.ok(p.hero?.alive);
+    }
+    m.command(0, { t: 'skipDay' });
+    m.step();
+    w.keepHp = 0;
+    m.step();
+    assert.equal(m.retry(), false);
+    assert.equal(w.phase, 'lost');
+  }
+});
