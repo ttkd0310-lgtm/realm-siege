@@ -5,12 +5,13 @@ import {
 } from 'three';
 import { ACTORS } from '../../../shared/actor-catalog.ts';
 import { bodyMaterial, comic, inkMaterial, installComicBands, shadeMaterial } from './comic-shading.ts';
-import { TROOP_IDS, troopGeometry } from './troop-catalog.ts';
+import { rankGear, TROOP_IDS, troopGeometry } from './troop-catalog.ts';
 import { CREATURE_IDS, spawnCreature } from '../creatures/creature-renderer.ts';
 
 installComicBands();
 const query = new URLSearchParams(location.search);
 const ids = (query.get('ids')?.split(',') ?? [...TROOP_IDS, ...CREATURE_IDS]).flatMap(k => [...TROOP_IDS, ...CREATURE_IDS].filter(id => id.startsWith(k)));
+const rank = Number(query.get('rank') ?? 0);
 const cols = Number(query.get('cols') ?? 8), pitch = Number(query.get('pitch') ?? 0.28), turn = Number(query.get('turn') ?? 0.5), act = Number(query.get('act') ?? 0), move = Number(query.get('move') ?? 0);
 const canvas = document.querySelector('canvas')!;
 const renderer = new WebGLRenderer({ canvas, antialias: true, stencil: true });
@@ -32,20 +33,22 @@ ids.forEach((id, i) => {
   scene.add(sun, new HemisphereLight(0xcfe4ff, 0x6a5a8a, 1.3), new AmbientLight(0xffffff, 0.2), floor);
   let tall = 2.2, tris = 0;
   if (TROOP_IDS.includes(id)) {
-    const geo = troopGeometry(def);
-    geo.setAttribute('act', new InstancedBufferAttribute(new Float32Array([1.6, move, act]), 3));
-    for (const m of [body, ink, shade]) {
-      const mesh = new InstancedMesh(geo, m, 1);
-      mesh.setMatrixAt(0, new Matrix4().compose(new Vector3(), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), turn), new Vector3(1, 1, 1)));
-      if (m === body) mesh.setColorAt(0, new Color(1, 1, 1));
-      mesh.frustumCulled = false;
-      scene.add(mesh);
+    for (const geo of [troopGeometry(def), rankGear(def, rank)]) {
+      if (!geo) continue;
+      geo.setAttribute('act', new InstancedBufferAttribute(new Float32Array([1.6, move, act]), 3));
+      for (const m of [body, ink, shade]) {
+        const mesh = new InstancedMesh(geo, m, 1);
+        mesh.setMatrixAt(0, new Matrix4().compose(new Vector3(), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), turn), new Vector3(1, 1, 1)));
+        if (m === body) mesh.setColorAt(0, new Color(1, 1, 1));
+        mesh.frustumCulled = false;
+        scene.add(mesh);
+      }
+      geo.computeBoundingBox();
+      tall = Math.max(tall, geo.boundingBox!.max.y);
+      tris += geo.index!.count / 3;
     }
-    geo.computeBoundingBox();
-    tall = Math.max(2.2, geo.boundingBox!.max.y);
-    tris = geo.index!.count / 3;
   } else {
-    const c = spawnCreature(def);
+    const c = spawnCreature(def, Math.min(2, rank));
     for (const a of c.rig.animators) a({ time: 1.2, moving: move > 0, attacking: act > 0, airborne: !!def.flying && !query.has('land') });
     c.rig.root.rotation.y = turn;
     scene.add(c.rig.root);

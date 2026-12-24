@@ -133,7 +133,7 @@ export class OrdersSelection {
     const controls = mine ? `${sides}${stance}${cast}${move}` : '';
     setHtml(this.selection, `
       <div class="sel-head" ${unit ? `data-unit-tip="${unit.id}" data-level="${selected.level}"` : ''}>
-        ${unit ? unitPic(unit.id) : housePic(selected.kind, owner?.faction ?? me.faction, selected.level)}
+        ${unit ? unitPic(unit.id, '', selected.build?.tier) : housePic(selected.kind, owner?.faction ?? me.faction, selected.level)}
         <div><h4>${esc(buildingName(selected))}</h4>${pips(selected.level, MAX_BUILDING_LEVEL)}<span class="dim">${mine ? '' : `của ${esc(owner?.name ?? '?')}`}</span></div></div>
       <div class="meter" title="Máu của nhà">${icon('keep')}<div class="bar"><div class="fill" style="width:${Math.round((selected.hp / Math.max(1, selected.maxHp)) * 100)}%"></div><span>${selected.hp}/${selected.maxHp}</span></div></div>
       ${unit ? `<div class="meter" title="Số quân còn sống">${icon('swords')}<div class="bar"><div class="fill troops" style="width:${Math.round((selected.alive / Math.max(1, selected.size)) * 100)}%"></div><span>${selected.alive}/${selected.size} quân</span></div></div>` : ''}

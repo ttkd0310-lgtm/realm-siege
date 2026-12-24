@@ -14,23 +14,27 @@ import type { CreatureRig, Pose } from './creature-kit.ts';
 import { broodQueen, giantKing } from './creature-tyrants.ts';
 import { phoenix, seraph, thunderbird } from './creature-winged.ts';
 
-const BUILDERS: Record<string, (color: number) => CreatureRig> = {
+const BUILDERS: Record<string, (color: number, stage: number) => CreatureRig> = {
   holy_seraph: seraph, holy_griffin: griffin, holy_unicorn: unicorn,
   ivory_dragon: fireDragon, ivory_frostwyrm: frostWyrm, ivory_phoenix: phoenix,
   fury_behemoth: behemoth, fury_cyclops: cyclops, fury_hydra: hydra,
-  wild_treant: treant, wild_thunderbird: thunderbird, wild_chimera: chimera,
-  ivory_shadowdragon: shadowDragon, wild_forestgod: treant,
+  wild_treant: (color, stage) => treant(color, 'ancient', stage), wild_thunderbird: thunderbird, wild_chimera: chimera,
+  ivory_shadowdragon: shadowDragon, wild_forestgod: color => treant(color, 'god'),
   m_ogre: ogre, m_bonedragon: boneDragon, m_pitlord: pitLord, m_lichking: lichKing,
   m_broodqueen: broodQueen, m_giantking: giantKing,
-  m_lair_ogre: lairOgre, m_lair_spider: lairSpider, m_lair_wraith: lairWraith, ally_ent: treant,
+  m_lair_ogre: lairOgre, m_lair_spider: lairSpider, m_lair_wraith: lairWraith, ally_ent: color => treant(color, 'ent'),
 };
 
 export const CREATURE_IDS = Object.keys(BUILDERS);
 
+function variant(def: Pick<ActorDef, 'id' | 'cls'>, stage: number): string {
+  return def.cls === 'giant' && stage > 0 ? def.id + ':' + stage : def.id;
+}
+
 /** Builds one creature as a model of its own, for showing it outside a battle. */
-export function spawnCreature(def: Pick<ActorDef, 'id' | 'color'>): { rig: CreatureRig; mesh: SkinnedMesh } {
-  const rig = BUILDERS[def.id](def.color);
-  const mesh = bakeJointed(def.id, rig.parts, rig.joints);
+export function spawnCreature(def: Pick<ActorDef, 'id' | 'color' | 'cls'>, stage = 0): { rig: CreatureRig; mesh: SkinnedMesh } {
+  const rig = BUILDERS[def.id](def.color, stage);
+  const mesh = bakeJointed(variant(def, stage), rig.parts, rig.joints);
   rig.root.add(mesh);
   return { rig, mesh };
 }
@@ -68,8 +72,8 @@ export class CreatureRenderer {
   }
 
   /** Makes the lighter copies of one kind ahead of the battle. */
-  prepare(def: ActorDef): void {
-    const rig = BUILDERS[def.id](def.color), crowds = this.crowdsOf(def.id, rig);
+  prepare(def: ActorDef, stage = 0): void {
+    const rig = BUILDERS[def.id](def.color, stage), crowds = this.crowdsOf(variant(def, stage), rig);
     if (crowds.length > 1) return;
     const lighter = lighterJointed(rig.parts);
     for (const geo of lighter) crowds.push(new BeastCrowd(this.scene, geo));
@@ -87,11 +91,12 @@ export class CreatureRenderer {
    * `pixels` is how tall one metre of the unscaled model is on screen.
    */
   place(id: number, def: ActorDef, x: number, y: number, z: number, facing: number, scale: number, time: number,
-    moving: boolean, attacking: boolean, airborne: boolean, pixels: number): number {
+    moving: boolean, attacking: boolean, airborne: boolean, pixels: number, stage = 0): number {
+    const key = variant(def, stage);
     let entry = this.live.get(id);
     // The server reuses ids, so the same id can come back as a different creature.
-    if (!entry || entry.actor !== def.id) {
-      entry = { rig: BUILDERS[def.id](def.color), actor: def.id, level: 0, seen: this.frame };
+    if (!entry || entry.actor !== key) {
+      entry = { rig: BUILDERS[def.id](def.color, stage), actor: key, level: 0, seen: this.frame };
       this.live.set(id, entry);
       console.info('visual.creature_spawned', { actor: def.id, live: this.live.size });
     }
@@ -110,7 +115,7 @@ export class CreatureRenderer {
     pose.airborne = airborne;
     for (const animate of rig.animators) animate(pose);
     rig.root.updateMatrixWorld(true);
-    const crowds = this.crowdsOf(def.id, rig);
+    const crowds = this.crowdsOf(key, rig);
     crowds[Math.min(entry.level, crowds.length - 1)].add(rig.joints, x, y, z);
     return rig.height;
   }

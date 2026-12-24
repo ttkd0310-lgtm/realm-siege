@@ -25,6 +25,7 @@ export const comic = {
   ink: { value: new Color(0x1d1226) },
   shadow: { value: new Color(0x1c1440) },
   shadowAlpha: { value: 0.42 },
+  moon: { value: 0 },
 };
 
 /**
@@ -52,6 +53,7 @@ export function bodyMaterial(crowd: boolean): MeshLambertMaterial {
   const material = new MeshLambertMaterial({ vertexColors: true });
   if (crowd) material.defines = { CROWD: 1 };
   material.onBeforeCompile = shader => {
+    if (crowd) shader.uniforms.uMoon = comic.moon;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nattribute float glow;\nvarying float vGlow;${ACT_PARS}`)
       .replace('#include <color_vertex>', '#include <color_vertex>\n  vGlow = glow;')
@@ -62,10 +64,16 @@ export function bodyMaterial(crowd: boolean): MeshLambertMaterial {
   #endif`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed = acted;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vGlow;')
+      .replace('#include <common>', '#include <common>\nvarying float vGlow;\n#ifdef CROWD\nuniform float uMoon;\n#endif')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   float edge = 1. - abs(dot(normal, normalize(vViewPosition)));
-  totalEmissiveRadiance += vColor.rgb * (vGlow * .75 + smoothstep(.66, .72, edge) * .10);`);
+  totalEmissiveRadiance += vColor.rgb * (vGlow * .75 + smoothstep(.66, .72, edge) * .10);
+  #ifdef CROWD
+    // A narrow moonlit facet on upper edges. Preserve the colour of runes and eyes.
+    float rim = smoothstep(.46, .53, edge) * smoothstep(-.2, .6, normal.y);
+    totalEmissiveRadiance += uMoon * step(vGlow, .01) *
+      (vec3(.093, .22, .38) * rim + vec3(.015, .033, .058) * smoothstep(.25, .38, normal.y));
+  #endif`);
   };
   // Without its own key three would hand both variants the same compiled shader.
   material.customProgramCacheKey = () => `comic-body-${crowd}`;

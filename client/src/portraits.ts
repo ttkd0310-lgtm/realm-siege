@@ -7,7 +7,7 @@ import type { FactionId } from '../../shared/actor-types.ts';
 import type { BuildingKind } from '../../shared/building-catalog.ts';
 import { supportBuilding } from './comic/building-models.ts';
 import { BODY, INK } from './comic/comic-shading.ts';
-import { troopGeometry } from './comic/troop-catalog.ts';
+import { rankGear, troopGeometry } from './comic/troop-catalog.ts';
 import { CREATURE_IDS, spawnCreature } from './creatures/creature-renderer.ts';
 import { comicMesh } from './model-bake.ts';
 
@@ -21,7 +21,7 @@ let studio: { renderer: WebGLRenderer; scene: Scene; camera: PerspectiveCamera }
 let sheet: CSSStyleSheet | null = null;
 let timer = 0;
 
-/** Markup for a picture: `unit:<id>` or `house:<kind>:<faction>:<level>`. */
+/** Markup for a picture: `unit:<id>[:<rank>]` or `house:<kind>:<faction>:<level>`. */
 export function portrait(key: string, cls = ''): string {
   if (!asked.has(key)) {
     asked.add(key);
@@ -48,19 +48,22 @@ function openStudio(): NonNullable<typeof studio> {
 
 /** The model to photograph and how much of its height to show, from the top down. */
 function subject(key: string): { model: Group; show: number } | null {
-  const [type, id, faction, level] = key.split(':'), model = new Group();
+  const [type, id, variant, level] = key.split(':'), model = new Group();
   if (type === 'house') {
-    model.add(comicMesh(`${id}:${faction}:${level}`, () => supportBuilding(id as BuildingKind, faction as FactionId, Number(level)).parts));
+    model.add(comicMesh(`${id}:${variant}:${level}`, () => supportBuilding(id as BuildingKind, variant as FactionId, Number(level)).parts));
     return { model, show: 1 };
   }
   const def = findActor(id);
   if (!def) return null;
+  const rank = Number(variant ?? 0);
   if (CREATURE_IDS.includes(id)) {
-    const { rig } = spawnCreature(def);
+    const { rig } = spawnCreature(def, rank);
     for (const animate of rig.animators) animate({ time: 0.6, moving: false, attacking: false, airborne: false });
     model.add(rig.root);
     return { model, show: 0.8 };
   }
+  const extra = rankGear(def, rank);
+  if (extra) model.add(new Mesh(extra, BODY), new Mesh(extra, INK));
   const geo = troopGeometry(def);
   model.add(new Mesh(geo, BODY), new Mesh(geo, INK));
   return { model, show: def.id.startsWith('m_') || def.scale > 1.4 ? 0.95 : 0.66 };

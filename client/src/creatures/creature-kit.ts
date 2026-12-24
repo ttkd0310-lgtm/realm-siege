@@ -152,6 +152,7 @@ export function chain(kit: Kit, parent: Object3D, o: ChainOptions): { joints: Gr
 }
 
 export interface WingOptions {
+  detail?: (shoulder: Group, wrist: Group) => void;
   at: V3;
   side: 1 | -1;
   span: number;
@@ -172,9 +173,16 @@ export function wing(kit: Kit, parent: Object3D, o: WingOptions): Group {
   const s = o.side, inner = o.span * 0.45, outer = o.span * 0.55, glow = o.glow ?? 0;
   const shoulder = kit.joint(parent, o.at);
   const wrist = kit.joint(shoulder, [s * inner, 0, 0]);
+  o.detail?.(shoulder, wrist);
   kit.add(shoulder, limb(o.chord * 0.13, o.chord * 0.1, inner, 6), o.bone, [0, 0, 0], [0, s * HALF_PI, 0]);
   kit.add(wrist, limb(o.chord * 0.1, o.chord * 0.03, outer, 6), o.bone, [0, 0, 0], [0, s * HALF_PI, 0]);
   if (o.feathers) {
+    // Short coverts overlap the long flight feathers but follow each joint separately.
+    for (let i = 0; i < 4; i++) {
+      const x = i * 0.234, tint = shade(o.bone, i % 2 ? 1.18 : 0.9);
+      kit.add(shoulder, feather(o.chord * 0.32, o.chord * 0.56), tint, [s * x * inner, 0.064, 0.045], [0.093, -s * 0.24, 0], glow);
+      kit.add(wrist, feather(o.chord * 0.33, o.chord * 0.65), tint, [s * x * outer, 0.058, 0.043], [0.12, -s * (0.43 + i * 0.145), 0], glow);
+    }
     const blade = (host: Group, x: number, len: number, yaw: number, tone: number): void => {
       kit.add(host, feather(o.chord * 0.4, len), shade(o.membrane, tone), [s * x, -0.02, 0], [0, -s * yaw, 0], glow);
     };
@@ -184,6 +192,8 @@ export function wing(kit: Kit, parent: Object3D, o: WingOptions): Group {
     kit.add(shoulder, fan([[0, 0], [s * inner, 0], [s * inner, -o.chord], [s * inner * 0.72, -o.chord * 0.72], [s * inner * 0.4, -o.chord * 0.92], [s * inner * 0.18, -o.chord * 0.62], [0, -o.chord * 0.6]]), o.membrane, [0, 0, 0], [0, 0, 0], glow);
     kit.add(wrist, fan([[0, 0], [s * outer * 1.08, 0.08], [s * outer * 0.8, -o.chord * 0.36], [s * outer * 0.78, -o.chord * 0.82], [s * outer * 0.5, -o.chord * 0.6], [s * outer * 0.34, -o.chord * 0.98], [s * outer * 0.16, -o.chord * 0.72], [0, -o.chord]]), o.membrane, [0, 0, 0], [0, 0, 0], glow);
     for (const f of [0.4, 0.8]) kit.add(wrist, limb(o.chord * 0.05, o.chord * 0.02, o.chord * 0.95, 5), o.bone, [0, 0, 0], [0, s * (HALF_PI + 0.5 + f), 0]);
+    kit.add(wrist, spike(o.chord * 0.113, o.chord * 0.39), 0xffe2b2, [0, 0, 0.02], [0.69, 0, -s * 0.35]);
+    kit.add(wrist, fan([[0, 0], [s * outer, 0], [s * outer * 0.69, -o.chord * 0.174], [s * outer * 0.39, -o.chord * 0.103], [0, -o.chord * 0.38]]), shade(o.membrane, 1.28), [0, 0.038, 0]);
   }
   const rest = o.rest ?? 0.25, speed = o.speed ?? 5, phase = o.phase ?? 0;
   kit.animate(p => {

@@ -62,7 +62,7 @@ export class CardPanel {
       if (b.build.tier <= Math.max(1, this.tiers.get(b.id) ?? 9)) continue;
       const skill = slotSkill(b.build.slots[0]);
       this.reward.show({
-        pic: unitPic(b.unit), title: squadLabel(b), note: skill ? `Lên nghề! Chiêu mới: ${skill.name}` : 'Lên nghề!',
+        pic: unitPic(b.unit, '', b.build.tier), title: squadLabel(b), note: skill ? `Lên nghề! Chiêu mới: ${skill.name}` : 'Lên nghề!',
         grand: true,
       });
     }
@@ -155,7 +155,7 @@ export class CardPanel {
     const missing = r.build.tier === 0 ? 'Cần nhà cấp 2 và chọn nghề trước.'
       : r.build.tier === 1 && school ? this.stepsToRise(b, r, school.advanced)
         : r.build.tier === 2 ? `Nghề huyền thoại mở từ đêm ${LEGEND_NIGHT}.` : 'Đã là nghề huyền thoại.';
-    return `<div class="chest-squad"><h4>${unitPic(r.unit.id)}${esc(squadLabel(b))}</h4>${options.join('') || `<div class="dim">${missing}</div>`}</div>`;
+    return `<div class="chest-squad"><h4>${unitPic(r.unit.id, '', r.build.tier)}${esc(squadLabel(b))}</h4>${options.join('') || `<div class="dim">${missing}</div>`}</div>`;
   }
 
   /** The three things an advanced job asks for, ticked off one by one. */

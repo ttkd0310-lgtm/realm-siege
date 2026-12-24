@@ -1,6 +1,6 @@
 // Braziers over the four gates and at the keep. They burn all day but only
 // throw light at night, when the warm pools at the gates frame the fighting.
-import { Group, InstancedMesh, Matrix4, PointLight, Quaternion, Vector3 } from 'three';
+import { AdditiveBlending, BufferGeometry, CanvasTexture, Group, InstancedMesh, Matrix4, PointLight, Points, PointsMaterial, Quaternion, Vector3 } from 'three';
 import { CASTLE_HALF, GATE_HALF_WIDTH, WALL_HEIGHT } from '../../shared/game-constants.ts';
 import { BODY, INK, SHADE } from './comic/comic-shading.ts';
 import { Figure, STILL } from './comic/figure.ts';
@@ -24,6 +24,22 @@ const STANDS: ReadonlyArray<Placed> = SPOTS.map(([x, z]) => ({
   make: () => new Figure().add(loft([[0, 0.3], [0.1, 0.32], [0.2, 0.14], [0.6, 0.16], [0.8, 0.55], [1.05, 0.68], [1.1, 0.5]], 9), 0x3c3a48).parts,
 }));
 
+/** All eight halos share a texture and a draw call on High. */
+function fireHalos() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const g = canvas.getContext('2d')!, ramp = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  ramp.addColorStop(0, 'rgba(255,205,88,.9)');
+  ramp.addColorStop(0.36, 'rgba(255,111,10,.34)');
+  ramp.addColorStop(1, 'rgba(255,92,5,0)');
+  g.fillStyle = ramp;
+  g.fillRect(0, 0, 64, 64);
+  const geo = new BufferGeometry().setFromPoints(SPOTS.map(([x, z]) => new Vector3(x, WALL_HEIGHT + 3.8, z + 0.55)));
+  return new Points(geo, new PointsMaterial({
+    map: new CanvasTexture(canvas), size: 11, transparent: true, depthWrite: false, blending: AdditiveBlending,
+  }));
+}
+
 export class NightTorches {
   readonly root = new Group();
   private stands = new StaticBatch();
@@ -34,6 +50,8 @@ export class NightTorches {
   private q = new Quaternion();
   private s = new Vector3();
   private lights: PointLight[] = [];
+  private halos = fireHalos();
+  private rich = false;
   private time = 0;
 
   constructor() {
@@ -46,14 +64,17 @@ export class NightTorches {
       return mesh;
     });
     for (const mesh of this.flames) mesh.instanceMatrix = this.flames[0].instanceMatrix;
-    this.root.add(this.stands.root, ...this.flames);
+    this.root.add(this.stands.root, ...this.flames, this.halos);
+    this.halos.visible = false;
     for (const [x, z] of LIGHTS) {
-      const light = new PointLight(0xff9a3c, 0, 70, 1.4);
+      const light = new PointLight(0xffad44, 0, 24, 1.4);
       light.position.set(x, WALL_HEIGHT + 5, z);
       this.lights.push(light);
       this.root.add(light);
     }
   }
+
+  setHalos(enabled: boolean): void { this.rich = enabled; }
 
   /** `night` runs from 0 (day) to 1 (full night). */
   update(dt: number, night: number): void {
@@ -65,6 +86,8 @@ export class NightTorches {
       this.flames[0].setMatrixAt(i, this.m.compose(this.p.set(x, WALL_HEIGHT + 3.05, z), this.q, this.s.set(1, flicker, 1)));
     });
     this.flames[0].instanceMatrix.needsUpdate = true;
-    this.lights.forEach((l, i) => { l.intensity = night * (95 + Math.sin(this.time * 9 + i * 1.7) * 14); });
+    this.halos.visible = this.rich && night > 0;
+    this.halos.material.opacity = night * 0.71;
+    this.lights.forEach((l, i) => { l.intensity = night * (112 + Math.sin(this.time * 9 + i * 1.7) * 16); });
   }
 }

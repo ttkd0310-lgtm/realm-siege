@@ -1,4 +1,6 @@
 // Bosses of the later hordes: the brood queen and the king of the giants.
+import { mantle } from './mythic-details.ts';
+import { jewel, leaf } from '../comic/regalia.ts';
 import { cloth, egg, loft, plate, strand } from '../comic/sculpt.ts';
 import { ball, blow, breathe, horn, hull, Kit, limb, rock, shade, spike } from './creature-kit.ts';
 import type { CreatureRig } from './creature-kit.ts';
@@ -34,13 +36,26 @@ export function broodQueen(color: number): CreatureRig {
     kit.add(arm, limb(0.13, 0.1, 0.62), shell, [0, 0, 0], [-0.5, s * 0.55, 0]);
     kit.add(arm, plate([[-0.1, 0], [0.12, 0], [0.26, 0.55], [0.12, 1.15], [-0.14, 1.5], [0, 0.95], [0.02, 0.45]], 0.1).rotateX(1.9), bone, [s * 0.3, 0.3, 0.5], [0, s * -0.1, 0]);
     kit.animate(p => { arm.rotation.x = blow(p, Math.sin(p.time * 1.5 + s) * 0.08, b => b * (s > 0 ? 0.95 : 0.7)); });
+    for (let i = 0; i < 3; i++) kit.add(arm, spike(0.066, 0.256 - i * 0.035), 0xcd2558, [s * 0.31, 0.27 - i * 0.12, 0.81 + i * 0.28], [1.04, 0, -s * 0.84]);
     // Short glassy wings that only ever buzz.
     const wing = kit.joint(body, [s * 0.2, 0.72, -0.1]);
     kit.add(wing, plate([[0, 0], [0.3, 0.3], [0.46, 1.1], [0.2, 1.6], [-0.08, 0.9]].map(([x, y]) => [x * s, y] as [number, number]), 0.05).rotateX(-1.15), 0xe8d8ff, [0, 0, 0], [0, 0, s * -0.55], 0.25);
+    for (let i = 0; i < 3; i++) {
+      const aim: [number, number, number] = [-1.01, 0, -s * (0.36 + i * 0.45)];
+      kit.add(wing, leaf(0.23, 2.06 - i * 0.22), dark, [0, 0, 0], aim);
+      kit.add(wing, leaf(0.139, 1.87 - i * 0.23), i === 1 ? 0xff548f : 0xecc165, [0, 0.06, 0.06], aim, 0.8);
+    }
     kit.animate(p => { wing.rotation.z = Math.sin(p.time * 26) * 0.12 * s; });
   }
   const head = kit.joint(body, [0, 1.3, 0.56]);
+  for (const s of [-1, 1]) {
+    kit.add(head, horn([[s * 0.12, 0.091, 0], [s * 0.45, 0.18, -0.06], [s * 0.59, 0.55, 0.13]], 0.096), bone);
+    kit.add(body, plate([[0, 0], [s * 0.52, 0.312], [s * 0.367, 0], [0, -0.208]], 0.073), 0xf2b84f, [0, 0.892, 0.835]);
+  }
+  kit.add(body, plate([[0, 0.238], [0.144, 0], [0, -0.233], [-0.144, 0]], 0.081), 0xff3276, [0, 0.948, 0.918], [0, 0, 0], 1.1);
   head.scale.setScalar(1.25);
+  kit.add(head, jewel(0.124, 0.327), dark, [0, 0.35, 0.14]);
+  kit.add(head, jewel(0.063, 0.231), 0xff3a79, [0, 0.35, 0.188], [0, 0, 0], 1.22);
   kit.add(head, hull([[-0.24, 0.12, 0.12, 0.06], [0, 0.24, 0.2, 0.03], [0.22, 0.17, 0.13], [0.34, 0.07, 0.06, -0.03]], 9), shell);
   for (const s of [-1, 1]) {
     kit.add(head, egg(0.09, 0.12, 0.12, 7, 4), 0xff4a7a, [s * 0.18, 0.08, 0.13], [0, 0, 0], 1.3);
@@ -69,13 +84,28 @@ export function giantKing(color: number): CreatureRig {
   for (let i = -2; i <= 2; i++) kit.add(g.head, strand([[i * 0.1, -0.06, 0.22], [i * 0.13, -0.3, 0.38], [i * 0.07, -0.72 + Math.abs(i) * 0.1, 0.36]], 0.11, 0.03, 6, 6), i % 2 ? 0xa85a2a : 0x8a4420);
   for (const s of [-1, 1]) kit.add(g.head, ball(0.045), 0xffe04a, [s * 0.12, 0.12, 0.26], [0, 0, 0], 1.8);
   kit.add(g.head, loft([[0, 0.27], [0.02, 0.31], [0.14, 0.31], [0.16, 0.28]], 11), gold, [0, 0.26, 0]);
+  kit.add(g.head, plate([[0, 0.243], [0.131, 0], [0, -0.163], [-0.131, 0]], 0.062), 0xd32135, [0, 0.406, 0.326], [0, 0, 0], 0.47);
+  for (const s of [-1, 1]) {
+    kit.add(g.body, plate([[0, 0], [s * 0.26, 0.32], [s * 0.392, -0.09], [s * 0.07, -0.294]], 0.15), gold, [s * 0.454, 0.953, 0.483]);
+    kit.add(g.body, spike(0.152, 0.559), 0xf4edd7, [s * 0.773, 1.094, 0.129], [-0.257, 0, -s * 0.52]);
+  }
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
     kit.add(g.head, loft([[0, 0.08], [0.2, 0.09], [0.36, 0.01]], 5), gold, [Math.sin(a) * 0.28, 0.38, Math.cos(a) * 0.28]);
   }
+  mantle(kit, g.body, 2, [0.79, 1.07, 0.17], gold, 0x422337, 0x73daff);
+  for (const s of [-1, 1]) {
+    kit.add(g.head, horn([[s * 0.19, 0.3, 0], [s * 0.53, 0.41, 0], [s * 0.62, 0.84, 0.17]], 0.125), gold);
+    for (const i of [1, 2]) kit.add(g.head, loft([[-0.046, 0.107], [0.046, 0.107]], 7), gold, [s * i * 0.103, -0.358, 0.355]);
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    kit.add(g.rightHand, spike(0.117, 0.39), gold, [0.324 * Math.sin(a), 0.17 + 0.324 * Math.cos(a), 1.76], [0, 0, -a]);
+  }
+  kit.add(g.rightHand, jewel(0.244, 0.281), 0x65ddff, [0, 0.181, 1.965], [-0.1, 0, 0], 1.04);
   // The pillar still has its capital.
   kit.add(g.rightHand, loft([[-0.5, 0.17], [0, 0.17], [1.3, 0.21], [1.34, 0.34], [1.5, 0.38], [1.62, 0.32], [1.66, 0.42], [1.86, 0.44], [1.9, 0.3]], 9), stone, [0, 0, 0.05], [Math.PI / 2 - 0.1, 0, 0]);
   for (const z of [0.3, 0.75]) kit.add(g.rightHand, loft([[-0.05, 0.2], [-0.03, 0.25], [0.03, 0.25], [0.05, 0.2]], 9), gold, [0, 0.05, z], [Math.PI / 2 - 0.1, 0, 0]);
   kit.add(g.leftHand, ball(0.01), color);
-  return kit.finish(2.75);
+  return kit.finish(3.16);
 }

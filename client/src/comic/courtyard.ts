@@ -4,7 +4,7 @@
 // one painted picture; the litter joins the castle's own mesh, so neither adds a draw call.
 import { CanvasTexture, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { AGES } from '../../../shared/ages.ts';
-import { CASTLE_HALF, ROAD_WIDTH } from '../../../shared/game-constants.ts';
+import { CASTLE_HALF, GATE_HALF_WIDTH, KEEP_RADIUS, ROAD_WIDTH } from '../../../shared/game-constants.ts';
 import type { Placed } from '../static-batch.ts';
 import { Figure } from './figure.ts';
 import { hash, patch } from './landscape.ts';
@@ -178,6 +178,14 @@ function paint(g: Pen, age: number): void {
       g.fillStyle = i % 2 ? '#a89c88' : '#d9cdb4'; g.beginPath(); g.ellipse(x, y, r * 1.2, r * 0.8, hash(i, 224) * 3, 0, Math.PI * 2); g.fill();
       g.strokeStyle = `${LINE}.6)`; g.lineWidth = 0.05; g.stroke();
     }
+  }
+  g.fillStyle = 'rgba(42,29,59,.23)';
+  g.beginPath();
+  g.ellipse(0, 0, KEEP_RADIUS + 2, KEEP_RADIUS + 1.65, 0, 0, Math.PI * 2);
+  g.fill();
+  for (let i = 0; i < 4; i++) {
+    g.rotate(Math.PI / 2);
+    for (const side of [-1, 1]) g.fillRect(side * GATE_HALF_WIDTH, H, side * (H - GATE_HALF_WIDTH), -2.35);
   }
 }
 
