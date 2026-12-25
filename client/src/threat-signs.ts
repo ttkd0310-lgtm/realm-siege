@@ -1,19 +1,19 @@
 // At night, red signs at the edge of the screen name every side under attack that the camera
-// does not show. A press sends the hero there to fight.
+// does not show. One button sends the hero there to fight, the other a squad.
 import type { PerspectiveCamera } from 'three';
 import { ACTORS } from '../../shared/actor-catalog.ts';
-import { SIDE_NAMES } from '../../shared/game-constants.ts';
+import { SIDE_NAMES, type Side } from '../../shared/game-constants.ts';
 import type { Command } from '../../shared/protocol.ts';
 import type { EntityTrack } from './game-state.ts';
 import { edgeSpot } from './wild-sites.ts';
-import { h, setHtml } from './ui/dom-helpers.ts';
+import { h, onAction, setHtml } from './ui/dom-helpers.ts';
 import { icon } from './ui/icon-set.ts';
 
 const REGROUP_SECONDS = 0.4;
 /** Monsters farther out than this are still on the march. */
 const NEAR = 80;
 
-const TOOLS = { width: 270, height: 200 }, HALF_SIGN = 100;
+const TOOLS = { width: 270, height: 200 }, HALF_SIGN = 124;
 
 export interface Threat { side: number; count: number; x: number; z: number }
 
@@ -34,11 +34,12 @@ export function threatsOf(monsters: Iterable<{ x: number; z: number }>): Threat[
 export class ThreatSigns {
   readonly root = h('div', { id: 'threats' });
   private signs = SIDE_NAMES.map((name, side) => {
-    const el = h('button', { class: 'threat', hidden: true, title: `Đưa tướng tới mặt ${name}` });
-    el.addEventListener('pointerdown', ev => {
-      ev.stopPropagation();
+    const el = h('div', { class: 'threat panel', hidden: true, title: `Mặt ${name} đang bị đánh` });
+    el.addEventListener('pointerdown', ev => ev.stopPropagation());
+    onAction(el, act => {
       const t = this.threats.find(x => x.side === side);
-      if (t) this.send({ t: 'hero', x: t.x, z: t.z, attack: true });
+      if (act === 'call') this.send({ t: 'call', side: side as Side });
+      else if (t) this.send({ t: 'hero', x: t.x, z: t.z, attack: true });
     });
     return el;
   });
@@ -64,8 +65,9 @@ export class ThreatSigns {
       if (!t || !at) return;
       // The buttons in the top right corner stay free.
       const x = Math.min(at.x, innerWidth - (at.y < TOOLS.height ? TOOLS.width : HALF_SIGN));
-      el.style.transform = `translate(${x}px, ${at.y}px) translate(-50%, -50%)`;
-      setHtml(el, `${icon('swords')}<span>Mặt ${SIDE_NAMES[side]} <b>${t.count}</b> quái<small>Bấm để đưa tướng tới</small></span>`);
+      // The sign follows the horde, but never slides away from under the cursor.
+      if (!el.matches(':hover')) el.style.transform = `translate(${x}px, ${at.y}px) translate(-50%, -50%)`;
+      setHtml(el, `<div>${icon('swords')}Mặt ${SIDE_NAMES[side]} <b>${t.count}</b> quái</div><button data-act="hero">Tướng tới</button><button class="primary" data-act="call" title="Mỗi lần bấm gọi một đội đang rảnh nhất">Quân tới</button>`);
     });
   }
 }

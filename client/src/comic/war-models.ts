@@ -157,9 +157,10 @@ export function ladderBearer(): Figure {
 }
 
 export function siegeLadder(): Figure {
-  const fig = new Figure();
-  ladderInto(fig, 6.6, g => g.scale(1.5, 1, 1.5).rotateX(0.22));
-  for (const s of [-1, 1]) fig.add(strand([[s * 0.45, 6.2, 1.38], [s * 0.45, 6.7, 1.6], [s * 0.45, 6.4, 1.95]], 0.08, 0.05, 5, 4), IRON);
+  // Long enough to stand out over the battlements at the size it is drawn.
+  const fig = new Figure(), len = 8.8, top = Math.cos(0.22) * len, out = Math.sin(0.22) * len;
+  ladderInto(fig, len, g => g.scale(1.5, 1, 1.5).rotateX(0.22));
+  for (const s of [-1, 1]) fig.add(strand([[s * 0.45, top - 0.24, out - 0.06], [s * 0.45, top + 0.26, out + 0.16], [s * 0.45, top - 0.04, out + 0.51]], 0.08, 0.05, 5, 4), IRON);
   return fig;
 }
 

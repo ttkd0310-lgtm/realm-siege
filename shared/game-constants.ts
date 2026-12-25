@@ -31,7 +31,8 @@ export const SCHOOL_CHANGE_COST = 150;
 export const CASTLE_HALF = 30;
 export const GATE_HALF_WIDTH = 3;
 export const WALL_SEGMENTS_PER_HALF = 3;
-export const WALL_HEIGHT = 5;
+/** Only for drawing: the rules know the wall as a line on the ground. */
+export const WALL_HEIGHT = 7.5;
 export const SPAWN_RADIUS = 110;
 export const WORLD_HALF = 140;
 

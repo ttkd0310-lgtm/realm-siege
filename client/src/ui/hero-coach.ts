@@ -24,11 +24,13 @@ export function lessonOf(cmd: Command): Practice | null {
   if (cmd.t === 'steer') return cmd.x !== 0 || cmd.z !== 0 ? 'move' : null;
   if (cmd.t === 'hero') return cmd.attack ? 'fight' : 'move';
   if (cmd.t === 'focus') return 'fight';
+  if (cmd.t === 'post') return 'post';
   return cmd.t === 'cast' && cmd.id === -1 ? 'skill' : null;
 }
 
 /** The keys behind a lesson, which depend on how the player steers. */
 function keysFor(practice: Practice, me: PlayerView): string {
+  if (practice === 'post') return '<b>Chuột trái</b> chọn đội, <b>chuột phải</b> chỉ chỗ. Phím <b>Tab</b> đổi đội';
   if (practice === 'move') return controls() === 'moba' ? '<b>Chuột phải</b> xuống đất' : 'Phím <b>W A S D</b>';
   return practice === 'fight' ? 'Chuột <b>trái</b> hay <b>phải</b> đều được' : `Phím <b>${esc(heroKeys()[Math.max(0, me.heroSkills.findIndex(r => r > 0))].label)}</b>, chiêu bay về phía con trỏ`;
 }
@@ -121,7 +123,10 @@ export class HeroCoach {
     if (step && !praised) revealInHouse(step);
     const box = step && !praised ? visibleTarget(step) : null;
     this.ring.hidden = !box;
-    if (box) this.ring.style.cssText = `left:${box.x - 7}px;top:${box.y - 7}px;width:${box.width + 14}px;height:${box.height + 14}px`;
+    // The cards of the squads stand shoulder to shoulder, so there the ring keeps to its own card.
+    const room = box && box.width < 80 && step!.target.some(s => s.includes('squad-bar')) ? 2 : 7;
+    this.ring.classList.toggle('tight', room < 7);
+    if (box) this.ring.style.cssText = `left:${box.x - room}px;top:${box.y - room}px;width:${box.width + room * 2}px;height:${box.height + room * 2}px`;
     if (praised) setHtml(this.root, `<h4>✓ ${esc(this.praise.title)}</h4><p>Xong!</p>`);
     else if (step) {
       setHtml(this.root, `<small>Hướng dẫn · ${TUTORIAL.filter(over).length + 1}/${TUTORIAL.length}</small><h4>${esc(step.title)}</h4><p>${esc(step.text)}</p>

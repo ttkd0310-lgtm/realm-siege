@@ -1,6 +1,6 @@
 // Applies a validated player command to the match. Returns an error message for
 // the player, or null when the command was accepted.
-import type { Side } from '../../shared/game-constants.ts';
+import { standsOnWall } from '../../shared/actor-catalog.ts';
 import { TOTAL_NIGHTS } from '../../shared/game-constants.ts';
 import type { Command } from '../../shared/protocol.ts';
 import { techBarred, techNode, techPrerequisiteMet } from '../../shared/tech-catalog.ts';
@@ -13,9 +13,10 @@ import { HANDS_ON_SECONDS, OWN_SKILLS_SECONDS } from '../../shared/hero-growth.t
 import { buyPrep } from './strike-forces.ts';
 import { castManual } from './skill-casting.ts';
 import { chooseSchool, moveSigil, openChest, rerollCards, takeCard } from './squad-growth.ts';
-import type { PlayerState } from './sim-types.ts';
+import type { Building, PlayerState } from './sim-types.ts';
+import { assignSquad, callSquad, march, postSquad } from './squad-orders.ts';
 import { modOf } from './stat-modifiers.ts';
-import { followAttack, updatePosts } from './squad-posts.ts';
+import { updatePosts } from './squad-posts.ts';
 import type { World } from './world.ts';
 
 export function handleCommand(world: World, p: PlayerState, cmd: Command): string | null {
@@ -28,27 +29,25 @@ export function handleCommand(world: World, p: PlayerState, cmd: Command): strin
     case 'sell': return sellBuilding(world, p, cmd.id);
     case 'prep': return buyPrep(world, p, cmd.id);
     case 'wall': return upgradeWall(world, p, cmd.side);
-    case 'assign': {
-      const b = world.buildings.find(x => x.alive && x.id === cmd.id);
-      if (!b || b.owner !== p.id || !b.unit) return 'Không phải đội quân của bạn.';
-      b.pinned = cmd.side >= 0;
-      if (cmd.side >= 0) b.side = cmd.side as Side;
-      else followAttack(world, b);
-      updatePosts(world);
-      return null;
-    }
+    case 'assign': return assignSquad(world, p, cmd.id, cmd.side);
+    case 'post': return postSquad(world, p, cmd.id, cmd.x, cmd.z);
+    case 'call': return callSquad(world, p, cmd.side);
     case 'stance': {
       if (cmd.stance === 'sortie' && modOf(p.mods, 'bulwark', 'melee') > 0) return 'Đang theo Tử thủ, quân không xông ra được.';
       let any = false;
+      const ordered: Building[] = [];
       for (const b of world.buildings) {
         if (!b.alive || b.owner !== p.id || !b.unit) continue;
         if (cmd.id !== -1 && b.id !== cmd.id) continue;
-        if (cmd.stance === 'sortie' && b.stance !== 'sortie') b.clashArmed = true;
         b.stance = cmd.stance;
+        // Out through the gate or back behind it: a point chosen before no longer counts.
+        if (!standsOnWall(b.unit)) b.rally = null;
+        ordered.push(b);
         any = true;
       }
       if (!any) return 'Không có đội quân nào để ra lệnh.';
       updatePosts(world);
+      if (cmd.stance === 'hold') for (const b of ordered) if (!standsOnWall(b.unit!)) march(world, b);
       return null;
     }
     case 'hero':

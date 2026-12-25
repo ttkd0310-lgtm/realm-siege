@@ -9,6 +9,7 @@ import { CASTLE_HALF, WALL_HEIGHT } from '../../shared/game-constants.ts';
 import type { ActorDef } from '../../shared/actor-types.ts';
 import { FLAG_ATTACKING } from '../../shared/snapshot-codec.ts';
 import { tickStrikes, watchStrike } from './attack-poses.ts';
+import { VISUAL_SCALE } from './body-size.ts';
 import { castPose } from './cast-poses.ts';
 import { landings } from './footing.ts';
 import { BorneWings } from './comic/borne-wings.ts';
@@ -26,8 +27,6 @@ interface Shot {
 
 const MAX_SHOTS = 500, PER_MODEL = 200;
 const FORWARD = new Vector3(0, 0, 1);
-/** Bodies are drawn half again as large as the rules have them; see unit-renderer.ts. */
-const BODY_SIZE = 1.5;
 const RANGED = 6;
 /** How long a rope hangs after its harpoon has hit, and its colour. */
 const ROPE_SECONDS = 0.4, ROPE = 0xf0dcb0;
@@ -79,7 +78,7 @@ export class ProjectileView {
 
   /** One attack of a fighter who shoots: a missile, a volley of them, or a bolt of lightning. */
   fire(style: AttackStyle, def: ActorDef, x1: number, y1: number, z1: number, x2: number, y2: number, z2: number): void {
-    const body = def.scale * BODY_SIZE, model = style.shot ?? 'arrow', big = def.scale > 1.7;
+    const body = def.scale * VISUAL_SCALE, model = style.shot ?? 'arrow', big = def.scale > 1.7;
     const dx = x2 - x1, dz = z2 - z1, span = Math.hypot(dx, dz) || 1;
     // Out of the hand or the mouth, not out of the middle of the body.
     const reach = Math.min(span * 0.5, (big ? 1 : 0.55) * body), fx = x1 + (dx / span) * reach, fz = z1 + (dz / span) * reach, fy = y1 + (def.flying ? 0.7 : 1.25) * body;
@@ -138,7 +137,7 @@ export class ProjectileView {
 
   /** The mark of a blow struck at arm's length. */
   private strike(def: ActorDef, x: number, y: number, z: number, facing: number, id: number): void {
-    const style = attackStyle(def), kind = style.blow ?? 'slash', body = def.scale * BODY_SIZE, sx = Math.sin(facing), sz = Math.cos(facing);
+    const style = attackStyle(def), kind = style.blow ?? 'slash', body = def.scale * VISUAL_SCALE, sx = Math.sin(facing), sz = Math.cos(facing);
     const left = Math.random() < 0.5, chest = y + 1.15 * body, ahead = 0.55 * body;
     const color = style.color, m = this.marks;
     if (kind === 'slash') m.swing('slash', x + sx * ahead, chest, z + sz * ahead, facing, left ? 0.4 : -0.4, 1.35 * body, color, 0.26, left);

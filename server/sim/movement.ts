@@ -11,10 +11,12 @@ import type { World } from './world.ts';
 /** Monsters with nobody to fight hurry across the open fields, so that a night does not open with a long wait. */
 export const MARCH_FROM = 60;
 const MARCH_SPEED = 1.8;
+/** Troops under orders to go somewhere run. */
+const ORDERED_SPEED = 1.4;
 
 export function effectiveSpeed(e: Entity): number {
   if (e.statusTime[ST.stun] > 0 || e.statusTime[ST.root] > 0) return 0;
-  const speed = e.team === 1 && !e.target && Math.max(Math.abs(e.x), Math.abs(e.z)) > MARCH_FROM ? e.speed * MARCH_SPEED : e.speed;
+  const speed = e.marchUntil > 0 ? e.speed * ORDERED_SPEED : e.team === 1 && !e.target && Math.max(Math.abs(e.x), Math.abs(e.z)) > MARCH_FROM ? e.speed * MARCH_SPEED : e.speed;
   return e.statusTime[ST.slow] > 0 ? speed * (1 - e.statusPower[ST.slow]) : speed;
 }
 

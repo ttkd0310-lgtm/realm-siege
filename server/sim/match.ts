@@ -9,7 +9,7 @@ import {
 import { liftHero, newHeroGrowth } from './hero-control.ts';
 import { restHero } from './hero-kit.ts';
 import { tickBolts } from './bolts.ts';
-import { pruneBuildings, refreshHeroSkills, refreshPlayer, spawnHero, tickBuildings } from './buildings.ts';
+import { canShift, HOUSE_MOVES, pruneBuildings, refreshHeroSkills, refreshPlayer, spawnHero, tickBuildings } from './buildings.ts';
 import { handleCommand } from './command-handler.ts';
 import { isAirborne, kill, tickStatuses } from './damage.ts';
 import { awardNightSurvived } from './gold-rewards.ts';
@@ -29,6 +29,7 @@ import { closeLair, openWilds, postAlly, tickStones } from './wilds.ts';
 import { LAIR_DAY_SECONDS, LAIR_NIGHTS } from '../../shared/wilds.ts';
 import { tickPreps } from './strike-forces.ts';
 import { tickZones } from './zones.ts';
+import { doingOf, endNightOrders } from './squad-orders.ts';
 import { followAttacks, updatePosts } from './squad-posts.ts';
 import { tickWall } from './wall-watch.ts';
 import { drawHordes, WaveDirector } from './wave-director.ts';
@@ -68,7 +69,7 @@ export class Match {
     const p: PlayerState = {
       id: this.world.players.length, name, faction, ready: false, connected: true, gold: START_GOLD, techPoints: TECH_START_POINTS,
       tech: new Set(), kills: 0, stars: 0, autocast: true, mods: emptyMods(), hero: null, heroRespawn: 0, heroPath: -1, growth: newHeroGrowth(),
-      xp: 0, cardLevel: 0, pendingCards: 0, offer: [], rerolls: 0, pinned: -1, chests: 0, sigilMoves: 0,
+      xp: 0, cardLevel: 0, pendingCards: 0, offer: [], rerolls: 0, pinned: -1, chests: 0, sigilMoves: 0, houseMoves: HOUSE_MOVES,
     };
     this.world.players.push(p);
     return p;
@@ -132,7 +133,7 @@ export class Match {
       for (const p of w.players) { refreshPlayer(w, p); refreshHeroSkills(w, p); }
       for (const e of w.entities) if (e.team === 0) e.hp = e.maxHp;
     }
-    for (const p of w.players) { p.ready = false; morningRerolls(w, p); }
+    for (const p of w.players) { p.ready = false; p.houseMoves = HOUSE_MOVES; morningRerolls(w, p); }
     if (again) { w.nightLog = null; w.report = null; } else closeLog(w, keepAtDawn);
     w.chestDropped = false;
     w.zones = [];
@@ -141,6 +142,7 @@ export class Match {
     w.preps.clear();
     this.director.plan(w, night, again);
     w.attackSides = this.director.attackSides;
+    endNightOrders(w);
     followAttacks(w);
     closeLair(w);
     openWilds(w, night);
@@ -159,8 +161,6 @@ export class Match {
     this.nightSeconds = 0;
     this.stragglerSeconds = 0;
     this.world.frenzy = false;
-    // Squads left outside from the evening before get their opening bonus back each night.
-    for (const b of this.world.buildings) b.clashArmed = true;
     if (this.world.event === 'fog') for (const p of this.world.players) refreshPlayer(this.world, p);
     this.world.emit(['a', `Đêm ${this.world.night} bắt đầu!`]);
   }
@@ -318,8 +318,9 @@ export class Match {
       return {
         id: b.id, owner: b.owner, kind: b.kind, unit: b.unit?.id, x: b.x, z: b.z, w: b.w, d: b.d, rot: b.rot, slot: b.slot, level: b.level,
         hp: Math.round(b.hp), maxHp: b.maxHp, side: b.side, pinned: b.pinned, stance: b.stance, alive: b.members.length,
+        rally: b.rally, doing: doingOf(w, b), members: b.members.map(m => m.id),
         size: b.unit && p ? squadSize(b.unit, b.mods) : 0, build: b.build ?? undefined,
-        cooldowns: b.skills.map((s, i) => (s.def.trigger !== 'manual' ? -1 : lead ? Math.ceil(slotCooldown(w, lead, i)) : 99)), spent: b.spent, formations: b.formations,
+        cooldowns: b.skills.map((s, i) => (s.def.trigger !== 'manual' ? -1 : lead ? Math.ceil(slotCooldown(w, lead, i)) : 99)), spent: b.spent, formations: b.formations, loose: b.settledOn === w.night,
       };
     });
     return {
@@ -338,7 +339,7 @@ export class Match {
         heroElements: p.growth.elements, relics: p.growth.relics, relicOffer: p.growth.relicOffer,
         heroCooldowns: p.hero ? p.hero.skills.map((_, i) => Math.max(0, Math.ceil(p.hero!.skillTimers[i] ?? 0))) : [Math.max(0, Math.ceil(p.heroRespawn))],
         xp: Math.round(p.xp * 100) / 100, cardLevel: p.cardLevel, pendingCards: p.pendingCards, offer: p.offer, rerolls: p.rerolls,
-        pinned: p.pinned, chests: p.chests, sigilMoves: p.sigilMoves,
+        pinned: p.pinned, chests: p.chests, sigilMoves: p.sigilMoves, houseMoves: canShift(p) ? 99 : p.houseMoves,
       })),
       buildings, lair: w.lair && { x: w.lair.x, z: w.lair.z, unit: w.lair.unit, cleared: w.lair.cleared }, stones: w.stones, hostId, difficulty: w.difficulty, retries: this.retriesLeft, report: w.report, breakers: w.phase === 'lost' ? keepBreakers(w) : [], paused: w.paused,
     };

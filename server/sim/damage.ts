@@ -1,7 +1,7 @@
 // Damage, healing, statuses and death. Monsters are defined by three defences:
 // block is subtracted from every hit first, then the matching resist applies.
 import type { DamageType, StatusId } from '../../shared/actor-types.ts';
-import { STRUCTURE_SPOTS } from '../../shared/castle-layout.ts';
+import { sideFacing, STRUCTURE_SPOTS } from '../../shared/castle-layout.ts';
 import { WALL_SPIKE_DAMAGE } from '../../shared/building-catalog.ts';
 import { HERO_RESPAWN_SECONDS } from '../../shared/game-constants.ts';
 import type { TechStat } from '../../shared/tech-catalog.ts';
@@ -9,6 +9,9 @@ import { awardKill } from './gold-rewards.ts';
 import { isBossKind } from '../../shared/actor-catalog.ts';
 import { cheatsDeath, onMonsterDeath } from './monster-tricks.ts';
 import { isPerched, reachesWall } from './combat.ts';
+import { hasFormation } from './formation-effects.ts';
+import { ROW_GUARD } from '../../shared/formations.ts';
+import { burnsWith, BURN_SHARE, frontOf } from '../../shared/house-place.ts';
 import { updatePosts } from './squad-posts.ts';
 import { perkOf } from './stat-modifiers.ts';
 import { onHeroKill, relicSavesHero } from './hero-relics.ts';
@@ -78,6 +81,7 @@ export function dealDamage(world: World, target: Entity, amount: number, dtype: 
     const direct = !opts.ignoreBlock;
     const dodge = direct ? perk('dodge') : 0;
     if (dodge > 0 && world.rng() < dodge) return 0;
+    if (hasFormation(target.home, 'barracks_row')) amount *= 1 - ROW_GUARD;
     if (target.onWall) amount *= 1 - perk('wallCover');
     if (target.hp < target.maxHp * 0.35) amount *= 1 - perk('lastStand');
     const thorns = direct && source && source.alive && source.team === 1 && source.range <= 6 ? perk('thorns') : 0;
@@ -99,11 +103,15 @@ export function dealDamage(world: World, target: Entity, amount: number, dtype: 
   return amount;
 }
 
-/** Damage rules of the attacker's tech: hurt fighters, squads outside the walls, long shots. */
+/** Damage rules of the attacker's house and tech: its own side, hurt fighters, squads outside the walls, long shots. */
 function attackerRules(world: World, source: Entity, target: Entity): number {
   const perk = (stat: TechStat) => perkOf(world.players, source, stat);
   let k = 1 + perk('rage') * (1 - source.hp / source.maxHp);
   if (source.home?.stance === 'sortie' && source.def.cls === 'melee') k += perk('sortieDmg');
+  if (source.home) {
+    const front = frontOf(source.home.x, source.home.z);
+    if (front.sides.includes(sideFacing(source.x, source.z))) k += front.power;
+  }
   if (Math.hypot(target.x - source.x, target.z - source.z) > LONG_SHOT) k += perk('longshot');
   return k;
 }
@@ -176,8 +184,12 @@ export function damageStructure(world: World, id: number, amount: number, attack
   }
 }
 
-export function damageBuilding(world: World, b: Building, amount: number): void {
+/** Harm to a house; those standing right beside it take their share, but pass nothing on. */
+export function damageBuilding(world: World, b: Building, amount: number, spread = true): void {
   if (!b.alive || b.razedOn === world.night) return;
+  if (spread && b.slot < 0) {
+    for (const o of world.buildings) if (o !== b && o.slot < 0 && burnsWith(o, b)) damageBuilding(world, o, amount * BURN_SHARE, false);
+  }
   b.hp -= amount;
   if (b.hp > 0) return;
   for (const m of [...b.members]) kill(world, m, null);

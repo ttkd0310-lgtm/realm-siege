@@ -141,12 +141,52 @@
 @keyframes coach-ring { 50% { transform: scale(1.05); opacity: .75; } }
 /* Sides under attack that the camera does not show. */
 #threats { position: absolute; inset: 0; pointer-events: none !important; overflow: hidden; }
-#threats .threat { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 7px; padding: 5px 12px; background: #7c1f1c; border-color: var(--ink); color: #fff; font-size: 14px; white-space: nowrap; text-align: left; pointer-events: auto; cursor: pointer; }
+#threats .threat { position: absolute; left: 0; top: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; width: 226px; padding: 6px 9px 8px; background: #7c1f1c; color: #fff; font-size: 14px; white-space: nowrap; pointer-events: auto; }
 #threats .threat[hidden] { display: none; }
-#threats .threat small { display: block; font-size: 11.5px; opacity: .85; }
+#threats .threat div { width: 100%; text-align: center; font-weight: 700; }
+#threats .threat .ico { width: 20px; height: 20px; margin-right: 5px; vertical-align: -4px; }
+#threats .threat button { flex: 1; padding: 4px 6px 6px; font-size: 13px; }
+
+/* Who the right button commands: the hero, then the squads. */
+#deck .command { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 8px 14px; pointer-events: none !important; }
+#squad-bar { position: relative; display: flex; justify-content: center; pointer-events: none !important; }
+#squad-bar[hidden] { display: none; }
+#squad-bar .line { display: flex; gap: 5px; pointer-events: none !important; }
+#squad-bar .squad { position: relative; width: 66px; height: 82px; padding-top: 1px; text-align: center; cursor: pointer; pointer-events: auto; border: 2.5px solid var(--ink); border-radius: 10px; background: linear-gradient(#4a3f66, #2a2238 65%); box-shadow: var(--drop); transition: transform .1s; }
+#squad-bar .squad:hover { filter: brightness(1.15); }
+#squad-bar .squad.on { transform: translateY(-5px); box-shadow: 0 0 0 3px #58c8ff, 0 0 14px 3px rgba(88, 200, 255, .55); }
+#squad-bar .squad[data-arg="-1"].on { box-shadow: 0 0 0 3px var(--gold); }
+#squad-bar .pic { display: block; width: 42px; height: 36px; margin: 0 2px 0 auto; }
+#squad-bar .count { position: absolute; left: 4px; top: 1px; font-style: normal; font-size: 11.5px; font-weight: 800; text-shadow: 0 0 3px #000, 0 1px 0 #000, 0 0 3px #000; font-variant-numeric: tabular-nums; }
+#squad-bar .life { height: 6px; margin: 1px 5px 2px; border: 1.5px solid var(--ink); border-radius: 4px; background: #120c18; overflow: hidden; }
+#squad-bar .life i { display: block; height: 100%; background: #6f9bf5; }
+#squad-bar .life.hero i { background: #5fd67a; }
+#squad-bar .squad > b { display: block; font-size: 11.5px; line-height: 13px; white-space: nowrap; }
+#squad-bar .squad > small { display: block; font-size: 11px; line-height: 13px; font-weight: 600; color: var(--dim); white-space: nowrap; }
+#squad-bar .is-move > small { color: #7fd6ff; }
+#squad-bar .is-fight > small, #squad-bar .is-out > small { color: #ffb65c; }
+#squad-bar .is-dead { filter: grayscale(.8) brightness(.75); }
+#squad-bar .free { position: absolute; top: -8px; right: -6px; width: 24px; height: 24px; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 50%; background: #3f9a58; }
+#squad-bar .free .ico { width: 15px; height: 15px; margin: 0; }
+#deck:has(> #buildbar:not(.folded)) #squad-bar .line { zoom: .84; }
+#squad-bar .hint { position: absolute; bottom: calc(100% + 14px); width: max-content; max-width: 440px; padding: 5px 12px; font-size: 13px; border-color: #58c8ff; pointer-events: none !important; }
 .faction .easy { position: absolute; top: 8px; left: 8px; padding: 1px 8px; border: 2px solid var(--ink); border-radius: 7px; background: var(--good); color: #0f2410; font-weight: 800; font-size: 12px; }
 
 /* The ultimate waiting to be used stands out from the skills that are merely ready. */
 .aimed.ultimate.ready { box-shadow: inset 0 0 0 3px #fff3b0, 0 0 0 3px var(--gold), 0 0 22px 6px rgba(255, 200, 70, .75), var(--drop); }
 /* The node of the tech tree suggested to a newcomer. */
 .node .hint { position: absolute; left: 8px; top: -11px; padding: 0 8px; border: 2px solid var(--ink); border-radius: 7px; background: var(--good); color: #0f2410; font-style: normal; font-weight: 800; font-size: 12px; }
+#squad-bar .front { position: absolute; left: 50%; bottom: -15px; transform: translateX(-50%); display: flex; align-items: center; gap: 1px; padding: 0 5px 0 3px; border: 2px solid var(--ink); border-radius: 9px; background: var(--gold); color: #2a1c08; font-size: 11px; line-height: 14px; font-style: normal; font-weight: 800; white-space: nowrap; }
+#squad-bar .front .ico { width: 12px; height: 12px; margin: 0; }
+#squad-bar .is-lost { display: grid; place-items: center; cursor: default; opacity: .5; border-style: dashed; box-shadow: none; }
+#coach-ring.tight { border-width: 3px; box-shadow: 0 0 10px 2px rgba(111, 224, 138, .8); animation-name: coach-ring-tight; }
+@keyframes coach-ring-tight { 50% { opacity: .55; } }
+
+/* What a house gains and risks where it stands. */
+#selection .place-notes { margin-top: 8px; padding: 6px 9px 7px; border-radius: 9px; background: rgba(0, 0, 0, .22); font-size: 12.5px; line-height: 1.35; }
+#selection .place-note { position: relative; margin-top: 4px; padding-left: 17px; }
+#selection .place-note::before { position: absolute; left: 0; top: 0; width: 13px; text-align: center; font-weight: 800; content: '•'; }
+#selection .place-note.good::before { content: '+'; color: var(--good); }
+#selection .place-note.bad::before { content: '!'; color: #ff9d7a; }
+#selection .place-note.bad { color: #ffc1a8; }
+#selection .place-note.plain { color: var(--dim); }

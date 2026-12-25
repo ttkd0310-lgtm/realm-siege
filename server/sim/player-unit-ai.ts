@@ -1,5 +1,5 @@
-// Automatic behaviour of the defenders. Players only choose where a squad is
-// posted and whether melee squads hold behind the gate or sortie.
+// Automatic behaviour of the defenders. Players choose where a squad is posted and
+// whether melee squads hold inside or fight outside; see squad-orders.ts.
 import { isInsideCastle, sideFacing } from '../../shared/castle-layout.ts';
 import { standsOnWall } from '../../shared/actor-catalog.ts';
 import { KEEP_RADIUS, type Side } from '../../shared/game-constants.ts';
@@ -8,7 +8,6 @@ import { attackEntity, attackReady, canTarget, distance, isRanged } from './comb
 import { driveHero } from './hero-control.ts';
 import { gateWaypoint, separate, stepToward } from './movement.ts';
 import { applyStatus } from './damage.ts';
-import { tryFirstClash } from './formation-effects.ts';
 import { lureOf } from './strike-beasts.ts';
 import { tryAutoSkill } from './skill-casting.ts';
 import { perkOf } from './stat-modifiers.ts';
@@ -39,6 +38,8 @@ function pickTarget(world: World, e: Entity): Entity | null {
     return saving ?? world.hash.nearest(e.x, e.z, reach, o => canTarget(e, o))
       ?? (idle && world.phase === 'night' ? world.hash.nearest(e.x, e.z, HOLD_SEARCH + 30, o => canTarget(e, o) && isInsideCastle(o.x, o.z, -0.5)) : null);
   }
+  // Under orders to go somewhere: strike only what is in reach on the way.
+  if (e.marchUntil > 0) return world.hash.nearest(e.x, e.z, e.range + 1, o => canTarget(e, o));
   // Shooters whose wall has fallen fight on in the courtyard, whatever the orders.
   const hold = e.home ? e.home.stance === 'hold' || standsOnWall(e.def) : false;
   if (e.flying) {
@@ -69,7 +70,6 @@ function nearestToSelf(world: World, e: Entity, px: number, pz: number, leash: n
 
 export function thinkPlayerUnit(world: World, e: Entity): void {
   e.target = pickTarget(world, e);
-  tryFirstClash(world, e);
   tryAutoSkill(world, e);
   if (e.def.cls === 'hero') {
     const aura = perkOf(world.players, e, 'heroAura');
@@ -82,7 +82,10 @@ export function actPlayerUnit(world: World, e: Entity, dt: number): void {
   let t = e.target;
   if (t && !canTarget(e, t)) t = e.target = null;
 
+  if (e.marchUntil > 0 && e.marchUntil <= world.time) e.marchUntil = 0;
   if (e.onWall) {
+    // Ordered elsewhere they run first and shoot once they are there.
+    if (e.marchUntil > 0) { walkWall(world, e, dt); return; }
     if (t && attackReady(e) && distance(e, t) <= e.range + t.radius) attackEntity(world, e, t);
     // They shoot on the run, with a short stop for each shot.
     if (e.attackFlash <= 0) walkWall(world, e, dt);
@@ -124,6 +127,13 @@ export function actPlayerUnit(world: World, e: Entity, dt: number): void {
     }
     if (walk(e.orderX, e.orderZ, 0.3)) e.hasOrder = false;
     if (t && attackReady(e) && distance(e, t) <= e.range + t.radius) attackEntity(world, e, t);
+    separate(world, e);
+    return;
+  }
+
+  if (e.marchUntil > 0) {
+    if (t && attackReady(e) && distance(e, t) <= e.range + t.radius + e.radius * 0.5) attackEntity(world, e, t);
+    if (walk(e.postX, e.postZ, 1.2)) e.marchUntil = 0;
     separate(world, e);
     return;
   }

@@ -90,6 +90,8 @@ export interface Entity {
   /** When the special trick of its kind is next due, and until when it lasts. */
   trickAt: number;
   trickUntil: number;
+  /** World time until which an ordered soldier walks on instead of stopping to fight. */
+  marchUntil: number;
   /** World time until which a shooter dragged off the wall cannot climb back. */
   downUntil: number;
   /** World time until which a boss stays on its knees. */
@@ -126,9 +128,8 @@ export interface Building {
   skills: ReadonlyArray<ReadySkill>;
   /** World time at which each leader skill is ready again. */
   slotReadyAt: number[];
-  /** The first-clash bonus of a sortie is waiting to be used. */
-  clashArmed: boolean;
-  clashReadyAt: number;
+  /** Night before which it was built or last moved; until then it can be shifted freely. */
+  settledOn: number;
   level: number;
   hp: number;
   maxHp: number;
@@ -136,6 +137,10 @@ export interface Building {
   side: Side;
   /** The player chose the side; otherwise the squad follows the attack each morning. */
   pinned: boolean;
+  /** The exact point the player chose, or null for the usual place by the gate. */
+  rally: [x: number, z: number] | null;
+  /** Ordered in the middle of a night: over at dawn. */
+  tonightOnly: boolean;
   stance: Stance;
   members: Entity[];
   /** Seconds until the next dead member walks out again. */
@@ -182,6 +187,8 @@ export interface PlayerState {
   pinned: number;
   chests: number;
   sigilMoves: number;
+  /** Settled houses that can still be moved today. */
+  houseMoves: number;
 }
 
 /** A place where the horde can get over an intact wall. */

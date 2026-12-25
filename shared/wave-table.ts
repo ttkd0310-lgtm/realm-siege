@@ -69,9 +69,14 @@ export function waveFor(night: number, main: HordeId, second: HordeId): WaveSpec
   return { sides: SIDES[i], spawnSeconds: SPAWN_SECONDS[i], groups, bosses };
 }
 
+// ---- How dangerous every night is, on all difficulties alike ----
+// More bodies, each a little tougher and hitting harder: together about twice the force the pay was
+// first measured against, and one more strike force a night (strikes.ts). The gold does not grow with it.
+const MORE_BODIES = 1.2, TOUGHER = 1.25, HARDER_BLOWS = 1.2;
+
 /** Horde size multiplier for the number of players. */
 export function hordeScale(players: number): number {
-  return 0.15 + 0.85 * Math.max(1, players);
+  return MORE_BODIES * (0.15 + 0.85 * Math.max(1, players));
 }
 
 /** Monsters grow tougher every night, faster towards the end when builds multiply. */
@@ -117,8 +122,8 @@ const GENTLE = [0.5, 0.5, 0.52, 0.56, 0.62, 0.68, 0.74, 0.8, 0.86, 0.92];
 const gentle = (level: number, night: number): number => (level === 0 ? GENTLE[Math.max(0, Math.min(GENTLE.length, night) - 1)] : 1);
 /** On the upper levels the horde outgrows the defenders bit by bit: extra health on the last night, less on those before. */
 const LATE_HP = [0, 0, 0, 0.35, 0.45, 0.6];
-export const difficultyHp = (level: number, night: number): number => LEVEL_HP[level] * gentle(level, night) * (1 + (LATE_HP[level] * (Math.min(10, night) - 1)) / 9);
-export const difficultyDmg = (level: number, night: number): number => LEVEL_DMG[level] * gentle(level, night);
+export const difficultyHp = (level: number, night: number): number => TOUGHER * LEVEL_HP[level] * gentle(level, night) * (1 + (LATE_HP[level] * (Math.min(10, night) - 1)) / 9);
+export const difficultyDmg = (level: number, night: number): number => HARDER_BLOWS * LEVEL_DMG[level] * gentle(level, night);
 /** Each further try at the same night meets a horde this much weaker. */
 export const RETRY_EASE = 0.8;
 

@@ -93,8 +93,8 @@ export class HeroMarkers {
       if (def?.cls !== 'hero') continue;
       const mine = t.cur.owner === state.myId, color = mine ? MINE : FRIEND, beat = Math.sin(time * 3);
       this.rings.add(this.p.set(t.x, t.y, t.z), this.q.setFromAxisAngle(UP, time * 0.5), this.s.setScalar((mine ? 1.2 : 0.95) + beat * 0.04), color, 0.6);
-      this.bursts.add(this.p.set(t.x, t.y + 1.9 * def.scale, t.z), LEVEL, this.s.setScalar((mine ? 7.4 : 6) * def.scale), color, mine ? 0.75 : 0.55);
-      this.crests.add(this.p.set(t.x, t.y + 5 * def.scale + Math.sin(time * 3.4) * 0.25, t.z), LEVEL, this.s.setScalar(mine ? 1.35 : 0.85), color, 1);
+      this.bursts.add(this.p.set(t.x, t.y + 1.5 * def.scale, t.z), LEVEL, this.s.setScalar((mine ? 7.4 : 6) * def.scale), color, mine ? 0.75 : 0.55);
+      this.crests.add(this.p.set(t.x, t.y + 4 * def.scale + Math.sin(time * 3.4) * 0.25, t.z), LEVEL, this.s.setScalar(mine ? 1.35 : 0.85), color, 1);
     }
     const shine = this.chests.update(state.me?.chests ?? 0, time);
     if (shine > 0) this.bursts.add(this.p.set(CHEST_SPOT.x + 0.5, 1, CHEST_SPOT.z), LEVEL, this.s.setScalar(6.5), MINE, shine);

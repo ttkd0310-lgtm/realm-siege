@@ -4,6 +4,7 @@
 import { standsOnWall } from '../../shared/actor-catalog.ts';
 import { isInsideCastle, outwardOf, sideFacing, sidePoint, structureAt, tangentOf } from '../../shared/castle-layout.ts';
 import { CASTLE_HALF, type Side } from '../../shared/game-constants.ts';
+import { frontOf } from '../../shared/house-place.ts';
 import { effectiveSpeed } from './movement.ts';
 import type { Building, Entity } from './sim-types.ts';
 import type { World } from './world.ts';
@@ -16,13 +17,16 @@ const HIDDEN_BY_KEEP: Record<Side, number> = { 0: 7, 1: 0, 2: 0, 3: 0 };
 /** The wall walk is a ring of four sides, measured clockwise from the north-west corner. */
 const RING_HALF = CASTLE_HALF - 0.6;
 const LEG = RING_HALF * 2, RING = LEG * 4;
-const WALK_BOOST = 1.3, WALK_MIN = 5.5;
+const WALK_BOOST = 1.3, WALK_MIN = 5.5, RUN_MIN = 9;
 const REVIEW_SECONDS = 1;
 /** Monsters this close to the wall count for more than those still on their way. */
 const NEAR = 30, NEAR_WEIGHT = 3;
 /** The line only shifts once the crowd has moved this far, so nobody shuffles about. */
 const SHIFT = 5;
 const SIDES = [0, 1, 2, 3] as const;
+/** Metres somebody would rather walk to fight on the side of their own house. */
+const HOME_PULL = 30;
+const atHome = (e: Entity, side: Side): boolean => !!e.home && frontOf(e.home.x, e.home.z).sides.includes(side);
 
 /** What the watch knows: how hard each side is pressed, and where along it. */
 export interface WallWatch { press: number[]; at: number[]; nextLook: number }
@@ -46,22 +50,23 @@ const free = (world: World, side: Side, t: number): boolean =>
   Math.abs(t) <= USABLE && Math.abs(t) >= HIDDEN_BY_KEEP[side] && standing(world, side, t);
 
 /** Room for n people on one side, closest to `middle` first; they squeeze up when it gets crowded. */
-function placesOn(world: World, side: Side, n: number, middle: number): number[] {
+function placesOn(world: World, side: Side, n: number, middle: number, taken: readonly number[] = []): number[] {
   let found: number[] = [];
   for (let gap = SPACING; gap > 0.2 && found.length < n; gap /= 1.5) {
     found = [];
     const reach = Math.ceil((USABLE * 2) / gap);
     for (let k = 0; k <= reach && found.length < n; k++) {
-      for (const t of k === 0 ? [middle] : [middle + k * gap, middle - k * gap]) if (found.length < n && free(world, side, t)) found.push(t);
+      for (const t of k === 0 ? [middle] : [middle + k * gap, middle - k * gap]) if (found.length < n && free(world, side, t) && !taken.some(o => Math.abs(o - t) < gap * 0.9)) found.push(t);
     }
   }
   return found.sort((a, b) => a - b);
 }
 
 /** Gives the people of one side their places in the order they already stand, so nobody has to pass another. */
-function lineUp(world: World, side: Side, people: Entity[], middle: number): void {
-  const places = placesOn(world, side, people.length, middle);
+function lineUp(world: World, side: Side, people: Entity[], middle: number, taken: number[] = []): void {
+  const places = placesOn(world, side, people.length, middle, taken);
   if (places.length === 0) return;
+  taken.push(...places);
   const along = (e: Entity): number => (sideFacing(e.x, e.z) === side ? tangentOf(side, e.x, e.z)
     // Those coming from another side arrive round the nearer corner.
     : clampTo(tangentOf(side, e.x, e.z) * 10, CASTLE_HALF) + e.id * 1e-4);
@@ -110,9 +115,20 @@ function share(world: World, watch: WallWatch, people: readonly Entity[], held: 
     // A pressed side only lets people go once it is clearly the better off, or nobody would ever stand still.
     if (press[from] > 0 && over[from] - over[to] < (out[to].length === 0 ? 1.01 : 2.5)) break;
     const [cx, cz] = sidePoint(to, 0);
+    // The nearest goes, but rather one who is at home over there than one who is at home here.
+    const cost = (e: Entity): number => Math.hypot(e.x - cx, e.z - cz) + HOME_PULL * (Number(atHome(e, from)) - Number(atHome(e, to)));
     let best = 0;
-    out[from].forEach((e, i) => { if (Math.hypot(e.x - cx, e.z - cz) < Math.hypot(out[from][best].x - cx, out[from][best].z - cz)) best = i; });
+    out[from].forEach((e, i) => { if (cost(e) < cost(out[from][best])) best = i; });
     out[to].push(...out[from].splice(best, 1));
+  }
+  for (const a of SIDES) for (const b of SIDES) {
+    if (a >= b || press[a] <= 0 || press[b] <= 0) continue;
+    // Two who each stand where the other is at home change places.
+    for (;;) {
+      const i = out[a].findIndex(e => atHome(e, b) && !atHome(e, a)), j = out[b].findIndex(e => atHome(e, a) && !atHome(e, b));
+      if (i < 0 || j < 0) break;
+      [out[a][i], out[b][j]] = [out[b][j], out[a][i]];
+    }
   }
   return out;
 }
@@ -120,20 +136,26 @@ function share(world: World, watch: WallWatch, people: readonly Entity[], held: 
 /** Works out where everybody on the wall belongs. They walk there by themselves. */
 function assign(world: World): void {
   const watch = world.wallWatch, held: Entity[][] = [[], [], [], []], loose: Entity[] = [], squads: Building[] = [];
+  const taken: number[][] = [[], [], [], []], sent: number[] = [0, 0, 0, 0];
   for (const b of world.buildings) {
     if (!b.alive || !b.unit || !standsOnWall(b.unit)) continue;
     squads.push(b);
-    for (const m of b.members) if (m.onWall) (b.pinned ? held[b.side] : loose).push(m);
+    const up = b.members.filter(m => m.onWall);
+    if (b.pinned && b.rally) {
+      // Sent to one stretch of wall: these take their places first, the others stand around them.
+      lineUp(world, b.side, up, tangentOf(b.side, b.rally[0], b.rally[1]), taken[b.side]);
+      sent[b.side] += up.length;
+    } else (b.pinned ? held[b.side] : loose).push(...up);
   }
   if (world.phase === 'night') {
     // Until the first monsters show up, the sides named for tonight are the ones to stand on.
     if (!look(world, watch) && !watch.press.some(p => p > 0)) for (const s of world.attackSides) watch.press[s] = 1;
-    const sides = share(world, watch, loose, held.map(h => h.length));
-    for (const s of SIDES) lineUp(world, s, [...held[s], ...sides[s]], watch.at[s]);
+    const sides = share(world, watch, loose, held.map((h, s) => h.length + sent[s]));
+    for (const s of SIDES) lineUp(world, s, [...held[s], ...sides[s]], watch.at[s], taken[s]);
   } else {
     watch.press.fill(0);
     watch.at.fill(0);
-    for (const s of SIDES) lineUp(world, s, held[s], 0);
+    for (const s of SIDES) lineUp(world, s, held[s], 0, taken[s]);
     spreadOut(world, loose);
   }
   for (const b of squads) {
@@ -224,12 +246,12 @@ export function walkWall(world: World, e: Entity, dt: number): void {
   if (speed <= 0 || !onRing(e) || isInsideCastle(e.postX, e.postZ, 1.5)) return;
   const here = ringOf(e.x, e.z);
   let way = ((ringOf(e.postX, e.postZ) - here) % RING + RING * 1.5) % RING - RING / 2;
-  if (Math.abs(way) < 0.1) return;
+  if (Math.abs(way) < 0.1) { e.marchUntil = 0; return; }
   if (!wayClear(world, here, way)) {
     const other = way - Math.sign(way) * RING;
     if (wayClear(world, here, other)) way = other;
   }
-  const next = ringPoint(here + Math.sign(way) * Math.min(Math.abs(way), Math.max(WALK_MIN, speed * WALK_BOOST) * dt));
+  const next = ringPoint(here + Math.sign(way) * Math.min(Math.abs(way), Math.max(e.marchUntil > 0 ? RUN_MIN : WALK_MIN, speed * WALK_BOOST) * dt));
   if (!standing(world, next.side, next.t)) return;
   const [x, z] = sidePoint(next.side, next.t, -0.6);
   e.facing = Math.atan2(x - e.x, z - e.z);

@@ -1,7 +1,7 @@
 // Mouse and keyboard on the 3D view: placing buildings, picking, hero orders, skill targeting.
 import { followTerrain, pickTerrain } from './comic/terrain.ts';
 import {
-  AdditiveBlending, Mesh, MeshBasicMaterial, Plane, PlaneGeometry, Raycaster, RingGeometry, Scene, Vector2, Vector3, type Camera,
+  AdditiveBlending, Box3, Mesh, MeshBasicMaterial, Plane, PlaneGeometry, Raycaster, RingGeometry, Scene, Vector2, Vector3, type Camera,
 } from 'three';
 import { ACTORS, findActor } from '../../shared/actor-catalog.ts';
 import { heroSkill } from '../../shared/hero-kits.ts';
@@ -18,9 +18,13 @@ import { kitView } from './ui/skill-bar.ts';
 const TOWER_PICK_RADIUS = 3.2;
 /** How far beside a monster's feet a click still means that monster, on top of its own size. */
 const FOE_PICK_SLACK = 1.1;
+/** A click this close to a soldier on the screen, in pixels, means that soldier. */
+const SOLDIER_PICK_PX = 24;
+/** How tall a house is for a click on its walls or roof. */
+const HOUSE_HEIGHT = 4.5;
 /** While the right button is held the hero keeps following the cursor, this often. */
 const FOLLOW_SECONDS = 0.15;
-const GREEN = 0x7dff9a, RED = 0xff5a4a;
+const GREEN = 0x7dff9a, RED = 0xff5a4a, BLUE = 0x6fd0ff;
 
 export interface InputHooks {
   send(cmd: Command): void;
@@ -45,6 +49,8 @@ export class InputController {
   private ground = new Plane(new Vector3(0, 1, 0), 0);
   private wallTop = new Plane(new Vector3(0, 1, 0), -WALL_HEIGHT);
   private hit = new Vector3();
+  private spot = new Vector3();
+  private box = new Box3();
   readonly preview: PlacementPreview;
   private screen = { x: 0, y: 0 };
   private aim: Mesh;
@@ -89,7 +95,7 @@ export class InputController {
     dom.addEventListener('pointerdown', ev => {
       track(ev);
       if (ev.button === 0) this.leftClick(ev.shiftKey);
-      else if (ev.button === 2) this.rightClick();
+      else if (ev.button === 2) this.rightClick(ev.shiftKey);
     });
     addEventListener('pointerup', ev => { if (ev.button === 2) this.leading = false; });
     dom.addEventListener('contextmenu', ev => ev.preventDefault());
@@ -129,6 +135,10 @@ export class InputController {
     const slot = place.type === 'none' ? this.towerSlotUnderCursor() : -1;
     const tower = slot >= 0 ? view.buildings.find(b => b.slot === slot) : undefined;
     if (tower) { state.select(tower.id); return; }
+    if (place.type === 'none') {
+      const squad = this.squadUnderCursor();
+      if (squad >= 0) { state.command(squad); return; }
+    }
     const p = this.pointOn(this.ground);
     if (!p) return;
     if (place.type === 'cast') {
@@ -148,7 +158,43 @@ export class InputController {
     }
     const house = view.buildings.find(b => b.slot < 0 && rectContains(b, p.x, p.z));
     if (!house && this.attackAt(p)) return;
-    state.select(house?.id ?? -1);
+    state.commanding = -1;
+    state.select(house?.id ?? this.houseUnderCursor());
+  }
+
+  /** How far from the cursor an entity stands on the screen, in pixels. */
+  private pixelsTo(x: number, y: number, z: number): number {
+    const v = this.spot.set(x, y, z).project(this.camera), { innerWidth: w, innerHeight: h } = globalThis;
+    return v.z > 1 ? Infinity : Math.hypot((v.x - this.ndc.x) * w, (v.y - this.ndc.y) * h) / 2;
+  }
+
+  /** House id of the player's own squad with a soldier under the cursor; a monster closer to it goes first. */
+  private squadUnderCursor(): number {
+    const { state } = this, owner = new Map<number, number>();
+    for (const b of state.squads) for (const id of b.members) owner.set(id, b.id);
+    let best = -1, bestD = SOLDIER_PICK_PX;
+    for (const [id, t] of state.tracks) {
+      const squad = owner.get(id);
+      if (squad === undefined && ACTORS[t.cur.def]?.team !== 1) continue;
+      const d = this.pixelsTo(t.x, t.y + 1, t.z);
+      if (d < bestD) { best = squad ?? -1; bestD = d; }
+    }
+    return best;
+  }
+
+  /** The house whose walls or roof are under the cursor, nearest first. */
+  private houseUnderCursor(): number {
+    this.ray.setFromCamera(this.ndc, this.camera);
+    let best = -1, bestD = Infinity;
+    for (const b of this.state.view?.buildings ?? []) {
+      if (b.slot >= 0) continue;
+      this.box.min.set(b.x - b.w / 2, 0, b.z - b.d / 2);
+      this.box.max.set(b.x + b.w / 2, HOUSE_HEIGHT, b.z + b.d / 2);
+      const at = this.ray.ray.intersectBox(this.box, this.spot);
+      const d = at ? at.distanceTo(this.ray.ray.origin) : Infinity;
+      if (d < bestD) { best = b.id; bestD = d; }
+    }
+    return best;
   }
 
   /** The monster under the cursor, if any. */
@@ -213,10 +259,17 @@ export class InputController {
     this.castHero(drawing.slot);
   }
 
-  private rightClick(): void {
+  private rightClick(more: boolean): void {
     const { state } = this;
     if (state.place.type !== 'none') { state.setPlace({ type: 'none' }); return; }
-    const p = this.pointOn(this.ground);
+    const p = this.pointOn(this.ground), squad = state.commanded;
+    if (p && squad) {
+      this.hooks.send({ t: 'post', id: squad.id, x: Math.max(-200, Math.min(200, p.x)), z: Math.max(-200, Math.min(200, p.z)) });
+      this.mark(p.x, p.z, BLUE);
+      // One order, then the right button is the hero's again; Shift keeps the squad in hand.
+      if (!more) state.command(-1);
+      return;
+    }
     if (!p || !state.me?.heroAlive || this.attackAt(p)) return;
     this.leading = true;
     this.leadClock = 0;
@@ -248,8 +301,16 @@ export class InputController {
     switch (ev.code) {
       case 'Escape':
         if (state.place.type !== 'none') state.setPlace({ type: 'none' });
+        else if (state.commanding >= 0) state.command(-1);
         else if (!this.hooks.closeOverlay()) state.select(-1);
         break;
+      case 'Tab': {
+        ev.preventDefault();
+        // Hero, first squad, second squad, and round again.
+        const ids = [-1, ...state.squads.map(b => b.id)], at = ids.indexOf(state.commanding);
+        state.command(ids[(at + 1) % ids.length]);
+        break;
+      }
       case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6':
         this.hooks.digit(Number(ev.code.slice(5)) - 1);
         break;
@@ -286,8 +347,8 @@ export class InputController {
   /** Dashes the way the hero is running, or toward the cursor when it stands. */
   private dash(): void {
     const { state } = this;
-    // Shift also keeps a house in hand while building.
-    if (state.place.type !== 'none' || !state.me?.heroAlive) return;
+    // Shift also keeps a house in hand while building, and a squad while giving it orders.
+    if (state.place.type !== 'none' || state.commanded || !state.me?.heroAlive) return;
     let d = this.direction();
     const hero = state.tracks.get(state.me.heroId);
     if (d.x === 0 && d.z === 0 && hero && state.cursor) {

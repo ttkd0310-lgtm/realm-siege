@@ -41,7 +41,7 @@ export function unitTooltip(def: ActorDef, level = 1): string {
   const [w, d] = footprintOf('squad', def);
   const housed = def.cls === 'giant' || isBaseJob(def);
   const formations = housed ? FORMATIONS.filter(f => f.fits(def))
-    .map(f => `<div class="formation"><b>Thế ${f.name}</b> ${esc(f.how)}. ${esc(f.effect)}</div>`).join('') : '';
+    .map(f => `<div class="formation"><b>Thế ${f.name}</b> khi ${esc(f.how)}: ${esc(f.effect)}</div>`).join('') : '';
   return `<h5>${esc(def.name)}${level > 1 ? ` · cấp ${level}` : ''}</h5>
     <div class="dim">${where} · đội ${def.squad} quân${housed ? ` · nhà chiếm ${w} × ${d} m` : ''}</div>
     <div>${esc(def.desc)}</div>

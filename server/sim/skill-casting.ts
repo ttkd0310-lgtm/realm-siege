@@ -9,7 +9,6 @@ import {
 } from '../../shared/sigil-catalog.ts';
 import { canTarget, isRanged, distance } from './combat.ts';
 import { applyStatus, dealDamage, heal, kill, round1 } from './damage.ts';
-import { applyTwinMagic } from './formation-effects.ts';
 import { blockAtWalls } from './movement.ts';
 import { ST, type Entity } from './sim-types.ts';
 import { perkOf } from './stat-modifiers.ts';
@@ -344,7 +343,6 @@ function release(world: World, e: Entity, slot: number, rs: ReadySkill, tx: numb
   }
   if (rs.trail) addZone(world, e, sk.fx, cx, cz, radius, { op: 'zone', seconds: TRAIL_SECONDS, dps: rs.hit * TRAIL_SHARE }, scale, healScale);
   if (rs.heavy) enemies(o => { push(world, o, 2.5); applyStatus(o, 'stun', 0.5, 1, e); });
-  applyTwinMagic(world, e, cx, cz, radius);
 }
 
 /** Skills grow with the caster's tier the same way basic attacks do. */

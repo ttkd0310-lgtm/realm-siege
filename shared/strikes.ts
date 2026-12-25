@@ -73,11 +73,12 @@ const byId = new Map(STRIKES.map(s => [s.id, s]));
 export const strikeDef = (id: StrikeId): StrikeDef => byId.get(id)!;
 export const isStrikeId = (id: unknown): id is StrikeId => typeof id === 'string' && byId.has(id as StrikeId);
 
-/** How many strike forces come. A boss leaves less room for them. */
+const MAX_STRIKES = 4;
+/** How many strike forces come: more than gold can answer. A boss leaves less room for them. */
 export function strikesFor(night: number, difficulty: number): number {
   if (night < 2) return 0;
-  const base = night < 4 ? 1 : night < 8 ? 2 : 3;
-  return Math.max(1, Math.min(3, base + (difficulty >= 3 && night >= 4 ? 1 : 0)) - (BOSS_NIGHTS.includes(night) ? 1 : 0));
+  const base = night < 4 ? 2 : night < 8 ? 3 : 4;
+  return Math.max(1, Math.min(night < 6 ? MAX_STRIKES - 1 : MAX_STRIKES, base + (difficulty >= 3 && night >= 4 ? 1 : 0)) - (BOSS_NIGHTS.includes(night) ? 1 : 0));
 }
 
 /** Head count for a lone player. */

@@ -16,7 +16,7 @@ interface Step { def: number; up: boolean; x: number; z: number; fromX: number; 
 
 const FALL = 0.62, CLIMB = 0.45, GRIP = 1.4;
 /** Where a spider hangs: metres from the wall's middle line and above the ground. */
-const HANG_OUT = 1.45, HANG_HIGH = 2.7;
+const HANG_OUT = 1.45, HANG_HIGH = WALL_HEIGHT * 0.55;
 /** The yaw that looks at the wall from outside, for each side. */
 const INWARD = [0, -Math.PI / 2, Math.PI, Math.PI / 2];
 const steps = new Map<number, Step>();
@@ -43,6 +43,12 @@ const CORNER = 4.6;
 const TOP = WALL_HEIGHT + 0.25, OVER = 0.28, LEAP = 0.75, CATCH_UP = 0.6;
 /** How low the winged come over the courtyard: near enough to the ground to belong to the fight. */
 const HOVER = 1.05;
+/** A winged boss keeps higher, but low enough that it does not hang between the eye and the keep. */
+const BOSS_HOVER = 3.4;
+/** How far over the courtyard a place is: 0 at the wall and outside, 1 well inside. */
+export const overYard = (x: number, z: number): number => smooth(part(CASTLE_HALF - Math.max(Math.abs(x), Math.abs(z)), 1.5, 7));
+/** The height everyone flies at outside: clear of the wall and of those who stand on it. */
+export const FLIGHT = WALL_HEIGHT + 2;
 const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
 const part = (age: number, from: number, seconds: number): number => Math.max(0, Math.min(1, (age - from) / seconds));
 
@@ -57,7 +63,7 @@ function startCrossing(t: EntityTrack, def: ActorDef, standing: (id: number) => 
   let along = Math.max(CORNER - CASTLE_HALF, Math.min(CASTLE_HALF - CORNER, tangentOf(side, e.x, e.z)));
   if (way === 'climb') for (const l of ladders.values()) if (clock - l.seen < 0.5 && l.side === side && Math.abs(l.along - from) < 2.5) along = l.along;
   const fromY = Math.min(TOP, Math.max(0, t.y));
-  const c: Crossing = { def: e.def, way, side, from, along, fromOut, fromY, rise: 0.25 + 0.55 * (1 - fromY / TOP), age: 0, seen: clock, landed: false, x: e.x, z: e.z };
+  const c: Crossing = { def: e.def, way, side, from, along, fromOut, fromY, rise: 0.3 + 0.7 * (1 - fromY / TOP), age: 0, seen: clock, landed: false, x: e.x, z: e.z };
   crossings.set(e.id, c);
   return c;
 }
@@ -116,9 +122,10 @@ export function footing(t: EntityTrack, climbs: boolean, y: number, facing: numb
   if (e.owner === OWNER_NONE) {
     const def = ACTORS[e.def];
     if (e.flags & FLAG_AIRBORNE) {
-      if (!def || isBossKind(def)) return out;
+      if (!def) return out;
       // High over the wall, low over the yard.
-      const k = smooth(part(CASTLE_HALF - Math.max(Math.abs(t.x), Math.abs(t.z)), 1.5, 7));
+      const k = overYard(t.x, t.z);
+      if (isBossKind(def)) { out.y = mix(y, BOSS_HOVER + y - FLIGHT, k); return out; }
       out.y = mix(y, HOVER + Math.sin(clock * 3 + e.id) * 0.1, k);
       if (!def.flying) borne.push({ x: t.x, y: out.y + surfaceY(t.x, t.z), z: t.z, facing, scale: def.scale * rankScale(def.cls, packRank(e.level, e.rank)), beat: clock * 11 + e.id });
       return out;

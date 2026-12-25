@@ -8,6 +8,7 @@ import { TOWER_SLOTS } from './castle-layout.ts';
 import { elementRoom } from './hero-elements.ts';
 import { HERO_MAX_RANK, HERO_TRAITS } from './hero-growth.ts';
 import { canEvolve, learnProblem, levelFor, ULTIMATE } from './hero-kits.ts';
+import { frontOf, placed, placeWorth } from './house-place.ts';
 import { placementProblem, snapRect, YARD_HALF } from './placement-rules.ts';
 import type { BuildingView, Command, MatchView } from './protocol.ts';
 import { baseJobsOf, isBaseJob, readyBranches, schoolsFor, squadRules } from './squad-build.ts';
@@ -35,18 +36,28 @@ const SOLID_SQUADS = 3;
 /** From this difficulty on, the walls under attack must be raised before anyone saves. */
 const HARD = 3;
 
-/** A free place near the middle of the yard, front rows first, so houses end up close together. */
-function freeSpot(view: MatchView, kind: BuildingKind, unit: ActorDef | null): { x: number; z: number; rot: 0 } | null {
-  const taken = view.buildings.filter(b => b.slot < 0), yard = AGES[ageOf(view.night)].yard;
-  let best: { x: number; z: number; rot: 0 } | null = null, bestD = Infinity;
-  for (let z = -YARD_HALF; z <= YARD_HALF; z++) {
-    for (let x = -YARD_HALF; x <= YARD_HALF; x++) {
-      const r = snapRect(kind, unit, x, z, 0), d = Math.hypot(r.x, r.z - 6);
-      if (d < bestD && placementProblem(r, taken, yard) === null) { best = { x: r.x, z: r.z, rot: 0 }; bestD = d; }
+interface Spot { x: number; z: number; rot: 0; worth: number }
+/** The free place that does the most for the house and its neighbours tonight; see house-place.ts. */
+function freeSpot(view: MatchView, playerId: number, kind: BuildingKind, unit: ActorDef | null, id = -1): Spot | null {
+  const yard = AGES[ageOf(view.night)].yard, standing = view.buildings.filter(b => b.slot < 0 && b.id !== id);
+  const all = standing.map(placed), own = standing.filter(b => b.owner === playerId).map(placed);
+  for (const step of [2, 1]) {
+    let best: Spot | null = null;
+    for (let z = -YARD_HALF; z <= YARD_HALF; z += step) {
+      for (let x = -YARD_HALF; x <= YARD_HALF; x += step) {
+        const r = snapRect(kind, unit, x, z, 0);
+        if (placementProblem(r, all, yard) !== null) continue;
+        const worth = placeWorth({ id, kind, unit, ...r }, own, all, view.attackSides);
+        if (!best || worth > best.worth) best = { x: r.x, z: r.z, rot: 0, worth };
+      }
     }
+    if (best) return best;
   }
-  return best;
+  return null;
 }
+const at = (s: Spot): { x: number; z: number; rot: 0 } => ({ x: s.x, z: s.z, rot: s.rot });
+/** A move is only worth a word when the house gains about a whole front by it. */
+const MOVE_WORTH = 2.5;
 
 const costToUpgrade = (b: BuildingView): number => (b.level < MAX_BUILDING_LEVEL ? raiseCost(b) : Infinity);
 
@@ -69,10 +80,10 @@ export function nextSteps(view: MatchView, playerId: number): Advice[] {
     const answers = danger ? jobs.filter(j => j.cost <= me.gold && ANSWERS[danger.id].includes(meansOf(j))) : [];
     const pool = answers.length > 0 ? answers : fighters <= squads.length - fighters && melee.length > 0 ? melee : back;
     const job = pool.filter(j => j.cost <= me.gold).sort((a, b) => squads.filter(s => s.unit === a.id).length - squads.filter(s => s.unit === b.id).length)[0];
-    const spot = job && freeSpot(view, 'squad', job);
+    const spot = job && freeSpot(view, playerId, 'squad', job);
     if (job && spot) {
       out.push({ id: 'squad', icon: 'swords', title: `Dựng đội ${job.name}`, why: `Còn chỗ cho ${age.squads - squads.length} đội. ${danger && answers.length > 0 ? `Đội này khắc ${strikeDef(danger.id).name} đêm nay.` : job.cls === 'melee' ? 'Đội này chặn quái ở cổng.' : 'Đội này bắn từ trên tường.'}`,
-        run: { t: 'build', kind: 'squad', unit: job.id, ...spot } });
+        run: { t: 'build', kind: 'squad', unit: job.id, ...at(spot) } });
     }
   }
   const kit = { ranks: me.heroSkills, evolutions: me.heroEvolutions, path: me.heroPath };
@@ -109,6 +120,24 @@ export function nextSteps(view: MatchView, playerId: number): Advice[] {
   const student = squads.find(b => b.build && b.level >= 2 && isBaseJob(findActor(b.unit!)!) && schoolsFor(findActor(b.unit!)!).some(u => isUnlocked(me.faction, u.id, owned)));
   if (student) out.push({ id: 'school', icon: 'book', title: `Chọn nghề cho đội ${findActor(student.unit!)!.name}`, why: 'Nhà đã cấp 2, học nghề không tốn vàng.', open: 'squad', squad: student.id });
 
+  // Only squads the player placed can stand on the wrong side: the others move by themselves each morning.
+  const stray = mine.find(b => b.unit && b.pinned && !view.attackSides.includes(b.side));
+  if (stray) {
+    out.push({ id: 'stray', icon: 'move', title: `Đưa đội ${findActor(stray.unit!)!.name} về mặt ${view.attackSides.map(x => SIDE_NAMES[x]).join(' hoặc ')}`,
+      why: `Đội đang giữ mặt ${SIDE_NAMES[stray.side]}, đêm nay quái không đánh mặt đó. Bấm để đội tự chọn chỗ.`, run: { t: 'assign', id: stray.id, side: -1 } });
+  }
+
+  // One settled house may move each day; the one facing a quiet side has the most to gain.
+  const idle = me.houseMoves > 0 ? mine.find(b => b.unit && !b.loose && !frontOf(b.x, b.z).sides.some(s => view.attackSides.includes(s))) : undefined;
+  if (idle) {
+    const all = view.buildings.filter(b => b.slot < 0), unit = findActor(idle.unit!)!, spot = freeSpot(view, playerId, 'squad', unit, idle.id);
+    if (spot && spot.worth - placeWorth(placed(idle), mine.filter(b => b.slot < 0).map(placed), all.map(placed), view.attackSides) >= MOVE_WORTH) {
+      const sides = frontOf(spot.x, spot.z).sides.map(s => SIDE_NAMES[s]).join(' và ');
+      out.push({ id: 'moveHouse', icon: 'move', title: `Dời nhà ${unit.name} sang mặt ${sides}`, why: 'Đêm nay quái đánh mặt đó. Đội đánh mạnh hơn khi giữ đúng mặt của nhà mình. Mỗi ngày dời được 1 nhà cũ.',
+        run: { t: 'move', id: idle.id, ...at(spot) } });
+    }
+  }
+
   if (danger && prepCost(view.night, view.players.length) <= me.gold && squads.length >= 2) {
     const d = strikeDef(danger.id);
     out.push({ id: 'prep', icon: 'shield', title: `Chuẩn bị ${d.prep.name}`, why: `${d.name} đánh mặt ${SIDE_NAMES[danger.side]} đêm nay. ${d.prep.desc}`, run: { t: 'prep', id: d.id } });
@@ -116,8 +145,8 @@ export function nextSteps(view: MatchView, playerId: number): Advice[] {
 
   const forge = mine.find(b => b.kind === 'forge');
   const build = (kind: BuildingKind, why: string): void => {
-    const def = supportDef(kind)!, spot = me.gold >= def.cost ? freeSpot(view, kind, null) : null;
-    if (spot) out.push({ id: kind, icon: 'keep', title: `Dựng ${def.name}`, why, run: { t: 'build', kind, ...spot } });
+    const def = supportDef(kind)!, spot = me.gold >= def.cost ? freeSpot(view, playerId, kind, null) : null;
+    if (spot) out.push({ id: kind, icon: 'keep', title: `Dựng ${def.name}`, why, run: { t: 'build', kind, ...at(spot) } });
   };
   if (!forge) build('forge', 'Có Lò rèn thì mới nâng được nhà quân lên cấp 2.');
   // A beast is the greatest thing gold can buy, and it needs nights to grow, so it comes before the last upgrades.
@@ -133,8 +162,8 @@ export function nextSteps(view: MatchView, playerId: number): Advice[] {
     }
     const egg = eggs.filter(a => a.cost <= me.gold)
       .sort((a, b) => Number(beasts.some(x => x.unit === a.id)) - Number(beasts.some(x => x.unit === b.id)) || b.cost - a.cost)[0];
-    const spot = egg && freeSpot(view, 'squad', egg);
-    if (egg && spot) out.push({ id: 'beast', icon: 'egg', title: `Ấp trứng ${egg.name}`, why: 'Thánh thú lớn dần sau mỗi đêm sống sót. Ấp sớm thì lớn sớm.', run: { t: 'build', kind: 'squad', unit: egg.id, ...spot } });
+    const spot = egg && freeSpot(view, playerId, 'squad', egg);
+    if (egg && spot) out.push({ id: 'beast', icon: 'egg', title: `Ấp trứng ${egg.name}`, why: 'Thánh thú lớn dần sau mỗi đêm sống sót. Ấp sớm thì lớn sớm.', run: { t: 'build', kind: 'squad', unit: egg.id, ...at(spot) } });
   }
   const deeper = squads.filter(b => b.level < MAX_BUILDING_LEVEL && b.level <= (forge?.level ?? 0)).sort((a, b) => a.level - b.level || costToUpgrade(a) - costToUpgrade(b))[0];
   if (deeper && costToUpgrade(deeper) <= me.gold) {

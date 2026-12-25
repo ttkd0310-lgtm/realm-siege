@@ -5,7 +5,8 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { motion } from './motion.ts';
 
 /** Radians below the horizon when closest, when farthest, and in the cinematic view. */
-const PITCH_NEAR = 0.4, PITCH_FAR = 0.95, PITCH_LOW = 0.15;
+// Steep enough in the middle that the wall hides little of the ground behind it.
+const PITCH_NEAR = 0.45, PITCH_FAR = 1.05, PITCH_LOW = 0.15;
 const MIN_DIST = 22;
 const MAX_DIST = 230;
 const PAN_LIMIT = 95;
@@ -102,7 +103,7 @@ export class CameraController {
   /** Eases zoom and tilt, applies shake and places the camera. */
   private settle(dt: number): void {
     this.distance += (this.wantDistance - this.distance) * Math.min(1, dt * 10);
-    const far = ((this.distance - MIN_DIST) / (MAX_DIST - MIN_DIST)) ** 0.7;
+    const far = ((this.distance - MIN_DIST) / (MAX_DIST - MIN_DIST)) ** 0.55;
     const want = this.cinematic ? PITCH_LOW + far * 0.2 : PITCH_NEAR + (PITCH_FAR - PITCH_NEAR) * far;
     this.pitch += (want - this.pitch) * Math.min(1, dt * 5);
     // Two sine waves per axis read as a tremor; pure random numbers read as a glitch.

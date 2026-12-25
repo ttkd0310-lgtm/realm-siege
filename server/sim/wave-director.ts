@@ -20,7 +20,7 @@ export const ELITE_VALUE = 5;
 /** The horde itself is thinner when strike forces come with it. */
 const THINNER = 0.85;
 /** When the forces set out, as shares of the time the horde takes to arrive. */
-const STRIKE_FIRST = 0.15, STRIKE_GAP = 0.3;
+const STRIKE_FIRST = 0.15, STRIKE_GAP = 0.22;
 const IRON_BLOCK = 7;
 const BLUE_MOON_RESIST = 0.35;
 /** Seconds between two bosses of the same night. */

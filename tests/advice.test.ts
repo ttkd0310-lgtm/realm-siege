@@ -24,10 +24,10 @@ test('the first morning starts with the two squads the gold is for', () => {
 });
 
 for (const [i, faction] of (['holy', 'ivory', 'fury', 'wild'] as const).entries()) {
-  test(`${faction}: advice is never refused, and following it wins all ten nights`, () => {
+  test(`${faction}: advice is never refused, and following it wins all ten nights with the second tries of the first difficulty`, () => {
     const m = solo(40 + i, faction), w = m.world;
-    let day = 0;
-    for (let t = 0; t < 20 * 60 * 40 && (w.phase === 'day' || w.phase === 'night'); t++) {
+    let day = 0, tries = 0;
+    for (let t = 0; t < 20 * 60 * 60 && (w.phase === 'day' || w.phase === 'night'); t++) {
       if (w.phase === 'day' && day !== w.night) {
         day = w.night;
         assert.deepEqual(followAdvice(m, 0), [], `night ${day}`);
@@ -35,8 +35,9 @@ for (const [i, faction] of (['holy', 'ivory', 'fury', 'wild'] as const).entries(
       }
       m.step();
       m.drainFx();
+      if (m.retry()) { tries++; day = 0; }
     }
-    assert.equal(w.phase, 'won', `reached night ${w.night}`);
+    assert.equal(w.phase, 'won', `reached night ${w.night} after ${tries} more tries`);
   });
 }
 

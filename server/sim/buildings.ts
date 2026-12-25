@@ -10,6 +10,7 @@ import { isInsideCastle, sidePoint, TOWER_SLOTS } from '../../shared/castle-layo
 import {
   beastCap, SQUAD_REFILL_SECONDS, type Side,
 } from '../../shared/game-constants.ts';
+import { frontOf, homeRefill } from '../../shared/house-place.ts';
 import { placementProblem, snapRect, type Rotation } from '../../shared/placement-rules.ts';
 import { buildMods, isBaseJob, newBuild, readySlots } from '../../shared/squad-build.ts';
 import { unlockNodeOf, type TechMod, type TechNode, type TechStat } from '../../shared/tech-catalog.ts';
@@ -82,7 +83,10 @@ export function learnTech(world: World, p: PlayerState, node: TechNode): Result 
   }
   p.techPoints -= node.cost;
   if (modOf(p.mods, 'bulwark', 'melee') > 0) {
-    for (const b of world.buildings) if (b.owner === p.id) b.stance = 'hold';
+    for (const b of world.buildings) if (b.owner === p.id) {
+      if (b.stance === 'sortie') b.rally = null;
+      b.stance = 'hold';
+    }
     updatePosts(world);
   }
   return null;
@@ -161,8 +165,8 @@ export function placeBuilding(world: World, p: PlayerState, kind: BuildingKind, 
   const hp = kind === 'squad' ? SQUAD_BUILDING_HP : supportDef(kind)!.hp;
   const b: Building = {
     id: world.allocBuildingId(), owner: p.id, kind, unit, slot: -1, ...rect, rot: spot.rot, level: 1, hp, maxHp: hp, alive: true,
-    side: nearestSide(rect.x, rect.z), pinned: false, stance: 'hold', members: [], refillTimer: 0, attackTimer: 1, spent: cost, reviveNow: true,
-    formations: [], clashArmed: true, clashReadyAt: 0, build: unit && unit.cls !== 'giant' ? newBuild(unit.id) : null,
+    side: nearestSide(rect.x, rect.z), pinned: false, rally: null, tonightOnly: false, stance: 'hold', members: [], refillTimer: 0, attackTimer: 1, spent: cost, reviveNow: true,
+    formations: [], settledOn: world.night, build: unit && unit.cls !== 'giant' ? newBuild(unit.id) : null,
     mods: p.mods, skills: [], slotReadyAt: [], nights: 0, ralliedOn: 0, razedOn: 0,
   };
   world.buildings.push(b);
@@ -171,17 +175,28 @@ export function placeBuilding(world: World, p: PlayerState, kind: BuildingKind, 
   return null;
 }
 
-/** Picks a courtyard building up and sets it down elsewhere; free, but only by day. */
+/** Settled houses each player may move in one day, so that where a house goes is a choice that lasts. */
+export const HOUSE_MOVES = 1;
+/** Technology lifts both limits: any number of houses, by day and by night. */
+export const canShift = (p: PlayerState): boolean => modOf(p.mods, 'nightMove', 'melee') > 0;
+
+/** Picks a courtyard building up and sets it down elsewhere. One built or moved today can be shifted again at will. */
 export function moveBuilding(world: World, p: PlayerState, id: number, spot: Spot): Result {
   const b = world.buildings.find(x => x.alive && x.id === id);
   if (!b || b.owner !== p.id) return 'Không phải công trình của bạn.';
   if (b.slot >= 0) return 'Tháp trên tường không dời được.';
-  if (world.phase === 'night' && modOf(p.mods, 'nightMove', 'melee') <= 0) return 'Chỉ dời nhà được vào ban ngày.';
+  const loose = canShift(p) || b.settledOn === world.night;
+  if (world.phase === 'night' && !canShift(p)) return 'Chỉ dời nhà được vào ban ngày.';
+  if (!loose && p.houseMoves <= 0) return `Mỗi ngày chỉ dời được ${HOUSE_MOVES} nhà cũ.`;
   const rect = snapRect(b.kind, b.unit, spot.x, spot.z, spot.rot);
   const problem = placementProblem(rect, courtyardBuildings(world, id), AGES[ageOf(world.night)].yard);
   if (problem) return problem;
   Object.assign(b, rect, { rot: spot.rot });
+  if (!loose) p.houseMoves--;
+  b.settledOn = world.night;
+  followAttack(world, b);
   refreshPlayer(world, p);
+  updatePosts(world);
   return null;
 }
 
@@ -194,8 +209,8 @@ export function placeTower(world: World, p: PlayerState, slot: number): Result {
   p.gold -= def.cost;
   world.buildings.push({
     id: world.allocBuildingId(), owner: p.id, kind: 'tower', unit: null, slot, x: spot.x, z: spot.z, w: 0, d: 0, rot: 0, level: 1,
-    hp: def.hp, maxHp: def.hp, alive: true, side: spot.side, pinned: false, stance: 'hold', members: [], refillTimer: 0, attackTimer: 1,
-    spent: def.cost, reviveNow: false, formations: [], clashArmed: false, clashReadyAt: 0, build: null, mods: emptyMods(), skills: [], slotReadyAt: [], nights: 0, ralliedOn: 0, razedOn: 0,
+    hp: def.hp, maxHp: def.hp, alive: true, side: spot.side, pinned: false, rally: null, tonightOnly: false, stance: 'hold', members: [], refillTimer: 0, attackTimer: 1,
+    spent: def.cost, reviveNow: false, formations: [], settledOn: world.night, build: null, mods: emptyMods(), skills: [], slotReadyAt: [], nights: 0, ralliedOn: 0, razedOn: 0,
   });
   return null;
 }
@@ -266,6 +281,12 @@ function spawnMember(world: World, b: Building): void {
   b.members.push(e);
 }
 
+/** A squad that guards the side its house faces is made up again sooner: they have only a few steps to walk. */
+function atHome(b: Building): number {
+  const front = frontOf(b.x, b.z);
+  return front.sides.includes(b.side) ? homeRefill(front.power) : 1;
+}
+
 /** Beasts take far longer to come back, unless tech lets them hatch again. */
 const refillPace = (b: Building): number => (b.unit?.cls !== 'giant' ? 1 : modOf(b.mods, 'beastRebirth', 'giant') > 0 ? 0.6 : 5);
 
@@ -286,7 +307,7 @@ export function tickBuildings(world: World, dt: number): void {
           spawnMember(world, b);
           postsDirty = true;
           const slow = refillPace(b);
-          b.refillTimer = SQUAD_REFILL_SECONDS * slow * Math.max(0.3, 1 + modOf(b.mods, 'refill', b.unit.cls));
+          b.refillTimer = SQUAD_REFILL_SECONDS * slow * atHome(b) * Math.max(0.3, 1 + modOf(b.mods, 'refill', b.unit.cls));
         }
       } else {
         b.refillTimer = SQUAD_REFILL_SECONDS * refillPace(b);

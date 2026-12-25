@@ -35,6 +35,8 @@ import { icon } from './ui/icon-set.ts';
 import { LobbyScreen } from './ui/lobby-screen.ts';
 import { NotebookPanel } from './ui/notebook-panel.ts';
 import { OrdersSelection } from './ui/orders-selection.ts';
+import { SquadBar } from './ui/squad-bar.ts';
+import { SquadMarks } from './comic/squad-marks.ts';
 import { SkillBar } from './ui/skill-bar.ts';
 import { TechPanel } from './ui/tech-panel.ts';
 import type { UiContext } from './ui/ui-context.ts';
@@ -59,6 +61,7 @@ const buildings = new BuildingViewLayer();
 setup.scene.add(castle.root, buildings.root);
 const units = new UnitRenderer(setup.scene);
 const heroMarkers = new HeroMarkers(setup.scene);
+const squadMarks = new SquadMarks(setup.scene);
 const wilds = new WildSites(setup.scene);
 const projectiles = new ProjectileView(setup.scene);
 const warnings = new GroundWarnings(setup.scene);
@@ -145,6 +148,7 @@ const orders = new OrdersSelection(ctx);
 const cards = new CardPanel(ctx);
 cards.reward.onShow = grand => sounds.reward(grand);
 const skills = new SkillBar(ctx);
+const squadBar = new SquadBar(ctx);
 const hero = new HeroPanel(ctx);
 skills.openSheet = focus => hero.open(focus);
 onRefuse(why => ctx.toast(why, true));
@@ -164,7 +168,7 @@ const dawn = new DawnReport(ctx);
 const threats = new ThreatSigns(cmd => ctx.send(cmd));
 const left = h('div', { id: 'left' }, hud.players, coach.root, advice.root, forecast.root, hud.toasts);
 const dock = h('div', { id: 'dock' }, hero.plate, orders.orders);
-const deck = h('div', { id: 'deck' }, hud.errors, skills.root, bar.root);
+const deck = h('div', { id: 'deck' }, hud.errors, h('div', { class: 'command' }, squadBar.root, skills.root), bar.root);
 uiRoot.append(wilds.signs, threats.root, left, dock, deck, dawn.root, hud.root, perf, orders.root, hero.sheet, cards.root, tech.root, notebook.root, tooltip, lobby.root);
 
 function setQuality(q: Quality, save = true): void {
@@ -179,7 +183,7 @@ qualitySelect.addEventListener('change', () => setQuality(qualitySelect.value as
 function refreshUi(): void {
   if (tipOwner && !tipOwner.root.contains(document.elementFromPoint(tipOwner.x, tipOwner.y))) ctx.tooltip(null);
   // One panel that fails must not freeze all the others.
-  for (const panel of [lobby, hud, bar, orders, skills, hero, forecast, advice, dawn, cards, tech]) {
+  for (const panel of [lobby, hud, bar, orders, squadBar, skills, hero, forecast, advice, dawn, cards, tech]) {
     try { panel.update(); } catch (err) { console.error('ui.panel_failed', panel.constructor.name, err); }
   }
   techButton.classList.toggle('ready', (state.me?.techPoints ?? 0) > 0);
@@ -188,7 +192,7 @@ function refreshUi(): void {
   leave.hidden = techButton.hidden || state.myId !== state.view?.hostId;
   const place = state.place.type;
   castle.showPlacement(place === 'build' || place === 'move' ? 'yard' : place === 'tower' ? 'slots' : 'none', state.view);
-  canvas.style.cursor = place === 'none' ? 'default' : 'crosshair';
+  canvas.style.cursor = place === 'none' && !state.commanded ? 'default' : 'crosshair';
 }
 state.onChange(refreshUi);
 
@@ -212,6 +216,8 @@ const net: Net = new Net({
   welcome: id => { state.myId = id; state.notify(); },
   view: v => {
     state.view = v;
+    // A squad whose house is gone hands the right button back to the hero.
+    if (!state.commanded) state.commanding = -1;
     recordProgress(v, state.myId);
     hits.watchHero();
     if (v.phase !== lastPhase) {
@@ -222,6 +228,7 @@ const net: Net = new Net({
         buildings.clear();
         vfx.clear();
         state.selectedBuilding = -1;
+        state.commanding = -1;
         state.place = { type: 'none' };
       }
       if (lastPhase === 'lobby' && v.phase === 'day') camera.focus(0, 6);
@@ -330,6 +337,7 @@ function frame(now: number): void {
   const shown = hold > 0 ? dt * 0.05 : dt;
   units.update(state, shown);
   heroMarkers.update(state, time);
+  squadMarks.update(state, time);
   wilds.update(view, camera.camera, state.me ? state.tracks.get(state.me.heroId) ?? null : null, time);
   threats.update(dt, night, state.tracks, camera.camera);
   coach.update(view, state.myId);

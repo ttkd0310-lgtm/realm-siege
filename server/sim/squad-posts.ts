@@ -3,18 +3,22 @@
 import { standsOnWall } from '../../shared/actor-catalog.ts';
 import { sidePoint } from '../../shared/castle-layout.ts';
 import type { Side } from '../../shared/game-constants.ts';
+import { frontOf } from '../../shared/house-place.ts';
 import type { Building } from './sim-types.ts';
 import { updateWall } from './wall-watch.ts';
 import type { World } from './world.ts';
 
 const isWallSquad = (b: Building): boolean => !!b.unit && standsOnWall(b.unit);
 
-/** The attacked side with the fewest ground squads; a tie keeps the squad where it is. */
+/** Being at home there is worth less than one squad too few, so no attacked side is left empty. */
+const AT_HOME = 0.7, STAY = 0.1;
+
+/** The attacked side with the fewest ground squads, rather the one its house faces. */
 function neediestSide(world: World, b: Building, placed: readonly Building[]): Side {
   const count = (s: Side): number => placed.filter(o => o !== b && o.side === s && !isWallSquad(o)).length;
-  let best = b.side, bestCount = world.attackSides.includes(b.side) ? count(b.side) : Infinity;
-  for (const s of world.attackSides) if (count(s) < bestCount) { best = s; bestCount = count(s); }
-  return best;
+  const home = frontOf(b.x, b.z).sides;
+  const cost = (s: Side): number => count(s) - (home.includes(s) ? AT_HOME : 0) - (s === b.side ? STAY : 0);
+  return world.attackSides.reduce((best, s) => (cost(s) < cost(best) ? s : best), world.attackSides[0] ?? b.side);
 }
 
 /** Sends one ground squad to where it is needed, unless its player chose a side. */
@@ -50,6 +54,11 @@ function placeGroundSquad(b: Building, index: number): void {
   b.members.forEach((m, i) => {
     const row = Math.floor(i / 4);
     const col = (i % 4) - 1.5;
+    if (b.rally) {
+      m.postX = b.rally[0] + col * 1.3;
+      m.postZ = b.rally[1] + row * 1.3;
+      return;
+    }
     const [x, z] = sidePoint(b.side, lane + col * 1.3, depth + (sortie ? row : -row) * 1.3);
     m.postX = x;
     m.postZ = z;

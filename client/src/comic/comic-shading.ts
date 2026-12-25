@@ -6,6 +6,7 @@ import {
   BackSide, Color, DoubleSide, EqualStencilFunc, IncrementStencilOp, MeshLambertMaterial, ShaderChunk, ShaderMaterial, UniformsLib, UniformsUtils, Vector3,
 } from 'three';
 import { CASTLE_HALF, WALL_HEIGHT } from '../../../shared/game-constants.ts';
+import { MAX_HOLES, veil } from '../wall-veil.ts';
 
 /** Every Lambert surface in the scene takes its light in bands. Must run before the first shader is built. */
 export function installComicBands(): void {
@@ -59,8 +60,22 @@ export const RELIEF = /* glsl */`
   vColor.rgb += max(0., .13 - dot(vColor.rgb, vec3(.3, .55, .15))) * mix(vec3(.75, .95, 1.3), vec3(1.15, .92, 1.0), foe) * uRelief;
   vRim = mix(vec3(.30, .55, .95), vec3(1., .30, .12), foe) * .42 * uRelief;`;
 
+const VEIL_PARS = `uniform vec4 uHoles[${MAX_HOLES}]; uniform int uHoleCount; varying vec3 vAt;`;
+/**
+ * Clears the wall round the line from the eye to each hole. Ink and body lose the same pixels, so what
+ * stands behind shows clean; only the edge breaks up in dots, as in a printed comic.
+ */
+const VEIL_FRAGMENT = `if (uHoleCount > 0 && vAt.y > .3 && max(abs(vAt.x), abs(vAt.z)) > ${(CASTLE_HALF - 6).toFixed(1)}) {
+    vec3 ray = vAt - cameraPosition; float gone = 0., far = length(ray);
+    for (int i = 0; i < uHoleCount; i++) {
+      vec3 line = uHoles[i].xyz - cameraPosition; float reach = length(line);
+      if (far < reach - .5) gone = max(gone, 1. - length(cross(ray, line / reach)) / uHoles[i].w);
+    }
+    if (gone > 0.) { vec2 cell = mat2(.7071, .7071, -.7071, .7071) * gl_FragCoord.xy / 5.; if (length(fract(cell) - .5) < .8 * smoothstep(0., .4, gone)) discard; }
+  }`;
+
 /** Banded body colour with glow; `crowd` turns on the shared walk and strike, `rim` makes room for RELIEF: broad on small bodies, thin and faint on big ones. */
-export function bodyMaterial(crowd: boolean, rim = crowd): MeshLambertMaterial {
+export function bodyMaterial(crowd: boolean, rim = crowd, veiled = false): MeshLambertMaterial {
   const material = new MeshLambertMaterial({ vertexColors: true });
   if (crowd) material.defines = { CROWD: 1 };
   material.onBeforeCompile = shader => {
@@ -86,10 +101,15 @@ export function bodyMaterial(crowd: boolean, rim = crowd): MeshLambertMaterial {
     totalEmissiveRadiance += uMoon * step(vGlow, .01) *
       (vec3(.093, .22, .38) * rim + vec3(.015, .033, .058) * smoothstep(.25, .38, normal.y));
   #endif${rim ? `\n  totalEmissiveRadiance += vRim * ${crowd ? 'smoothstep(.42, .5, edge)' : '.4 * smoothstep(.64, .72, edge)'};` : ''}`);
-
+    if (veiled) {
+      shader.uniforms.uHoles = veil.holes;
+      shader.uniforms.uHoleCount = veil.count;
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vAt = (modelMatrix * vec4(transformed, 1.)).xyz;');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${VEIL_PARS}`).replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n  ${VEIL_FRAGMENT}`);
+    }
   };
   // Without its own key three would hand both variants the same compiled shader.
-  material.customProgramCacheKey = () => `comic-body-${crowd}`;
+  material.customProgramCacheKey = () => `comic-body-${crowd}-${veiled}`;
   return material;
 }
 
@@ -101,6 +121,9 @@ attribute float glow;
 ${ACT_PARS}
 ${heightShader}
 uniform vec3 uSun; uniform float uWidth;
+#ifdef VEIL
+varying vec3 vAt;
+#endif
 void main() {
   vec3 objectNormal = normal, transformed = position;
   #ifdef CROWD
@@ -114,6 +137,9 @@ void main() {
   M = M * instanceMatrix;
   #endif
   vec4 world = M * vec4(transformed, 1.);
+  #ifdef VEIL
+  vAt = world.xyz;
+  #endif
   #ifdef INK
   // About the same line on screen at any zoom, but never thicker than a body can carry.
   float depth = -(viewMatrix * world).z;
@@ -133,15 +159,15 @@ void main() {
   #include <fog_vertex>
 }`;
 
-function passMaterial(define: 'INK' | 'SHADE', crowd: boolean, width: number): ShaderMaterial {
+function passMaterial(define: 'INK' | 'SHADE', crowd: boolean, width: number, veiled = false): ShaderMaterial {
   const ink = define === 'INK';
   const material = new ShaderMaterial({
-    defines: { [define]: 1, ...(crowd ? { CROWD: 1 } : {}) },
+    defines: { [define]: 1, ...(crowd ? { CROWD: 1 } : {}), ...(veiled ? { VEIL: 1 } : {}) },
     uniforms: UniformsUtils.merge([UniformsLib.fog]),
     fog: true,
     vertexShader: PASS_VERTEX,
-    fragmentShader: `#include <common>\n#include <fog_pars_fragment>\nuniform vec3 uTint; uniform float uAlpha;
-void main() { gl_FragColor = vec4(uTint, uAlpha);\n#include <colorspace_fragment>\n${ink ? '#include <fog_fragment>' : ''}\n}`,
+    fragmentShader: `#include <common>\n#include <fog_pars_fragment>\nuniform vec3 uTint; uniform float uAlpha;${veiled ? VEIL_PARS : ''}
+void main() { ${veiled ? VEIL_FRAGMENT : ''} gl_FragColor = vec4(uTint, uAlpha);\n#include <colorspace_fragment>\n${ink ? '#include <fog_fragment>' : ''}\n}`,
     ...(ink ? { side: BackSide } : {
       // The stencil lets each spot of ground darken once, however many bodies overlap.
       side: DoubleSide, transparent: true, depthWrite: false, stencilWrite: true, stencilRef: 0, stencilFunc: EqualStencilFunc, stencilZPass: IncrementStencilOp,
@@ -149,6 +175,7 @@ void main() { gl_FragColor = vec4(uTint, uAlpha);\n#include <colorspace_fragment
     }),
   });
   if (!ink) material.uniforms.uElevation = { value: elevation };
+  if (veiled) Object.assign(material.uniforms, { uHoles: veil.holes, uHoleCount: veil.count });
   material.uniforms.uSun = comic.sun;
   material.uniforms.uWidth = { value: width };
   material.uniforms.uTint = ink ? comic.ink : comic.shadow;
@@ -163,6 +190,9 @@ export const shadeMaterial = (crowd: boolean): ShaderMaterial => passMaterial('S
 export const BODY = bodyMaterial(false);
 export const INK = inkMaterial(false, 0.13);
 export const SHADE = shadeMaterial(false);
+/** The same two for the castle, whose walls open up over those they hide. */
+export const WALL_BODY = bodyMaterial(false, false, true);
+export const WALL_INK = passMaterial('INK', false, 0.13, true);
 /** Crags stand far off, so their line has to be drawn with a much broader pen. */
 export const CRAG_INK = inkMaterial(false, 0.55);
 
@@ -171,7 +201,7 @@ export const CROWD_BODY = bodyMaterial(true);
 export const CROWD_INK = inkMaterial(true);
 export const CROWD_SHADE = shadeMaterial(true);
 
-const passes: ShaderMaterial[] = [INK, SHADE, CRAG_INK, CROWD_INK, CROWD_SHADE];
+const passes: ShaderMaterial[] = [INK, WALL_INK, SHADE, CRAG_INK, CROWD_INK, CROWD_SHADE];
 /** The lowest quality skips the ink and shadow passes. */
 export function setComicPasses(on: boolean): void {
   for (const material of passes) material.visible = on;

@@ -1,7 +1,8 @@
 // Left: army-wide orders and the hero. Right: the selected building and its squad.
 import { findActor, standsOnWall } from '../../../shared/actor-catalog.ts';
 import { MAX_BUILDING_LEVEL, SELL_REFUND } from '../../../shared/building-catalog.ts';
-import { formationDef } from '../../../shared/formations.ts';
+import { placed, placeNotes } from '../../../shared/house-place.ts';
+import { INFLUENCE_RADIUS } from '../../../shared/building-catalog.ts';
 import { SIDE_NAMES, type Side } from '../../../shared/game-constants.ts';
 import { esc, h, onAction, setHtml } from './dom-helpers.ts';
 import { techSum } from '../../../shared/tech-catalog.ts';
@@ -141,11 +142,13 @@ export class OrdersSelection {
     const build = squadBuildHtml(selected, view, me, mine, this.held);
     const moving = this.ctx.state.place.type === 'move';
     const fixed = view.phase === 'night' && techSum(me.tech, 'nightMove') <= 0;
+    const spent = !fixed && !selected.loose && me.houseMoves <= 0;
     const move = selected.slot < 0
-      ? `<div class="row"><button class="${moving ? 'on' : ''}" data-act="move" ${fixed ? 'disabled' : ''}>${
-        fixed ? 'Chỉ dời nhà được ban ngày' : moving ? 'Bấm vào chỗ mới trong sân' : `${icon('move')}Dời nhà`}</button></div>` : '';
-    const formations = selected.formations.map(f => formationDef(f.id))
-      .map(f => `<div class="formation"><b>${f.name}</b> ${esc(f.effect)}</div>`).join('');
+      ? `<div class="row"><button class="${moving ? 'on' : ''}" data-act="move" ${fixed ? 'data-why="Chỉ dời nhà được vào ban ngày."' : spent ? 'data-why="Hôm nay đã dời 1 nhà cũ rồi. Sáng mai dời tiếp được."' : ''}>${
+        moving ? 'Bấm vào chỗ mới trong sân' : `${icon('move')}Dời nhà${fixed || me.houseMoves > 9 ? '' : selected.loose ? ' (tùy ý hôm nay)' : ` (còn ${me.houseMoves} lượt)`}`}</button></div>` : '';
+    const yard = view.buildings.filter(b => b.slot < 0), place = selected.slot < 0
+      ? placeNotes(placed(selected), yard.filter(b => b.owner === selected.owner).map(placed), yard.map(placed), view.attackSides, INFLUENCE_RADIUS + techSum(owner?.tech ?? [], 'influence'))
+        .map(n => `<div class="place-note ${n.tone}">${esc(n.text)}</div>`).join('') : '';
     const done = this.raised?.id === selected.id && this.raised.level === selected.level && performance.now() < this.raised.until;
     // Raising and selling come first, so they never hide below the fold of a long panel.
     const trade = mine ? `<div class="row">
@@ -155,16 +158,18 @@ export class OrdersSelection {
           <button data-act="sell" ${view.phase === 'night' ? 'disabled' : ''}>${icon('sell')}Bán +${Math.round(selected.spent * (techSum(me.tech, 'salvage') > 0 ? 1 : SELL_REFUND))}</button>
         </div>${done ? `<div class="raise done"><b class="good">✓ Đã lên cấp ${selected.level}</b>${gainRows(this.raised!.gains)}</div>`
       : maxed ? '' : `<div class="raise"><b>Lên cấp ${selected.level + 1} thì:</b>${gainRows(raiseGains(selected))}${problem ? `<div class="loss">${esc(problem)}</div>` : ''}</div>`}` : '<div class="dim">Công trình của đồng đội.</div>';
-    const controls = mine ? `${sides}${stance}${cast}${move}` : '';
+    const controls = mine ? cast : '';
     setHtml(this.selection, `
       <div class="sel-head" ${unit ? `data-unit-tip="${unit.id}" data-level="${selected.level}"` : ''}>
         ${unit ? unitPic(unit.id, '', selected.build?.tier) : housePic(selected.kind, owner?.faction ?? me.faction, selected.level)}
         <div><h4>${esc(buildingName(selected))}</h4>${pips(selected.level, MAX_BUILDING_LEVEL)}<span class="dim">${mine ? '' : `của ${esc(owner?.name ?? '?')}`}</span></div></div>
       <div class="meter" title="Máu của nhà">${icon('keep')}<div class="bar"><div class="fill" style="width:${Math.round((selected.hp / Math.max(1, selected.maxHp)) * 100)}%"></div><span>${selected.hp}/${selected.maxHp}</span></div></div>
       ${unit ? `<div class="meter" title="Số quân còn sống">${icon('swords')}<div class="bar"><div class="fill troops" style="width:${Math.round((selected.alive / Math.max(1, selected.size)) * 100)}%"></div><span>${selected.alive}/${selected.size} quân</span></div></div>` : ''}
+      ${mine ? `${sides}${stance}` : ''}
       ${trade}
+      ${place ? `<div class="place-notes"><b>Chỗ đứng của nhà</b>${place}</div>` : ''}
+      ${mine && selected.slot < 0 ? move : ''}
       ${build}
-      ${formations}
       ${controls}`);
   }
 }

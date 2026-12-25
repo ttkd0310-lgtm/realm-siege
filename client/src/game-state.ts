@@ -40,6 +40,8 @@ export class GameState {
   /** performance.now() when the latest snapshot arrived. */
   snapshotAt = 0;
   selectedBuilding = -1;
+  /** Whose turn it is to follow the right button: a squad by its house id, or -1 for the hero. */
+  commanding = -1;
   place: PlaceMode = { type: 'none' };
   /** Quarter turns applied to the house being placed; kept between placements. */
   rot: Rotation = 0;
@@ -57,6 +59,22 @@ export class GameState {
 
   get selected(): BuildingView | undefined {
     return this.view?.buildings.find(b => b.id === this.selectedBuilding);
+  }
+
+  /** The squad under command, or undefined while the hero is. */
+  get commanded(): BuildingView | undefined {
+    return this.commanding < 0 ? undefined : this.view?.buildings.find(b => b.id === this.commanding && b.owner === this.myId && !!b.unit);
+  }
+
+  /** The player's own squads and beasts, in the order of their cards. */
+  get squads(): BuildingView[] {
+    return this.view?.buildings.filter(b => b.owner === this.myId && !!b.unit) ?? [];
+  }
+
+  /** Hands the right button to a squad, or back to the hero with -1. */
+  command(id: number): void {
+    this.commanding = id;
+    this.notify();
   }
 
   /** UI panels subscribe here; called on every view update and local selection change. */

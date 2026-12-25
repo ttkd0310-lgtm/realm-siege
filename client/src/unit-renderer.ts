@@ -11,15 +11,17 @@ import { packRank, rankScale } from '../../shared/ages.ts';
 import { TICK_SECONDS, SNAPSHOT_EVERY_TICKS, WALL_HEIGHT } from '../../shared/game-constants.ts';
 import { FLAG_AIRBORNE, FLAG_ATTACKING, FLAG_BUFFED, FLAG_ON_WALL, FLAG_STUNNED, OWNER_NONE } from '../../shared/snapshot-codec.ts';
 import { strikePose } from './attack-poses.ts';
+import { drawnScale } from './body-size.ts';
 import { castPose } from './cast-poses.ts';
 import { comic } from './comic/comic-shading.ts';
 import { lighterCrowd } from './comic/figure.ts';
 import { rankGear, troopGeometry } from './comic/troop-catalog.ts';
 import { CrowdPool, type Kind } from './crowd-pool.ts';
 import { CreatureRenderer } from './creatures/creature-renderer.ts';
-import { footing, tickFooting } from './footing.ts';
+import { FLIGHT, footing, overYard, tickFooting } from './footing.ts';
 import type { GameState } from './game-state.ts';
 import { LOD_LEVELS, pickLod } from './geometry-lod.ts';
+import { tickVeil, unveil } from './wall-veil.ts';
 
 const BAR_CAPACITY = 900;
 const MAX_TRAITS = 4; // Three late-game traits, plus the hunt target's extra trait.
@@ -29,13 +31,12 @@ interface TroopModel {
   gear: Array<{ kind: Kind; top: number } | undefined>;
 }
 const SNAPSHOT_MS = TICK_SECONDS * SNAPSHOT_EVERY_TICKS * 1000;
-const FLY_HEIGHT = 7;
 /** Metres per second at which a winged monster takes off and settles. */
 const LIFT = 12;
+/** What is left of the size of a winged boss once it is over the courtyard. */
+const YARD_SIZE = 0.62;
 /** Height of a fighter's model at scale 1, for judging its size on screen. */
 const TROOP_HEIGHT = 1.9;
-/** Bodies are drawn larger than their collision size so they read from the siege camera. */
-export const VISUAL_SCALE = 1.5;
 const WHITE = new Color(1, 1, 1);
 const SLOW_TINT = new Color(0x6fb7ff), POISON_TINT = new Color(0x7dd957), GOLD_TINT = new Color(0xffe27a), STUN_TINT = new Color(0x777788);
 /** Brighter than white: a body lights up from the skill it is throwing. */
@@ -134,6 +135,7 @@ export class UnitRenderer {
   update(state: GameState, dt: number): void {
     this.time += dt;
     tickFooting(dt);
+    tickVeil(dt);
     const standing = (id: number): boolean => (state.view?.structureHp[id] ?? 1) > 0;
     comic.time.value = this.time;
     if (this.waiting.length) {
@@ -160,7 +162,7 @@ export class UnitRenderer {
       const giant = def.cls === 'monster' && def.hp >= 10000;
       // A boss takes long strides, and a moth at rest only fans its wings.
       const phase = this.time * (airborne ? 3 : giant ? 4.5 : def.flying && !moving ? 2 : 11) + e.id;
-      let y = airborne ? FLY_HEIGHT + Math.sin(phase) * 0.5 : (e.flags & FLAG_ON_WALL) ? WALL_HEIGHT : 0;
+      let y = airborne ? FLIGHT + Math.sin(phase) * 0.5 : (e.flags & FLAG_ON_WALL) ? WALL_HEIGHT : 0;
       if (!airborne && moving) y += Math.abs(Math.sin(phase)) * 0.14 * def.scale;
 
       let face = e.facing - t.prevFacing;
@@ -170,7 +172,9 @@ export class UnitRenderer {
       const floor = surfaceY(t.x, t.z);
       const rest = foot.y + floor - (!airborne && floor === WATER ? 0.13 : 0);
       t.y = y = kind && def.cls === 'monster' && (def.flying || giant) ? t.y + Math.max(-LIFT * dt, Math.min(LIFT * dt, rest - t.y)) : rest;
-      const scale = def.scale * VISUAL_SCALE * rankScale(def.cls, packRank(e.level, e.rank));
+      const near = giant && airborne ? 1 - (1 - YARD_SIZE) * overYard(t.x, t.z) : 1;
+      unveil(t.x, y, t.z, this.eye);
+      const scale = drawnScale(def) * near * rankScale(def.cls, packRank(e.level, e.rank));
       const cast = castPose(e.id), blow = cast ? null : strikePose(e.id);
       if (cast) t.y = y += cast.lift * scale;
       const pixels = scale * this.pixelsAtOne / Math.max(1, Math.hypot(t.x - this.eye.x, y - this.eye.y, t.z - this.eye.z));

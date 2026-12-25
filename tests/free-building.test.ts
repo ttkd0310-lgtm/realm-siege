@@ -6,8 +6,6 @@ import { formationsOf, type FormationId } from '../shared/formations.ts';
 import { parseCommand } from '../shared/protocol.ts';
 import type { Rotation } from '../shared/placement-rules.ts';
 import { Match } from '../server/sim/match.ts';
-import { castSkill } from '../server/sim/skill-casting.ts';
-import { ST } from '../server/sim/sim-types.ts';
 import { findActor } from '../shared/actor-catalog.ts';
 
 function solo(faction: FactionId, ...more: FactionId[]): Match {
@@ -43,7 +41,7 @@ test('houses stand anywhere they fit, and nowhere else', () => {
   assert.deepEqual([turned.w, turned.d], [6, 4], 'a quarter turn swaps the sides');
 });
 
-test('moving is free by day, refused at night, over others, and for teammates', () => {
+test('a house built today moves at will; never at night, over others, or by teammates', () => {
   const m = solo('holy', 'fury');
   squad(m, 'holy_militia', -20, -20);
   squad(m, 'holy_militia', 12, -20);
@@ -84,66 +82,6 @@ test('lone bow and beast nest come and go with the neighbours', () => {
   const nest = { id: 1, kind: 'squad' as const, unit: giant, x: 0, z: 0 };
   assert.equal(formationsOf(nest, [nest])[0].id, 'beast_nest');
   assert.equal(formationsOf(nest, [nest, { ...nest, id: 2, x: 9 }]).length, 0);
-});
-
-test('a barracks row shields the first clash of a sortie, once', () => {
-  const m = solo('holy');
-  for (const x of [-24, -20, -16]) squad(m, 'holy_militia', x, -20);
-  assert.ok(m.world.buildings.every((_, i) => forms(m, i).includes('barracks_row')));
-  m.command(0, { t: 'stance', id: -1, stance: 'sortie' });
-  m.step();
-  const b = m.world.buildings[0];
-  const guard = b.members[0];
-  for (let i = 0; i < 20; i++) m.step();
-  assert.equal(guard.statusTime[ST.guard], 0, 'nothing happens before meeting the enemy');
-  m.world.spawn(findActor('m_zombie')!, -1, guard.x + 3, guard.z);
-  for (let i = 0; i < 12; i++) m.step();
-  assert.ok(guard.statusTime[ST.guard] > 0);
-  assert.equal(b.clashArmed, false);
-});
-
-test('riders near a gate form a cavalry yard', () => {
-  const rider = findActor('holy_knight')!;
-  const at = (x: number, z: number) => { const h = { id: 1, kind: 'squad' as const, unit: rider, x, z }; return formationsOf(h, [h]).map(f => f.id); };
-  assert.deepEqual(at(7, -24), ['cavalry_yard']);
-  assert.deepEqual(at(18, -18), []);
-});
-
-test('twin magic lends the neighbour school to every second cast', () => {
-  const m = solo('ivory');
-  squad(m, 'ivory_apprentice', -20, -20);
-  unlockAll(m, 'ivory');
-  assert.equal(squad(m, 'ivory_apprentice', -16, -20), null);
-  assert.ok(!forms(m, 0).includes('twin_magic'), 'two novices have no second school');
-  ['ivory_fire', 'ivory_frost'].forEach((unit, i) => {
-    m.world.buildings[i].level = 2;
-    assert.equal(m.command(0, { t: 'school', id: m.world.buildings[i].id, unit }), null);
-  });
-  assert.ok(forms(m, 0).includes('twin_magic'));
-  m.step();
-  const mage = m.world.buildings[0].members[0];
-  const foe = m.world.spawn(findActor('m_ogre')!, -1, 0, -60);
-  m.world.hash.rebuild(m.world.entities);
-  mage.casts = 0;
-  castSkill(m.world, mage, 0, foe.x, foe.z, foe);
-  assert.equal(foe.statusTime[ST.slow], 0, 'first cast is plain fire');
-  castSkill(m.world, mage, 0, foe.x, foe.z, foe);
-  assert.ok(foe.statusTime[ST.slow] > 0, 'second cast also chills');
-});
-
-test('four kinds of houses around a mage shorten its cooldown', () => {
-  const m = solo('ivory');
-  squad(m, 'ivory_apprentice', -16, -16);
-  m.step();
-  const mage = m.world.buildings[0].members[0];
-  const plain = mage.cooldownMult;
-  m.command(0, { t: 'build', kind: 'forge', x: -21, z: -16, rot: 0 });
-  m.command(0, { t: 'build', kind: 'academy', x: -11, z: -16, rot: 0 });
-  m.command(0, { t: 'build', kind: 'catapult', x: -16, z: -22, rot: 0 });
-  assert.equal(mage.cooldownMult, plain, 'three kinds are not enough');
-  assert.equal(squad(m, 'ivory_militia', -16, -10), null);
-  assert.ok(forms(m, 0).includes('hundred_crafts'));
-  assert.ok(mage.cooldownMult < plain);
 });
 
 test("a teammate's houses neither help nor spoil a formation", () => {

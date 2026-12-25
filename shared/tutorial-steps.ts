@@ -3,12 +3,13 @@
 import { findActor, standsOnWall } from './actor-catalog.ts';
 import { elementRoom } from './hero-elements.ts';
 import { levelFor, ULTIMATE } from './hero-kits.ts';
+import { frontOf } from './house-place.ts';
 import type { BuildingView, MatchView, PlayerView } from './protocol.ts';
 import { isBaseJob, readyBranches, schoolsFor, squadRules } from './squad-build.ts';
 import { isUnlocked } from './tech-catalog.ts';
 
 /** Things only the player's hands can prove; the client reports them. */
-export type Practice = 'move' | 'fight' | 'skill';
+export type Practice = 'move' | 'fight' | 'skill' | 'post';
 
 export interface TutorialStep {
   id: string;
@@ -36,12 +37,17 @@ export const TUTORIAL: ReadonlyArray<TutorialStep> = [
   { id: 'melee', title: 'Dựng đội giữ cổng', text: 'Bấm một đội cận chiến ở thanh dưới, rồi bấm vào sân để đặt nhà.', why: 'Đội này đứng ở cổng và chặn quái không cho vào sân.',
     target: ['#buildbar .card[data-act="unit"]', '#buildbar [data-arg="squad"]', '#buildbar [data-act="fold"]'], when: day,
     done: (v, me) => squadsOf(v, me).some(b => findActor(b.unit!)!.cls === 'melee') },
+  { id: 'place', title: 'Đặt nhà đúng mặt', text: 'Đặt nhà về phía mặt thành tô đỏ. Đặt nhầm thì bấm vào nhà, chọn "Dời nhà".', why: 'Mặt đỏ là mặt quái đánh đêm nay. Đội giữ đúng mặt của nhà mình thì đánh mạnh hơn 50% và bù lính nhanh gấp đôi. Mỗi ngày dời được 1 nhà cũ.',
+    target: ['#selection [data-act="move"]'], when: (v, me) => day(v) && v.night === 1 && squadsOf(v, me).length > 0,
+    done: (v, me) => squadsOf(v, me).some(b => frontOf(b.x, b.z).sides.some(s => v.attackSides.includes(s))) },
   { id: 'wall', title: 'Dựng đội trên tường', text: 'Dựng thêm một đội bắn xa hoặc pháp sư.', why: 'Đội này đứng trên tường, bắn qua đầu đội giữ cổng và tự chạy tới chỗ có quái.',
     target: ['#buildbar .card[data-act="unit"]', '#buildbar [data-arg="squad"]', '#buildbar [data-act="fold"]'], when: day,
     done: (v, me) => squadsOf(v, me).some(b => standsOnWall(findActor(b.unit!)!)) },
   { id: 'learn', title: 'Học chiêu cho tướng', text: 'Bấm dấu + trên một ô chiêu.', why: 'Mỗi cấp tướng được 1 điểm chiêu. Mỗi bậc làm chiêu mạnh hơn và hồi nhanh hơn.',
     target: ['#skillbar .learn[data-act="learn"]'], when: (_, me) => me.heroPoints > 0 || me.heroSkills.some(r => r > 0), done: (_, me) => me.heroSkills.some(r => r > 0) },
   { id: 'move', title: 'Di chuyển tướng', text: 'Cho tướng đi thử một đoạn.', why: 'Tướng đứng gần chỗ quái chết thì lên cấp nhanh hơn.', target: [], when: (_, me) => me.heroAlive, practice: 'move' },
+  { id: 'post', title: 'Điều quân', text: 'Bấm vào thẻ của một đội hoặc bấm thẳng vào lính, rồi bấm chuột phải vào chỗ muốn đội tới.', why: 'Bấm trong sân thì đội giữ chỗ đó, bấm ngoài tường thì cận chiến xông ra. Ban đêm cũng làm y như vậy. Không ra lệnh thì quân tự lo.',
+    target: ['#squad-bar [data-act="command"]:not([data-arg="-1"])'], when: (v, me) => squadsOf(v, me).length > 0, practice: 'post' },
   { id: 'tech', title: 'Học công nghệ', text: 'Mở cây công nghệ và học ô có nhãn "Nên học".', why: 'Công nghệ mở nghề, công trình và thánh thú mới. Mỗi sáng có thêm điểm.',
     target: ['#perf .tool.ready'], when: (_, me) => me.techPoints > 0 || me.tech.length > 0, done: (_, me) => me.tech.length > 0 },
   { id: 'night', title: 'Đón đêm', text: 'Xây xong thì bấm "Đón đêm".', why: 'Hình thành nhỏ cạnh nút tô đỏ mặt tường sắp bị đánh.', target: ['.ready-btn'], when: day, done: v => v.phase === 'night' || v.night > 1 },

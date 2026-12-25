@@ -17,6 +17,8 @@ import type { HordeId, NightEventId } from './wave-table.ts';
 
 export type Phase = 'lobby' | 'day' | 'night' | 'won' | 'lost';
 export type Stance = 'hold' | 'sortie';
+/** What a squad is about right now. */
+export type SquadDoing = 'guard' | 'move' | 'fight' | 'out' | 'dead';
 
 export type Command =
   | { t: 'join'; name: string; key?: string }   // key: which browser this is, so its newest tab gets the seat
@@ -29,6 +31,8 @@ export type Command =
   | { t: 'upgrade'; id: number }
   | { t: 'sell'; id: number }
   | { t: 'assign'; id: number; side: Side | -1 }   // side -1 = go wherever the next attack comes
+  | { t: 'post'; id: number; x: number; z: number } // a squad goes to this point: inside it guards, outside it sallies
+  | { t: 'call'; side: Side }                      // the squad that can best be spared comes to this side
   | { t: 'stance'; id: number; stance: Stance }   // id -1 = every melee squad of the player
   | { t: 'wall'; side: Side }
   /** Pays for tonight's measure against one strike force. */
@@ -112,6 +116,8 @@ export function parseCommand(raw: unknown): Command | null {
     case 'assign': return isInt(c.id, 0, 65535) && isInt(c.side, -1, 3) ? { t: 'assign', id: c.id, side: c.side as Side | -1 } : null;
     case 'stance':
       return isInt(c.id, -1, 65535) && (c.stance === 'hold' || c.stance === 'sortie') ? { t: 'stance', id: c.id, stance: c.stance } : null;
+    case 'post': return isInt(c.id, 0, 65535) && isCoord(c.x) && isCoord(c.z) ? { t: 'post', id: c.id, x: c.x, z: c.z } : null;
+    case 'call': return isInt(c.side, 0, 3) ? { t: 'call', side: c.side as Side } : null;
     case 'wall': return isInt(c.side, 0, 3) ? { t: 'wall', side: c.side as Side } : null;
     case 'prep': return isStrikeId(c.id) ? { t: 'prep', id: c.id } : null;
     case 'hero': return isCoord(c.x) && isCoord(c.z) ? { t: 'hero', x: c.x, z: c.z, attack: c.attack === true } : null;
@@ -197,6 +203,8 @@ export interface PlayerView {
   chests: number;
   /** Sigils that can still be moved today at the sigil forge. */
   sigilMoves: number;
+  /** Settled houses that can still be moved today. */
+  houseMoves: number;
 }
 
 export interface BuildingView {
@@ -220,6 +228,11 @@ export interface BuildingView {
   maxHp: number;
   side: Side;
   stance: Stance;
+  /** The exact point the player gave the squad, if any. */
+  rally: [x: number, z: number] | null;
+  doing: SquadDoing;
+  /** Entity ids of the squad, so a click on a soldier finds it. */
+  members: number[];
   alive: number;
   size: number;
   /** The squad's jobs, skills and sigils; absent for beasts and support buildings. */
@@ -228,6 +241,8 @@ export interface BuildingView {
   cooldowns: number[];
   spent: number;
   formations: ActiveFormation[];
+  /** Built or moved today already: until night it can be shifted about as often as the player likes. */
+  loose: boolean;
 }
 
 /** What the next (or current) night brings. */
@@ -318,4 +333,4 @@ export type ServerMessage =
   | { t: 'replaced' }   // the same browser opened the game in a newer tab
   | { t: 'error'; msg: string };
 
-export const PROTOCOL_VERSION = '22';
+export const PROTOCOL_VERSION = '25';

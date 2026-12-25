@@ -6,7 +6,7 @@ import { ACTORS } from '../../shared/actor-catalog.ts';
 import { FLAG_AIRBORNE, OWNER_NONE } from '../../shared/snapshot-codec.ts';
 import type { EntityTrack, GameState } from './game-state.ts';
 import { motion } from './motion.ts';
-import { VISUAL_SCALE } from './unit-renderer.ts';
+import { VISUAL_SCALE } from './body-size.ts';
 
 /** Seconds to sweep in, to hold, and to sweep back. */
 const IN = 0.7, HOLD = 1.9, OUT = 0.6;

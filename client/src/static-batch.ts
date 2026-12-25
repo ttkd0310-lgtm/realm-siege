@@ -2,7 +2,7 @@
 // line and one shadow, so a full courtyard costs three draw calls. The mesh is put
 // together again only when something is built, moved, upgraded or torn down.
 import { BufferAttribute, BufferGeometry, Group, Mesh, PerspectiveCamera, Vector3 } from 'three';
-import type { Color } from 'three';
+import type { Color, Material } from 'three';
 import { BODY, INK, SHADE } from './comic/comic-shading.ts';
 import type { Part } from './comic/figure.ts';
 import { LOD_LEVELS, pickLod } from './geometry-lod.ts';
@@ -34,9 +34,9 @@ export class StaticBatch {
   private meshes: Mesh[];
   private eye = new Vector3();
 
-  constructor() {
+  constructor(materials: readonly Material[] = [BODY, INK, SHADE]) {
     const empty = new BufferGeometry();
-    this.meshes = [BODY, INK, SHADE].map(material => new Mesh(empty, material));
+    this.meshes = materials.map(material => new Mesh(empty, material));
     for (const mesh of this.meshes) {
       mesh.frustumCulled = false;
       mesh.visible = false;

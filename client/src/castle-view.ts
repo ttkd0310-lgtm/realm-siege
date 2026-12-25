@@ -6,6 +6,7 @@ import { CASTLE_HALF, WALL_HEIGHT } from '../../shared/game-constants.ts';
 import { GATE_CLEAR_RECTS, KEEP_CLEAR_RADIUS } from '../../shared/placement-rules.ts';
 import type { MatchView } from '../../shared/protocol.ts';
 import { cornerBastion, gatePiece, keepTower, rubblePile, wallPiece } from './comic/castle-models.ts';
+import { SHADE, WALL_BODY, WALL_INK } from './comic/comic-shading.ts';
 import { SiegeMarks } from './comic/siege-marks.ts';
 import { Courtyard } from './comic/courtyard.ts';
 import { bakeNextLighter } from './model-bake.ts';
@@ -34,7 +35,7 @@ function wallOf(spot: typeof STRUCTURE_SPOTS[number], level: number, worn: boole
 export class CastleView {
   readonly root = new Group();
   /** Walls and gates in the order of STRUCTURE_SPOTS, then the keep, then the bastions. */
-  private stone = new StaticBatch();
+  private stone = new StaticBatch([WALL_BODY, WALL_INK, SHADE]);
   private broken: boolean[] = STRUCTURE_SPOTS.map(() => false);
   private tone = new Color();
   private ground = new Courtyard();
