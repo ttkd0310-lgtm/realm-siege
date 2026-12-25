@@ -32,6 +32,8 @@ const sockets: Record<string, Socket> = {
   m_pallbearer: [1.33, 0, 0.46], m_gargoyle: [1.14, 0.1, 0.3],
   m_imp: [1.41, 0, 0.38], m_demon: [1.4, 0, 0.43], m_twin: [1.4, 0, 0.43],
   m_bloater: [1.23, 0, 0.4], m_zombie: [1.23, 0, 0.34],
+  m_sporeling: [0.9, -0.1, 0.3], m_mothling: [1.38, -0.1, 0.24],
+  m_drake: [1.04, -0.2, 0.3], m_drake2: [1.04, -0.2, 0.32], m_drake3: [1.04, -0.2, 0.34],
 };
 const humanoid: Socket = [1.3, 0, 0.32];
 

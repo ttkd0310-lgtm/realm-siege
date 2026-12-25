@@ -9,6 +9,7 @@ import { driveHero } from './hero-control.ts';
 import { gateWaypoint, separate, stepToward } from './movement.ts';
 import { applyStatus } from './damage.ts';
 import { tryFirstClash } from './formation-effects.ts';
+import { lureOf } from './strike-beasts.ts';
 import { tryAutoSkill } from './skill-casting.ts';
 import { perkOf } from './stat-modifiers.ts';
 import { ST, type Entity } from './sim-types.ts';
@@ -23,6 +24,8 @@ const HERO_AURA_RADIUS = 10;
 const HERO_IDLE_SECONDS = 4;
 
 function pickTarget(world: World, e: Entity): Entity | null {
+  const lure = lureOf(e);
+  if (lure && canTarget(e, lure) && distance(e, lure) <= e.range + lure.radius) return lure;
   if (e.onWall) return world.hash.nearest(e.x, e.z, e.range, o => canTarget(e, o));
   if (e.def.cls === 'hero') {
     const g = world.players[e.owner]?.growth;

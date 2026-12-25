@@ -32,6 +32,8 @@ interface TroopModel {
 }
 const SNAPSHOT_MS = TICK_SECONDS * SNAPSHOT_EVERY_TICKS * 1000;
 const FLY_HEIGHT = 7;
+/** Metres per second at which a winged monster takes off and settles. */
+const LIFT = 12;
 /** Height of a fighter's model at scale 1, for judging its size on screen. */
 const TROOP_HEIGHT = 1.9;
 /** Bodies are drawn larger than their collision size so they read from the siege camera. */
@@ -190,6 +192,9 @@ export class UnitRenderer {
       const scale = def.scale * VISUAL_SCALE * rankScale(def.cls, packRank(e.level, e.rank));
       const body = carriage(t, def, scale, moving && !airborne, dt);
       if (!motion.on) body.flinch = 0;
+      const giant = def.cls === 'monster' && def.hp >= 10000;
+      // A moth at rest only fans its wings.
+      if (kind && def.flying && !airborne) body.step += dt * 2 * (1 - body.gait);
       let y = airborne ? FLY_HEIGHT + Math.sin(this.time * 3 + e.id) * 0.5 : (e.flags & FLAG_ON_WALL) ? WALL_HEIGHT : 0;
       // Highest as one leg passes the other.
       if (kind && !airborne) y += Math.abs(Math.cos(body.step)) * 0.12 * def.scale * body.gait;
@@ -199,7 +204,10 @@ export class UnitRenderer {
       // Moves the fighter as well, so it has to come before anything that uses its place.
       const foot = footing(t, def.behavior === 'climber' && !airborne, y, t.prevFacing + face * Math.min(1, alpha), dt, standing), { facing, pitch } = foot;
       const ground = surfaceY(t.x, t.z), floor = ground - (!airborne && ground === WATER ? 0.13 : 0);
-      t.y = y = foot.y + floor;
+      y = foot.y + floor;
+      // Winged monsters and bosses rise and settle instead of jumping between heights.
+      if (kind && def.cls === 'monster' && (def.flying || giant)) y = t.y + Math.max(-LIFT * dt, Math.min(LIFT * dt, y - t.y));
+      t.y = y;
       // Whoever stands on the wall falls on the wall.
       const rest = floor + (!airborne && e.flags & FLAG_ON_WALL ? WALL_HEIGHT : 0);
       const cast = castPose(e.id), blow = cast ? null : strikePose(e.id);

@@ -19,11 +19,11 @@ export const HORDES: Record<HordeId, HordeDef> = {
   undead: { id: 'undead', name: 'Tử linh', style: 'Đông, chết rồi vẫn gây phiền', color: 0xa9b7c6, bosses: ['m_bonedragon', 'm_lichking'],
     kinds: [k('m_skeleton', 1), k('m_archer', 1), k('m_shield', 0.8), k('m_boneknight', 0.8), k('m_pallbearer', 0.45), k('m_banshee', 0.35),
       k('m_wraith', 0.8), k('m_necro', 0.25), k('m_headless', 0.35)] },
-  abyss: { id: 'abyss', name: 'Vực sâu', style: 'Ít mà mạnh, phá đội hình và kỹ năng', color: 0xd1432f, bosses: ['m_pitlord'],
+  abyss: { id: 'abyss', name: 'Vực sâu', style: 'Ít mà mạnh, phá đội hình và kỹ năng', color: 0xd1432f, bosses: ['m_pitlord', 'm_abyssking'],
     kinds: [k('m_imp', 1), k('m_bomber', 0.6), k('m_gargoyle', 0.7), k('m_leaper', 0.6), k('m_warlock', 0.3), k('m_demon', 0.35), k('m_silencer', 0.25), k('m_twin', 0.5)] },
-  plague: { id: 'plague', name: 'Dịch hạch', style: 'Vượt tường, tràn vào nhà trong thành', color: 0x93a83a, bosses: ['m_broodqueen'],
+  plague: { id: 'plague', name: 'Dịch hạch', style: 'Vượt tường, tràn vào nhà trong thành', color: 0x93a83a, bosses: ['m_broodqueen', 'm_sporeking'],
     kinds: [k('m_ghoul', 1), k('m_bloater', 0.6), k('m_zombie', 0.6), k('m_spider', 0.8), k('m_spitter', 0.5), k('m_burrower', 0.35)] },
-  savage: { id: 'savage', name: 'Man tộc', style: 'Công thành có tổ chức, có máy móc', color: 0xc79a5a, bosses: ['m_giantking'],
+  savage: { id: 'savage', name: 'Man tộc', style: 'Công thành có tổ chức, có máy móc', color: 0xc79a5a, bosses: ['m_giantking', 'm_hellwyrm'],
     kinds: [k('m_raider', 1), k('m_ladder', 0.3), k('m_priest', 0.35), k('m_ram', 0.15), k('m_ogre', 0.18), k('m_stonethrower', 0.15), k('m_netter', 0.3)] },
 };
 export const HORDE_IDS = Object.keys(HORDES) as HordeId[];
@@ -64,9 +64,8 @@ export function waveFor(night: number, main: HordeId, second: HordeId): WaveSpec
   const total = TOTALS[i];
   const groups = shareOut(total * (1 - SECOND_SHARE[i]), a, night, SPECIAL_SHARE[i]);
   if (SECOND_SHARE[i] > 0) groups.push(...shareOut(total * SECOND_SHARE[i], b, night - 1, SPECIAL_SHARE[i]));
-  const last = a.bosses.at(-1)!;
-  const bosses = night === 5 ? [a.bosses[0]] : night === 8 ? [b.bosses[0]] : night >= 10
-    ? [...new Set([a.bosses[0], b.bosses[0], last === a.bosses[0] ? b.bosses.at(-1)! : last])] : [];
+  // Every army keeps its greatest for the last night, so no boss is met twice.
+  const bosses = night === 5 ? [a.bosses[0]] : night === 8 ? [b.bosses[0]] : night >= 10 ? [a.bosses.at(-1)!, b.bosses.at(-1)!] : [];
   return { sides: SIDES[i], spawnSeconds: SPAWN_SECONDS[i], groups, bosses };
 }
 

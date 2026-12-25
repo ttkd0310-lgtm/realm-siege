@@ -104,7 +104,7 @@ export function nearestHouse(world: World, e: Entity): Building | null {
 export function flyIn(world: World, e: Entity): void {
   if (e.trickUsed || !isInsideCastle(e.x, e.z)) return;
   e.trickUsed = true;
-  if (!world.preps.has('firebats')) return;
+  if (e.strike !== 'firebats' || !world.preps.has('firebats')) return;
   applyStatus(e, 'grounded', NET_SECONDS);
   applyStatus(e, 'stun', NET_SECONDS);
 }

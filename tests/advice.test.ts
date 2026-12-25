@@ -55,9 +55,10 @@ test('a lost night can be fought again three times on the first difficulty, once
       m.command(0, { t: 'skipDay' });
       for (let i = 0; i < 200; i++) { m.step(); m.drainFx(); }
       assert.ok(w.monstersAlive > 0);
-      const p = w.players[0], before = [p.gold, p.techPoints, p.chests, w.buildings.length];
       w.keepHp = 0;
       m.step();
+      // Counted after that last step, in which a monster may still fall and pay.
+      const p = w.players[0], before = [p.gold, p.techPoints, p.chests, w.buildings.length];
       assert.equal(w.phase, 'lost');
       assert.equal(m.view(0).retries, times - n);
       assert.equal(m.retry(), true);

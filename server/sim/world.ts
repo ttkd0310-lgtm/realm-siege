@@ -196,7 +196,7 @@ export class World {
       tauntBy: null, hurtBy: null, hurtAt: -99, waited: 0, dotSource: null, onWall: standsOnWall(def), home: null, postX: x, postZ: z,
       hasOrder: false, orderX: x, orderZ: z, lifetime: -1, radius: 0.45 * def.scale, casts: 0,
       block: def.block, physRes: def.physRes, magRes: def.magRes, siege: def.siege, flying: def.flying,
-      traits: [], prey: false, trickUsed: false, lifeUsed: false, phase: 0, kneeling: 0, steadyUntil: 0, lair: false, strike: null, loot: 0, lootOf: -1,
+      traits: [], prey: false, trickUsed: false, lifeUsed: false, phase: 0, trickAt: 0, trickUntil: 0, downUntil: 0, kneeling: 0, steadyUntil: 0, lair: false, strike: null, loot: 0, lootOf: -1,
     };
     this.entities.push(e);
     if (e.team === 1) this.monstersAlive++;

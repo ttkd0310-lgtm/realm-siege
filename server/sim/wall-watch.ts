@@ -165,6 +165,7 @@ export function updateWall(world: World): void {
         const side = sideFacing(m.x, m.z), t = tangentOf(side, m.x, m.z);
         if (!standing(world, side, t)) climbDown(world, m, side, t);
       } else {
+        if (m.downUntil > world.time) continue;
         const side = sideFacing(m.postX, m.postZ), t = tangentOf(side, m.postX, m.postZ);
         if (!standing(world, side, t)) continue;
         m.onWall = true;
@@ -188,6 +189,18 @@ function climbDown(world: World, m: Entity, side: Side, t: number): void {
   m.range /= world.wallSight;
   m.target = null;
   world.emit(['s', 'boneDust', Math.round(m.x * 10) / 10, Math.round(m.z * 10) / 10, 2]);
+}
+
+/** Pulls somebody off the wall to a point below it. The post stays theirs, and they climb back after a while. */
+export function dragDown(world: World, m: Entity, x: number, z: number, seconds: number): void {
+  m.x = x;
+  m.z = z;
+  m.onWall = false;
+  m.range /= world.wallSight;
+  m.target = null;
+  m.downUntil = world.time + seconds;
+  world.emit(['s', 'boneDust', Math.round(x * 10) / 10, Math.round(z * 10) / 10, 2]);
+  world.later(seconds + 0.05, () => { if (m.alive && !m.onWall) updateWall(world); });
 }
 
 /** Once a second at night the watch looks where the horde is. */

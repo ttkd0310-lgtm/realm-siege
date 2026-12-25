@@ -1,4 +1,5 @@
 // Everything the client knows about the match, shared by the renderers and the UI.
+import { ACTORS } from '../../shared/actor-catalog.ts';
 import type { ActorDef } from '../../shared/actor-types.ts';
 import type { BuildingKind } from '../../shared/building-catalog.ts';
 import type { Rotation } from '../../shared/placement-rules.ts';
@@ -24,6 +25,12 @@ export type PlaceMode =
   | { type: 'move'; id: number }
   | { type: 'tower' }
   | { type: 'cast'; id: number; slot: number; radius: number; range: number };
+
+/** A drake that has eaten its fill changes kind where it stands; it is still the same body. */
+function grewUp(t: EntityTrack, e: SnapshotEntity): boolean {
+  const was = ACTORS[t.cur.def]?.id, is = ACTORS[e.def]?.id;
+  return !!was?.startsWith('m_drake') && !!is?.startsWith('m_drake') && is > was && Math.hypot(t.cur.x - e.x, t.cur.z - e.z) < 4;
+}
 
 export class GameState {
   myId = -1;
@@ -77,7 +84,7 @@ export class GameState {
     for (const e of entities) {
       const t = this.tracks.get(e.id);
       // An id reused by a different kind is a new entity: do not slide it across the map.
-      if (t && t.cur.def === e.def) {
+      if (t && (t.cur.def === e.def || grewUp(t, e))) {
         t.prevX = t.x;
         t.prevZ = t.z;
         t.prevFacing = t.cur.facing;

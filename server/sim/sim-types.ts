@@ -87,6 +87,11 @@ export interface Entity {
   lifeUsed: boolean;
   /** Boss phase, 0 to 2; for a thief 1 once it runs for it. */
   phase: number;
+  /** When the special trick of its kind is next due, and until when it lasts. */
+  trickAt: number;
+  trickUntil: number;
+  /** World time until which a shooter dragged off the wall cannot climb back. */
+  downUntil: number;
   /** World time until which a boss stays on its knees. */
   kneeling: number;
   /** World time until which it cannot be knocked back again. */

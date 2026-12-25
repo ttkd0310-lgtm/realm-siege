@@ -6,7 +6,8 @@ import type { ActorDef } from './actor-types.ts';
 import type { BuildingView, MatchView } from './protocol.ts';
 import { BOSS_NIGHTS, GOLD_PER_NIGHT } from './wave-table.ts';
 
-export type StrikeId = 'sappers' | 'firebats' | 'moles' | 'shellers' | 'leapers' | 'thieves' | 'ironclads' | 'hushers' | 'zealots';
+export type StrikeId = 'sappers' | 'firebats' | 'moles' | 'shellers' | 'leapers' | 'thieves' | 'ironclads' | 'hushers' | 'zealots'
+  | 'fungi' | 'crabs' | 'moths' | 'drakes' | 'mimics';
 
 export interface StrikeDef {
   id: StrikeId;
@@ -52,6 +53,21 @@ export const STRIKES: ReadonlyArray<StrikeDef> = [
   { id: 'hushers', tough: 2.1, name: 'Kẻ câm lặng', from: 6, units: [['m_silencer', 3, 9], ['m_banshee', 2, 8]],
     harm: 'Khóa chiêu của quân đứng gần và làm chiêu hồi chậm hẳn.', answer: 'Máy bắn đá hoặc tháp canh, vì chúng không cần chiêu',
     prep: { name: 'Chuông đồng', desc: 'Đêm nay quân ta không bị khóa chiêu và không bị làm chậm hồi chiêu.' } },
+  { id: 'fungi', tough: 1.8, name: 'Vườn nấm độc', from: 3, units: [['m_spore', 3, 11]],
+    harm: 'Cắm rễ ngoài tường. Quân đứng gần đánh yếu đi 45%, và cứ 11 giây mỗi cây mọc thêm một nấm con.', answer: 'Pháp sư, hoặc đội cận chiến cho xông ra',
+    prep: { name: 'Vôi bột', desc: 'Nấm không làm yếu được quân và không mọc nấm con.' } },
+  { id: 'drakes', tough: 1.8, name: 'Bầy rồng đói', from: 3, units: [['m_drake', 2, 7]],
+    harm: 'Ăn xác quái chết quanh nó. Ăn đủ 3 xác thì lớn một bậc, đủ ba bậc thì mọc cánh bay vào đốt nhà.', answer: 'Đội cung nỏ hoặc máy bắn đá',
+    prep: { name: 'Đốt xác', desc: 'Không còn xác để ăn, rồng không lớn được.' } },
+  { id: 'crabs', tough: 1.8, name: 'Cua thạch anh', from: 4, units: [['m_crab', 3, 12]],
+    harm: 'Bám chân tường, cứ 6 giây lôi một quân trên tường xuống giữa bầy quái.', answer: 'Tháp canh hoặc pháp sư',
+    prep: { name: 'Mỡ trơn', desc: 'Cua trượt chân, không lôi được ai khỏi tường.' } },
+  { id: 'moths', tough: 1.8, name: 'Ngài sương đêm', from: 5, units: [['m_moth', 3, 10]],
+    harm: 'Bay vào đậu cạnh nhà. Sau 4 giây mỗi con đẻ 4 ngài con, rồi bay sang nhà khác đẻ thêm lần nữa.', answer: 'Đội cung nỏ, hoặc đội cận chiến giữ trong thành',
+    prep: { name: 'Khói hun', desc: 'Ngài đậu xuống là choáng 6 giây và không đẻ được.' } },
+  { id: 'mimics', tough: 1.8, name: 'Rương quỷ', from: 5, units: [['m_mimic', 1, 4]],
+    harm: 'Quân bắn xa thấy vàng thì chỉ bắn vào rương, bỏ mặc bầy quái. Đập vỡ thì cả thành nhặt được vàng.', answer: 'Tháp canh, hoặc đội cận chiến cho xông ra',
+    prep: { name: 'Kỷ luật thép', desc: 'Quân ta không bị rương dụ, vẫn bắn con gần nhất.' } },
 ];
 const byId = new Map(STRIKES.map(s => [s.id, s]));
 export const strikeDef = (id: StrikeId): StrikeDef => byId.get(id)!;
@@ -84,6 +100,7 @@ export const POOR_MATCH = 0.35;
 export const ANSWERS: Record<StrikeId, readonly Means[]> = {
   sappers: ['shooters', 'towers'], firebats: ['shooters', 'casters'], leapers: ['yard'], thieves: ['yard'], moles: ['yard'],
   ironclads: ['casters', 'catapults'], zealots: ['casters', 'catapults'], shellers: ['catapults', 'yard'], hushers: ['catapults', 'towers'],
+  fungi: ['casters', 'yard'], drakes: ['shooters', 'catapults'], crabs: ['towers', 'casters'], moths: ['shooters', 'yard'], mimics: ['towers', 'yard'],
 };
 /** How a unit fights, as far as strike forces care; beasts and summons count like squads. */
 export const meansOf = (u: ActorDef): Means => (u.range <= 6 ? 'yard' : u.dtype === 'magic' ? 'casters' : 'shooters');
