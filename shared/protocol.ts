@@ -344,6 +344,7 @@ export type FxEvent =
   /** A rage house lets loose: whose kind, on which side; see wrath.ts. */
   | ['u', faction: FactionId, side: Side, owner: number]
   | ['quip', cue: 'unguarded' | 'miss', entity: number]
+  | ['misfire', owner: number, skill: string, speaker: number, wounded: number, structure: number, loss: number]
   | ['arrival', side: Side]
   | ['w', structureId: number]
   | ['a', text: string];

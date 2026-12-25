@@ -4,7 +4,7 @@ import { Vector3, type PerspectiveCamera } from 'three';
 import { ACTORS, standsOnWall } from '../../../shared/actor-catalog.ts';
 import type { ActorDef } from '../../../shared/actor-types.ts';
 import { sidePoint, STRUCTURE_SPOTS } from '../../../shared/castle-layout.ts';
-import { CASTLE_HALF } from '../../../shared/game-constants.ts';
+import { CASTLE_HALF, SIDE_NAMES } from '../../../shared/game-constants.ts';
 import type { FxEvent } from '../../../shared/protocol.ts';
 import { FLAG_ATTACKING } from '../../../shared/snapshot-codec.ts';
 import type { EntityTrack, GameState } from '../game-state.ts';
@@ -125,6 +125,21 @@ export class Banter {
       if (def && (def.team === 1 ? 1 : 0) === team && !MUTE.has(def.id) && def.cls !== 'summon' && r < d) { d = r; best = t; }
     }
     return best;
+  }
+
+  /** The damage report is always visible. Off camera the guard's line goes with it. */
+  misfire(ev: Extract<FxEvent, ['misfire', ...unknown[]]>): string {
+    const [, owner, skill, speaker, wounded, wall, loss] = ev;
+    const s = STRUCTURE_SPOTS[wall], who = this.state.view?.players[owner]?.name ?? 'Đồng đội';
+    const harm = [];
+    if (wounded) harm.push(`${wounded} quân ta bị thương`);
+    if (s) harm.push(`${s.isGate ? 'cổng' : 'tường'} ${SIDE_NAMES[s.side]} mất ${loss} máu`);
+    const report = `${who} dùng ${skill} trượt! ${harm.join(', ')}.`;
+    if (!this.on) return report;
+    const mood = s ? wounded ? 'bothHit' : 'wallHit' : 'friendlyHit';
+    const t = this.state.tracks.get(speaker);
+    if (t && ACTORS[t.cur.def]?.team === 0 && this.by(t, mood)) return report;
+    return `${report} “${this.line(mood)}”`;
   }
 
   /** Moments that deserve a word at once, whoever was silent before. */

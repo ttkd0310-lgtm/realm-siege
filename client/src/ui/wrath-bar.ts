@@ -1,6 +1,7 @@
 // The gauge of wrath beside the hero's skills. Full, it opens a small compass: one press on a side
 // of the castle sends the faction's great spell over the field before it.
 import { ACTORS } from '../../../shared/actor-catalog.ts';
+import { WRATH_WARNING } from '../../../shared/friendly-fire.ts';
 import type { FactionId } from '../../../shared/actor-types.ts';
 import { SIDE_NAMES, type Side } from '../../../shared/game-constants.ts';
 import { inWrathArea, WRATHS } from '../../../shared/wrath.ts';
@@ -127,6 +128,7 @@ export class WrathBar {
     const w = WRATHS[me.faction], share = Math.min(1, me.wrath / me.wrathMax), n = this.open ? this.counts() : [], most = Math.max(1, ...n);
     const compass = this.open ? `<div class="compass panel"><b>${esc(w.spell)}</b><div class="rose">${SIDE_NAMES.map((name, i) =>
       `<button data-act="side" data-arg="${i}" class="s${i} ${i === this.aimed ? 'on' : ''}"><b>${name}</b><small>${n[i] ? `${n[i]} quái` : 'trống'}</small>${n[i] === most ? '<em>đông nhất</em>' : ''}</button>`).join('')}<span class="fort">${wrathIcon(me.faction)}</span></div>
+      <div class="misfire-warning">${WRATH_WARNING}</div>
       <small class="dim">Bấm một mặt, hoặc ${LABEL} lần nữa để đánh mặt đang sáng</small></div>` : '';
     setHtml(this.root, `${compass}<div class="gauge ${full ? 'full' : ''} ${this.open ? 'armed' : ''}" role="button" data-act="open" style="--light:${hex(WRATH_LIGHT[me.faction])};--fill:${(share * 100).toFixed(0)}%">
       <i></i>${wrathIcon(me.faction)}<span class="key">${LABEL}</span><b>${me.wrathBlocked ? 'Đã bị phá' : full ? 'Phép nộ!' : `${Math.floor(me.wrath)}/${me.wrathMax}`}</b></div>`);

@@ -192,6 +192,7 @@
 #selection .place-note.plain { color: var(--dim); }
 
 /* Wrath: the gauge, the compass that aims the great spell, and the frame round it. */
+.misfire-warning { color: #ffaf78; font-weight: 700; font-size: 13px; margin: 5px 0; }
 #wrath-bar { position: relative; pointer-events: none !important; }
 #wrath-bar[hidden] { display: none; }
 #wrath-bar .gauge { position: relative; width: 78px; height: 78px; margin-bottom: 20px; display: grid; place-items: center; cursor: pointer; pointer-events: auto; border: 3px solid var(--ink); border-radius: 50%; background: #1b1328; box-shadow: inset 0 0 0 3px #5b4c74, var(--drop); }

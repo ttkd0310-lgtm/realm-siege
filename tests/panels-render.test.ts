@@ -31,6 +31,17 @@ const { SkillBar } = await import('../client/src/ui/skill-bar.ts');
 const { HeroPanel } = await import('../client/src/ui/hero-panel.ts');
 const { CardPanel } = await import('../client/src/ui/card-panel.ts');
 const { WrathBar } = await import('../client/src/ui/wrath-bar.ts');
+const { Banter } = await import('../client/src/ui/banter.ts');
+const { gateIdOf } = await import('../shared/castle-layout.ts');
+
+test('offscreen allies complain in the report, disabling banter keeps the facts', () => {
+  const banter = new Banter({ view: { players: [{ name: 'An' }] }, tracks: new Map() } as never);
+  const report = () => banter.misfire(['misfire', 0, 'Trảm thánh', 2, 1, gateIdOf(1), 60]);
+  assert.match(report(), /An.*Trảm thánh.*1 quân ta.*cổng Đông mất 60.*trượt mỗi quái/);
+  assert.match(report(), /công thành hay thủ thành/);
+  banter.setOn(false);
+  assert.equal(report(), 'An dùng Trảm thánh trượt! 1 quân ta bị thương, cổng Đông mất 60 máu.');
+});
 const { WRATHS } = await import('../shared/wrath.ts');
 const { ForecastPanel } = await import('../client/src/ui/forecast-panel.ts');
 

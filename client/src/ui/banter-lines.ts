@@ -2,7 +2,7 @@
 // in a glance, and is only said in a moment it fits. The first line of a group is said first.
 
 export type Mood =
-  | 'unguarded' | 'miss' | 'dying' | 'arrival'
+  | 'unguarded' | 'miss' | 'dying' | 'arrival' | 'friendlyHit' | 'wallHit' | 'bothHit'
   | 'shield' | 'sword' | 'axe' | 'bow' | 'magic' | 'streak' | 'wall' | 'hurt' | 'quiet' | 'hero' | 'heroHurt' | 'heroDown' | 'beast' | 'broke' | 'dawn' | 'wrath'
   | 'soul' | 'foeSoul' | 'foeFly' | 'foeFlat'
   | 'foe' | 'foeHurt' | 'foeBroke' | 'boss' | 'skeleton' | 'zombie' | 'bomber' | 'bloater' | 'thief' | 'ladder' | 'ram' | 'foeShield' | 'headless' | 'banshee' | 'silencer' | 'climber' | 'burrower' | 'pallbearer' | 'crab' | 'mimic' | 'drake' | 'spitter' | 'flyer';
@@ -10,6 +10,9 @@ export type Mood =
 export const LINES: Record<Mood, ReadonlyArray<string>> = {
   unguarded: ['Ơ... khiên bố mày đâu?'],
   miss: ['Bố mày bắn cảnh cáo thôi!'],
+  friendlyHit: ['Quái bên kia, bố mày bên này!', 'Mày nhận lương bên nào đấy?', 'Đau! Tao mặc giáp cùng màu mày mà!', 'Mày nhắm bằng đầu gối à?'],
+  wallHit: ['Tường nhà mình, thằng giời đánh!', 'Giỏi! Quái đỡ phải mang xe phá thành!', 'Đứa nào bắn thì tự trộn vữa đi!', 'Cái cổng có cắn mày đâu?'],
+  bothHit: ['Trúng tao, trúng thành, trượt mỗi quái!', 'Mày công thành hay thủ thành đấy?', 'Đập cả tao lẫn tường! Gián điệp à?', 'Quái vỗ tay kìa, đồ báo hại!'],
   dying: ['Bố mày... nghỉ tí đã.'],
   arrival: ['Thằng kia to thế, đứa nào ra trước đi!'],
   shield: ['Bố mày có khiên', 'Gõ cửa à? Bố mày không có nhà', 'Đánh nữa đi, bố mày đang ngứa lưng', 'Khiên này bố mày mua trả góp đấy', 'Trầy sơn là đền nhé con', 'Khiên bố mày còn cứng hơn đời mày'],

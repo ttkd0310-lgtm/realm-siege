@@ -4,6 +4,7 @@ import { outwardOf, tangentOf } from '../../shared/castle-layout.ts';
 import type { Side } from '../../shared/game-constants.ts';
 import { WRATH_BOSS, WRATH_MAX, WRATH_SECONDS, WRATH_TOUGH, WRATHS, wrathReaches, wrathShare } from '../../shared/wrath.ts';
 import { applyStatus, kill } from './damage.ts';
+import { wrathBacklash } from './friendly-fire.ts';
 import { isElite } from './monster-tricks.ts';
 import { ST, type Building, type Entity, type PlayerState } from './sim-types.ts';
 import type { World } from './world.ts';
@@ -55,7 +56,10 @@ export function tickWrath(world: World): void {
   }
   world.wrathStriking = false;
   for (const w of world.wraths) {
-    if (world.time - w.at >= WRATH_SECONDS && w.slain > 0) world.emit(['a', `${WRATHS[world.players[w.owner].faction].spell} quét sạch ${w.slain} quái!`]);
+    if (world.time - w.at < WRATH_SECONDS) continue;
+    const { spell } = WRATHS[world.players[w.owner].faction];
+    if (!w.hit.size) wrathBacklash(world, w.owner, spell, w.side);
+    else if (w.slain > 0) world.emit(['a', `${spell} quét sạch ${w.slain} quái!`]);
   }
   world.wraths = world.wraths.filter(w => world.time - w.at < WRATH_SECONDS);
 }

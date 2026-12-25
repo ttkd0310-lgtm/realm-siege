@@ -35,6 +35,7 @@ Sau khi sửa mã: tắt cửa sổ máy chủ, chạy lại `play.cmd`, rồi b
 - **Cây công nghệ** (phím T): mỗi phe 3 nhánh, mỗi nhánh 6 bậc học từ trên xuống. Bậc 2 mở một loại quân tinh nhuệ, bậc 5 mở một thánh thú, bậc 3 và bậc 6 là "chọn 1 trong 2" đổi cách đánh (hút máu hay chém quét, tên xuyên hay chí mạng...), chọn hướng này thì hướng kia đóng đến hết trận. Khởi đầu có 3 điểm, mỗi sáng thêm 2 điểm và 1 điểm cho mỗi cấp Học viện. Một nhánh trọn vẹn tốn 11 điểm. Bảng cây nằm trong `shared/tech-trees.ts`.
 - **Thánh thú** phải mở bằng cây công nghệ. Chiêu của thánh thú và anh hùng có thể để tự dùng, hoặc tắt tự dùng và bấm tay để thả đúng chỗ.
 - **Anh hùng:** chuột phải để điều đi, phím Q thả chiêu vào chỗ con trỏ. Chết thì 25 giây sau hồi sinh.
+- **Cẩn thận quân mình!** Ban đêm, nếu tự bấm chiêu tấn công có cảnh báo mà trượt hết quái, mỗi đồng minh trúng đòn mất 8% máu tối đa và một đoạn tường hoặc cổng trúng đòn mất 4%. Phép nộ (B) trượt cả đợt sẽ dội lại mặt đã chọn, làm quân ta trong vùng mất 15% và cổng mất 10% (nếu cổng đã vỡ thì trừ vào tường). Sát thương này luôn chừa ít nhất 1 máu. Cả đội thấy ai vừa đánh trượt. Tắt “Bong bóng cà khịa” để chỉ xem thiệt hại.
 - **Quái chỉ có ba chỉ số thủ:** kháng vật lý, kháng phép, chặn. Chặn trừ thẳng vào mỗi đòn, nên đòn nhỏ bắn nhanh gần như vô dụng trước quái khiên; sát thương theo thời gian bỏ qua chặn.
 - **Trùm** xuất hiện vào các đêm 5, 8 và 10 tùy theo hai bầy quái của trận. Bảng Đêm tới luôn báo trước tên trùm.
 - Đêm kéo dài quá 5 phút thì bầy quái nổi điên, bỏ qua quân và lao vào Chính điện.

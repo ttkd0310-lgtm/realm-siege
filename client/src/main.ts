@@ -271,7 +271,9 @@ const net: Net = new Net({
   },
   fx: events => {
     banter.hear(events);
-    for (const ev of events) if (ev[0] === 'u') {
+    for (const ev of events) if (ev[0] === 'misfire') {
+      hud.toast(banter.misfire(ev), true);
+    } else if (ev[0] === 'u') {
       veil.show(ev[1], state.view?.players[ev[3]]?.name ?? '');
       wrath.play(ev[1], ev[2], ev[3]);
     }

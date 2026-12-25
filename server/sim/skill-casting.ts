@@ -16,6 +16,8 @@ import { onHeroCast } from './hero-relics.ts';
 import { ULTIMATE } from '../../shared/hero-kits.ts';
 import { canAfford, heroOwner, payForCast } from './hero-kit.ts';
 import { addBolt } from './bolts.ts';
+import { FriendlyFire } from './friendly-fire.ts';
+import { risksFriendlyFire } from '../../shared/friendly-fire.ts';
 import { tryReaction } from './tech-rules.ts';
 import type { World } from './world.ts';
 import { addZone } from './zones.ts';
@@ -121,7 +123,9 @@ export function castManual(world: World, e: Entity, slot: number, x: number, z: 
     x = e.x + (dx / d) * range;
     z = e.z + (dz / d) * range;
   }
-  castSkill(world, e, slot, x, z, null, drawnPower(world, e, slot));
+  const risk = world.phase === 'night' && e.team === 0 && risksFriendlyFire(rs.def) ? new FriendlyFire(e, rs.def) : undefined;
+  castSkill(world, e, slot, x, z, null, drawnPower(world, e, slot), risk);
+  risk?.finish(world);
   return true;
 }
 
@@ -134,7 +138,7 @@ function drawnPower(world: World, e: Entity, slot: number): number {
   return 1 + held * ((gather?.power ?? 1) - 1);
 }
 
-export function castSkill(world: World, e: Entity, slot: number, tx: number, tz: number, target: Entity | null, drawn = 1): void {
+export function castSkill(world: World, e: Entity, slot: number, tx: number, tz: number, target: Entity | null, drawn = 1, risk?: FriendlyFire): void {
   const rs = e.skills[slot];
   payForCast(world, e, rs.def);
   let cooldown = rs.def.cooldown * e.cooldownMult;
@@ -157,27 +161,35 @@ export function castSkill(world: World, e: Entity, slot: number, tx: number, tz:
   }
   const { flight, rush } = rs.def;
   if (rush) startRush(world, e, slot, rs, tx, tz);
-  else if (flight) launch(world, e, slot, rs, tx, tz, drawn);
-  else release(world, e, slot, rs, tx, tz, target, drawn);
+  else if (flight) launch(world, e, slot, rs, tx, tz, drawn, risk);
+  else release(world, e, slot, rs, tx, tz, target, drawn, risk);
   /** Later repeats: a shot flies again, a charge only goes off again where the hero is. */
   const repeat = (x: number, z: number, power: number): void => {
-    if (flight) launch(world, e, slot, rs, x, z, power * drawn);
+    if (flight) launch(world, e, slot, rs, x, z, power * drawn, risk);
     else if (rush) release(world, e, slot, rs, e.x, e.z, null, power);
-    else release(world, e, slot, rs, x, z, again(), power * drawn);
+    else release(world, e, slot, rs, x, z, again(), power * drawn, risk);
+    risk?.finish(world);
   };
   const again = (): Entity | null => (target?.alive ? target : null);
   const reaction = perkOf(world.players, e, 'reaction');
   if (reaction > 0) tryReaction(world, e, tx, tz, rs.hit * reaction * damageScale(e));
-  if (rs.leaderOnly && perkOf(world.players, e, 'evoTwice') > 0) world.later(EVO_TWICE_DELAY, () => repeat(tx, tz, 1));
+  if (rs.leaderOnly && perkOf(world.players, e, 'evoTwice') > 0) {
+    risk?.wait();
+    world.later(EVO_TWICE_DELAY, () => repeat(tx, tz, 1));
+  }
   if (rs.double) {
+    risk?.wait();
     const off = (): number => (world.rng() - 0.5) * rs.def.radius;
     world.later(DOUBLE_DELAY, () => repeat(tx + off(), tz + off(), 1));
   }
-  if (rs.echo) world.later(ECHO_DELAY, () => repeat(tx, tz, ECHO_POWER));
+  if (rs.echo) {
+    risk?.wait();
+    world.later(ECHO_DELAY, () => repeat(tx, tz, ECHO_POWER));
+  }
 }
 
 /** Sends the skill's shots along the aimed line. */
-function launch(world: World, e: Entity, slot: number, rs: ReadySkill, tx: number, tz: number, power: number): void {
+function launch(world: World, e: Entity, slot: number, rs: ReadySkill, tx: number, tz: number, power: number, risk?: FriendlyFire): void {
   if (!e.alive) return;
   const f = rs.def.flight!, count = f.count ?? 1, scale = damageScale(e) * power;
   const strike = striker(world, e, slot, rs, scale);
@@ -185,10 +197,12 @@ function launch(world: World, e: Entity, slot: number, rs: ReadySkill, tx: numbe
   e.facing = aim;
   for (let i = 0; i < count; i++) {
     const a = aim + (count > 1 ? (i / (count - 1) - 0.5) * (f.fan ?? 0) * Math.PI / 180 : 0);
+    risk?.wait();
     addBolt(world, rs.def.fx, {
+      risk,
       x: e.x, z: e.z, dx: Math.sin(a), dz: Math.cos(a), speed: f.speed, length: f.length, pierce: !!f.pierce, back: !!f.back, source: e,
       width: f.width * (1 + perkOf(world.players, e, 'skillRadius')), strike: o => strike(o, f.amount * scale, f.dtype),
-      land: (x, z) => release(world, e, slot, rs, x, z, null, power),
+      land: (x, z) => release(world, e, slot, rs, x, z, null, power, risk),
     });
   }
 }
@@ -232,7 +246,7 @@ function striker(world: World, e: Entity, slot: number, rs: ReadySkill, scale: n
 }
 
 /** Carries out one casting of a skill at a share of its power. */
-function release(world: World, e: Entity, slot: number, rs: ReadySkill, tx: number, tz: number, target: Entity | null, power: number): void {
+function release(world: World, e: Entity, slot: number, rs: ReadySkill, tx: number, tz: number, target: Entity | null, power: number, risk?: FriendlyFire): void {
   const sk = rs.def;
   const radius = sk.radius * (1 + perkOf(world.players, e, 'skillRadius'));
   const cx = sk.center === 'self' ? e.x : tx;
@@ -241,11 +255,12 @@ function release(world: World, e: Entity, slot: number, rs: ReadySkill, tx: numb
   const healScale = scale * (1 + perkOf(world.players, e, 'healPower'));
   // A sweep covers only what lies before the caster.
   const aim = Math.atan2(tx - e.x, tz - e.z), half = (sk.arc ?? 360) * Math.PI / 360, open = half >= Math.PI;
-  const before = (o: Entity): boolean => {
-    if (open || Math.hypot(o.x - e.x, o.z - e.z) < o.radius + e.radius) return true;
-    const turn = Math.atan2(o.x - e.x, o.z - e.z) - aim;
+  const inArc = (x: number, z: number): boolean => {
+    if (open) return true;
+    const turn = Math.atan2(x - e.x, z - e.z) - aim;
     return Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) <= half;
   };
+  const before = (o: Entity): boolean => inArc(o.x, o.z) || Math.hypot(o.x - e.x, o.z - e.z) < o.radius + e.radius;
   if (open) world.emit(['s', sk.fx, round1(cx), round1(cz), round1(radius)]);
   else {
     world.emit(['s', sk.fx, round1(cx + Math.sin(aim) * radius * 0.5), round1(cz + Math.cos(aim) * radius * 0.5), round1(radius * 0.7)]);
@@ -257,6 +272,17 @@ function release(world: World, e: Entity, slot: number, rs: ReadySkill, tx: numb
 
   const strike = striker(world, e, slot, rs, scale);
 
+  const impact = (x: number, z: number, r: number, amount: number, dtype: DamageType, sweep: boolean): void => {
+    world.hash.forEachNear(x, z, r, o => {
+      if (sweep && !before(o)) return;
+      if (o.team !== e.team) {
+        if (risk) risk.hit = true;
+        strike(o, amount * scale, dtype);
+      } else risk?.touch(o);
+    });
+    risk?.masonry(world, x, z, r, sweep ? inArc : undefined);
+  };
+
   for (const op of sk.ops) {
     switch (op.op) {
       case 'damage':
@@ -264,7 +290,7 @@ function release(world: World, e: Entity, slot: number, rs: ReadySkill, tx: numb
           const t = target ?? world.hash.nearest(cx, cz, 3, o => o.team !== e.team);
           if (t) strike(t, op.amount * scale, op.dtype);
         } else if (op.area === 'radius') {
-          enemies(o => strike(o, op.amount * scale, op.dtype));
+          impact(cx, cz, radius, op.amount, op.dtype, true);
         } else {
           chain(world, e, target, cx, cz, op.jumps ?? 4, o => strike(o, op.amount * scale, op.dtype));
         }
@@ -274,13 +300,15 @@ function release(world: World, e: Entity, slot: number, rs: ReadySkill, tx: numb
         const wait = op.count === 1 ? op.gap : 0;
         const r = op.spread > 0 ? STRIKE_RADIUS : radius;
         for (let i = 0; i < op.count; i++) {
+          risk?.wait();
           world.later(wait + i * op.gap, () => {
             const a = world.rng() * Math.PI * 2, d = Math.sqrt(world.rng()) * op.spread;
             let x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
             const near = op.spread > 0 ? world.hash.nearest(x, z, 6, o => o.team !== e.team) : null;
             if (near) { x = near.x; z = near.z; }
             world.emit(['s', sk.fx, round1(x), round1(z), r]);
-            world.hash.forEachNear(x, z, r, o => { if (o.team !== e.team) strike(o, op.amount * scale, op.dtype); });
+            impact(x, z, r, op.amount, op.dtype, false);
+            risk?.finish(world);
           });
         }
         break;

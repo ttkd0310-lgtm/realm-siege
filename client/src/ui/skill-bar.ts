@@ -2,6 +2,7 @@
 // and beside it every aimed skill of beasts and evolved squads on the number keys.
 import { findActor, heroOf } from '../../../shared/actor-catalog.ts';
 import type { SkillDef } from '../../../shared/actor-types.ts';
+import { MISS_WARNING, risksFriendlyFire } from '../../../shared/friendly-fire.ts';
 import { canEvolve, HERO_ENERGY, HERO_KITS, HERO_SLOTS, heroSkill, learnProblem, levelFor, maxRank, ULTIMATE, type KitState } from '../../../shared/hero-kits.ts';
 import type { PlayerView } from '../../../shared/protocol.ts';
 import { slotSkill } from '../../../shared/squad-build.ts';
@@ -12,6 +13,7 @@ import type { UiContext } from './ui-context.ts';
 
 export interface AimedSkill { id: number; slot: number; skill: SkillDef; cooldown: number; color: number; owner: string; ownerId: string; range: number }
 const KEYS = 6;
+const warning = (def: SkillDef): string => risksFriendlyFire(def) ? `<div class="misfire-warning">${MISS_WARNING}</div>` : '';
 
 export const kitView = (me: PlayerView): KitState => ({ ranks: me.heroSkills, evolutions: me.heroEvolutions, path: me.heroPath });
 /** The level is there for the ultimate, but no path has been chosen yet. Choosing costs no point. */
@@ -89,10 +91,10 @@ export class SkillBar {
       if (!def) return `<h5>Chiêu cuối</h5><div>Ở cấp ${levelFor(ULTIMATE, 1)}, chọn một con đường để học chiêu cuối của tướng.</div>`;
       const evolved = kit.skills[n]?.evolutions[me.heroEvolutions[n] ?? -1], why = learnProblem(n, kitView(me), me.heroLevel, 1);
       return `<h5>${esc(def.name)}${evolved ? ` · ${esc(evolved.name)}` : ''}</h5><div class="dim">Bậc ${me.heroSkills[n] ?? 0}/${maxRank(n)}</div><div>${esc(def.desc)}${evolved ? `<br><span class="good">${esc(evolved.desc)}</span>` : ''}</div>${skillFacts(me, n)}
-        <div class="dim">${why ? esc(why) : `Alt + ${heroKeys()[n].label} để nâng bậc khi có điểm.`}</div>`;
+        ${warning(def)}<div class="dim">${why ? esc(why) : `Alt + ${heroKeys()[n].label} để nâng bậc khi có điểm.`}</div>`;
     }
     const s = aimedSkills(this.ctx)[n];
-    return s ? `<h5>${esc(s.skill.name)}</h5><div class="dim">${esc(s.owner)} · hồi ${s.skill.cooldown} giây</div><div>${esc(s.skill.desc)}</div>` : null;
+    return s ? `<h5>${esc(s.skill.name)}</h5><div class="dim">${esc(s.owner)} · hồi ${s.skill.cooldown} giây</div><div>${esc(s.skill.desc)}</div>${warning(s.skill)}` : null;
   }
 
   /** Arms targeting for one skill of the troops. */
