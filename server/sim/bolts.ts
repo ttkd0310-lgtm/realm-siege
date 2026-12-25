@@ -1,5 +1,6 @@
 // Shots that really fly: they hit whatever stands in their way, so they can miss.
 import { round1 } from './damage.ts';
+import { during, type Deed } from './deeds.ts';
 import type { FriendlyFire } from './friendly-fire.ts';
 import type { Entity } from './sim-types.ts';
 import type { World } from './world.ts';
@@ -23,6 +24,7 @@ export interface Bolt {
   source: Entity;
   risk?: FriendlyFire;
   seen: Set<Entity>;
+  deed: Deed | null;
   strike: (o: Entity) => void;
   /** Goes off once, at the first body or, for a shot that does not pierce, where it ends. */
   land: ((x: number, z: number) => void) | null;
@@ -30,8 +32,8 @@ export interface Bolt {
 
 let nextId = 1;
 
-export function addBolt(world: World, fx: string, bolt: Omit<Bolt, 'id' | 'seen' | 'left'>): void {
-  const b: Bolt = { ...bolt, id: nextId = (nextId % 60000) + 1, seen: new Set(), left: bolt.length };
+export function addBolt(world: World, fx: string, bolt: Omit<Bolt, 'id' | 'seen' | 'left' | 'deed'>): void {
+  const b: Bolt = { ...bolt, id: nextId = (nextId % 60000) + 1, seen: new Set(), left: bolt.length, deed: world.deed };
   world.bolts.push(b);
   announce(world, fx, b);
 }
@@ -58,10 +60,9 @@ export function tickBolts(world: World, dt: number): void {
     for (const { o, at } of met) {
       if (b.risk) b.risk.hit = true;
       b.seen.add(o);
-      b.strike(o);
       const land = b.land;
       b.land = null;
-      land?.(fromX + b.dx * at, fromZ + b.dz * at);
+      during(world, b.deed, () => { b.strike(o); land?.(fromX + b.dx * at, fromZ + b.dz * at); });
       if (!b.pierce) { b.left = 0; world.emit(['x', b.id]); break; }
     }
     if (b.left <= 0) { b.risk?.finish(world); continue; }
@@ -75,7 +76,7 @@ export function tickBolts(world: World, dt: number): void {
     if (!b.risk && !b.back && b.land && b.seen.size === 0 && b.source.team === 0 && b.source.alive) {
       world.emit(['quip', 'miss', b.source.id]);
     }
-    if (!b.pierce) b.land?.(b.x, b.z);
+    if (!b.pierce) during(world, b.deed, () => b.land?.(b.x, b.z));
     else if (b.back) {
       // Flies home to where it was thrown and strikes everything a second time.
       b.back = false;

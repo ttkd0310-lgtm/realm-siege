@@ -393,7 +393,7 @@ export function refreshHeroSkills(world: World, p: PlayerState): void {
   const g = p.growth, kit = { ranks: g.skills, evolutions: g.evolutions, path: p.heroPath };
   p.hero.skills = Array.from({ length: HERO_SLOTS }, (_, i) => {
     const def = heroSkill(p.faction, i, kit);
-    const ready = readySkill(infuse(def ?? HERO_KITS[p.faction].skills[0].base, g.elements), g.sigils[i]);
+    const ready = readySkill(infuse(def ?? HERO_KITS[p.faction].skills[0].base, g.elements), g.sigils);
     return { ...ready, echo: ready.echo || g.relics.includes('mirror'), closed: !def || g.skills[i] === 0 };
   });
   while (p.hero.skillTimers.length < HERO_SLOTS) p.hero.skillTimers.push(0);

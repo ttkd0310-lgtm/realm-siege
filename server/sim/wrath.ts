@@ -4,6 +4,8 @@ import { outwardOf, tangentOf } from '../../shared/castle-layout.ts';
 import type { Side } from '../../shared/game-constants.ts';
 import { WRATH_BOSS, WRATH_MAX, WRATH_SECONDS, WRATH_TOUGH, WRATHS, wrathReaches, wrathShare } from '../../shared/wrath.ts';
 import { applyStatus, kill } from './damage.ts';
+import { credit } from './deeds.ts';
+import { HERO_SQUAD } from '../../shared/squad-build.ts';
 import { wrathBacklash } from './friendly-fire.ts';
 import { isElite } from './monster-tricks.ts';
 import { ST, type Building, type Entity, type PlayerState } from './sim-types.ts';
@@ -31,6 +33,7 @@ export function castWrath(world: World, p: PlayerState, side: Side): string | nu
   if (!working(world, house)) return `${name} vừa bị phá, đêm nay không dùng được.`;
   if (p.wrath < WRATH_MAX) return `Chưa đủ nộ (${Math.floor(p.wrath)}/${WRATH_MAX}). Quái chết thì nộ đầy thêm.`;
   p.wrath = 0;
+  credit(world, p.id, 'wrath', HERO_SQUAD, p.faction, 0);
   world.wraths.push({ owner: p.id, side, level: house.level, at: world.time, hit: new Set(), slain: 0 });
   world.emit(['u', p.faction, side, p.id]);
   world.emit(['a', `${p.name}: ${spell}!`]);
@@ -51,7 +54,7 @@ export function tickWrath(world: World): void {
       if (e.statusTime[ST.invuln] > 0) continue;
       w.hit.add(e);
       strike(world, e, w.level);
-      if (!e.alive) { w.slain++; p.kills++; }
+      if (!e.alive) { w.slain++; p.kills++; credit(world, w.owner, 'wrath', HERO_SQUAD, p.faction, 1); }
     }
   }
   world.wrathStriking = false;

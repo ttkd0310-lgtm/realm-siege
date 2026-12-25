@@ -38,14 +38,13 @@ export function raiseGains(b: Raisable): Gain[] {
       step('Sát thương', l => Math.round(unit.dmg * TIER_DMG_MULT[l - 1])),
     ];
     if (unit.skill) gains.push(step('Hồi chiêu', l => `${Math.round(unit.skill!.cooldown * TIER_COOLDOWN_MULT[l - 1] * 10) / 10}s`));
-    if (!beast) gains.push({ what: 'Mở', after: next === 2 ? 'chọn nghề miễn phí, thêm 1 ô chiêu' : 'nghề cao cấp (dùng rương), thêm 1 ô chiêu' });
+    if (!beast) gains.push({ what: 'Mở', after: next === 2 ? 'chọn nghề miễn phí, thêm 1 ô chiêu' : 'thêm 1 ô chiêu' });
     return gains;
   }
   switch (b.kind) {
     case 'forge': return [{ what: 'Mở', after: `cấp ${next + 1 > MAX_BUILDING_LEVEL ? MAX_BUILDING_LEVEL : next + 1} cho nhà quân` }, step('Xuyên chặn đòn', l => `${25 * l}%`)].slice(next > 2 ? 1 : 0);
     case 'academy': return [step('Điểm công nghệ mỗi sáng', l => `+${l}`)];
     case 'library': return [step('Lượt đổi thẻ mỗi sáng', l => `+${l}`)];
-    case 'sigil_forge': return [step('Ấn chuyển được mỗi ngày', l => l)];
     case 'infirmary': return [step('Bù lính nhanh hơn', l => `${20 * l}%`)];
     case 'tower': return [step('Sát thương', towerHit)];
     case 'catapult': return [step('Sát thương', l => CATAPULT_STATS.dmg * l)];

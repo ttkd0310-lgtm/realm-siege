@@ -166,7 +166,7 @@ function advanceOnWall(world: World, e: Entity, dt: number, bomber: boolean): bo
   const edge = Math.max(0, spot.halfLength - 0.6);
   const wallT = Math.max(-limit, Math.min(limit, Math.max(spot.t - edge, Math.min(spot.t + edge, t))));
   if (out <= reach && Math.abs(t - wallT) < 1.5) {
-    if (bomber) { damageStructure(world, spot.id, e.dmg, null); explode(world, e); return false; }
+    if (bomber) { damageStructure(world, spot.id, e.dmg, null, e.def.id); explode(world, e); return false; }
     if (attackReady(e)) {
       const [wx, wz] = sidePoint(side, wallT, 0);
       damageStructure(world, spot.id, attackObject(world, e, wx, wz), e);

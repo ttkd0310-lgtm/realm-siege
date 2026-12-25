@@ -350,23 +350,6 @@ export function supportBuilding(kind: BuildingKind, faction: FactionId, level: n
       if (level > 1) banner(fig, 2.5, 0.2, -2.5, 3.6 + level * 0.3, roof);
       break;
     }
-    case 'sigil_forge': {
-      footing(fig, 4.8, 4.8, level);
-      // An open round kiln-temple: a ring of pillars around a floating engraved stone.
-      fig.add(loft([[0.2, 2], [0.45, 2], [0.5, 1.8], [0.7, 1.75]], 12, 0.9), 0x8f8780);
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
-        fig.add(loft([[0.6, 0.26], [0.75, 0.2], [2.7, 0.17], [2.9, 0.28]], 7).translate(Math.sin(a) * 1.55, 0, Math.cos(a) * 1.55), PLASTER);
-      }
-      fig.add(loft([[2.9, 1.95], [3.15, 1.98], [3.2, 1.7], [3.7, 1.05], [3.75, 0.7]], 12), roof);
-      fig.add(loft([[0.6, 0.62], [0.8, 0.7], [1.15, 0.5], [1.3, 0.62]], 8), 0x4a4048);
-      fig.add(loft([[1.55, 0.05], [2, 0.42], [2.5, 0.05]], 6), 0x5fe0d0, STILL, 1.5);
-      fig.add(egg(0.4, 0.3, 0.4, 7, 3).translate(0, 4 + level * 0.12, 0), 0x5fe0d0, STILL, 1.2);
-      fig.add(block(0.9, 0.22, 0.34, 0.25).translate(1.6, 0.75, 1.75), IRON);
-      fig.add(loft([[0.2, 0.3], [0.65, 0.2]], 8).translate(1.6, 0, 1.75), BEAM);
-      if (level > 1) banner(fig, -1.9, 0.2, 1.8, 3.2, 0x2f9c8c);
-      break;
-    }
     case 'infirmary': {
       footing(fig, 3.8, 4.8, level);
       // A canvas tent with a herb cross.

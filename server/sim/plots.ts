@@ -7,9 +7,10 @@ import type { Stance } from '../../shared/protocol.ts';
 import {
   FIRST_PLOT_NIGHT, FOIL_SECONDS, gangSize, PLOT_RADIUS, plotBounty, plotDef, PLOTS, plotSpot, trapCost, workSeconds, type PlotId, type PlotStage, type PlotView,
 } from '../../shared/plots.ts';
-import { isBossNight, waveFor } from '../../shared/wave-table.ts';
+import { extraTrouble, isBossNight, waveFor } from '../../shared/wave-table.ts';
 import { addClimb } from './monster-tricks.ts';
 import { applyStatus, damageBuilding, damageStructure, isAirborne, kill, round1 } from './damage.ts';
+import { during, NO_DEED } from './deeds.ts';
 import { stepToward } from './movement.ts';
 import { logGold } from './night-report.ts';
 import type { Building, Entity, PlayerState } from './sim-types.ts';
@@ -76,6 +77,10 @@ export function layPlots(world: World, again: boolean): void {
 }
 
 function howMany(world: World): number {
+  return usual(world) + extraTrouble(world.night, world.players.length);
+}
+
+function usual(world: World): number {
   const { night } = world;
   if (night < FIRST_PLOT_NIGHT) return 0;
   if (night === FIRST_PLOT_NIGHT || isBossNight(night)) return 1;
@@ -165,13 +170,13 @@ export function pullTrap(world: World, p: PlayerState, side: Side): string | nul
   const plot = plotAt(world, side);
   if (world.phase !== 'night') return 'Đợi đêm xuống, quái tới rồi hãy giật.';
   if (!plot?.trap) return 'Ở đó không còn bẫy.';
-  const def = plotDef(plot.id);
+  const def = plotDef(plot.id), deed = { ...NO_DEED, owner: plot.trap.by, trap: plot.id };
   plot.trap = null;
   world.emit(['a', `${p.name} giật bẫy: ${def.trap.name}!`]);
-  turnLand(world, side, () => {
+  during(world, deed, () => turnLand(world, side, () => {
     // Whoever stands in the middle of it has no luck at all.
     for (const e of plot.crew) if (e.alive && near(e, def.mark, TRAP_REACH)) kill(world, e, null);
-  });
+  }));
   return null;
 }
 
@@ -339,8 +344,8 @@ function bowlOver(world: World, side: Side, wide: number, loss: number): void {
 
 function flood(world: World, side: Side): void {
   const base = side * STRUCTURES_PER_SIDE;
-  damageStructure(world, gateIdOf(side), 1e9, null);
-  for (let i = 0; i < GATE_SLOT; i++) damageStructure(world, base + i, world.structures[base + i].maxHp * FLOOD_WALLS, null);
+  damageStructure(world, gateIdOf(side), 1e9, null, 'plot:flood');
+  for (let i = 0; i < GATE_SLOT; i++) damageStructure(world, base + i, world.structures[base + i].maxHp * FLOOD_WALLS, null, 'plot:flood');
   bowlOver(world, side, FLOOD_WIDE, FLOOD_LOSS);
   sweep(world, side);
   // The water leaves its crabs in the yard.
@@ -361,7 +366,7 @@ function bring(world: World, id: string, count: number, [x, z]: readonly [number
 
 function rockfall(world: World, side: Side): void {
   const base = side * STRUCTURES_PER_SIDE;
-  for (let i = world.night < MASTERS ? 2 : 1, end = GATE_SLOT - i; i < end; i++) damageStructure(world, base + i, 1e9, null);
+  for (let i = world.night < MASTERS ? 2 : 1, end = GATE_SLOT - i; i < end; i++) damageStructure(world, base + i, 1e9, null, 'plot:rockfall');
   bowlOver(world, side, FLOOD_WIDE, FLOOD_LOSS / 2);
   sweep(world, side);
 }

@@ -35,7 +35,8 @@ export type TechPerk =
 
 /** Changes to the rules of the match, most of them simple switches. */
 export type TechRule =
-  | 'mainSigils'     // extra sigil places on a squad's main skill
+  | 'moreSigils'     // sigils more than a squad can usually carry
+  | 'quickRise'      // cards fewer before a squad may take an advanced job
   | 'extraSlot'      // skill slots more (or fewer) than the house level gives
   | 'tempo'          // seconds the main skill gains when another one is cast
   | 'reaction'       // blast share when two jobs strike the same spot

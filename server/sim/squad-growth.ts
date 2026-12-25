@@ -1,19 +1,23 @@
-// How squads grow during a match: experience and cards, schools, chests, advanced
-// jobs and fusions. The rules themselves live in shared/squad-build.ts.
+// How squads and heroes grow during a match: the one table of rewards, schools, higher jobs and
+// fusions. The rules themselves live in shared/squad-build.ts.
 import { findActor } from '../../shared/actor-catalog.ts';
-import { BASE_REROLLS, CARD_CHOICES, CHEST_CARDS, GOLD_CARD, SCHOOL_CHANGE_COST } from '../../shared/game-constants.ts';
+import { BASE_REROLLS, CARD_CHOICES, GOLD_CARD, SCHOOL_CHANGE_COST } from '../../shared/game-constants.ts';
+import { RELIC_CHOICES, relicDef, RELICS } from '../../shared/hero-relics.ts';
 import {
-  cardIsValid, cardsFor, fusionChoices, isBaseJob, jobName, LEGEND_NIGHT, readyBranches, schoolOf, schoolsFor, squadRules, type Card, type SkillSlot, type SquadRef,
+  cardsFor, HERO_SQUAD, heroCards, isBaseJob, jobName, risesFor, fusionChoices, schoolsFor, squadRules, type Reward, type SkillSlot, type SquadRef,
 } from '../../shared/squad-build.ts';
 import { isUnlocked } from '../../shared/tech-catalog.ts';
-import { MAX_SIGILS } from '../../shared/sigil-catalog.ts';
-import { refreshPlayer } from './buildings.ts';
+import { refreshHeroSkills, refreshPlayer } from './buildings.ts';
 import type { Building, PlayerState } from './sim-types.ts';
 import { modOf } from './stat-modifiers.ts';
 import { updatePosts } from './squad-posts.ts';
 import type { World } from './world.ts';
 
 export type Result = string | null;
+/** Chance that a squad with a free skill place is offered a new skill: they are few and exciting. */
+const SKILL_CHANCE = 0.35;
+/** Places on the table for the higher jobs of one squad: both branches side by side. */
+const RISES_SHOWN = 2;
 
 export function squadsOf(world: World, p: PlayerState): SquadRef[] {
   const out: SquadRef[] = [];
@@ -32,79 +36,141 @@ export function gainXp(world: World, amount: number): void {
     while (p.xp >= 1) {
       p.xp -= 1;
       p.cardLevel++;
-      p.pendingCards++;
+      p.cardsDue++;
     }
   }
 }
 
-/** Keeps a fresh offer on the table while the player has levels to spend. */
-export function refreshOffer(world: World, p: PlayerState): void {
-  if (p.pendingCards <= 0) { p.offer = []; return; }
-  const squads = squadsOf(world, p);
-  if (squads.length === 0) { p.offer = []; return; }
-  if (p.offer.length > 0 && p.offer.every(c => cardIsValid(c, squads))) return;
-  p.offer = dealOffer(world, p, squads);
+/** One more reward for everybody, for a foe that deserves it. */
+export function extraReward(world: World, foe: string): void {
+  for (const p of world.players) p.cardsDue++;
+  world.emit(['a', `Hạ được ${foe}! Mỗi người thêm một lượt thưởng.`]);
+}
+/** The master of a lair is slain: everybody chooses an artifact. */
+export function relicReward(world: World): void {
+  for (const p of world.players) p.relicsDue++;
 }
 
-function dealOffer(world: World, p: PlayerState, squads: SquadRef[]): Card[] {
+const same = (a: Reward, b: Reward): boolean => JSON.stringify(a) === JSON.stringify(b);
+const risesOf = (world: World, squads: SquadRef[]): Reward[][] => squads.map(s => risesFor(s, squads, world.night)).filter(r => r.length > 0);
+
+/** Every reward that could lie on the table right now, artifacts aside. */
+function openCards(world: World, p: PlayerState, squads: SquadRef[]): Reward[] {
+  return [...squads.flatMap(cardsFor), ...heroCards(p.growth.sigils, squadRules(p.faction, p.tech)), ...risesOf(world, squads).flat()];
+}
+
+/** Keeps the table laid while the player has choices to make. What lies there stays, so no card changes under a player's hand. */
+export function refreshOffer(world: World, p: PlayerState): void {
+  if (p.cardsDue + p.relicsDue <= 0) { p.offer = []; return; }
+  if (p.offer[0]?.t === 'relic') return;
+  const squads = squadsOf(world, p);
+  if (p.offer.length > 0) {
+    if (p.offer.every(c => c.t === 'gold')) { if (openCards(world, p, squads).length === 0) return; }
+    else {
+      const open = openCards(world, p, squads);
+      if (p.offer.every(c => c.t === 'gold' || open.some(o => same(o, c)))) {
+        // A squad that has just earned its higher job is put on the table at once.
+        const rises = risesOf(world, squads);
+        if (rises.length > 0 && !p.offer.some(c => c.t === 'rise')) { const pick = drawRise(world, p, rises); p.offer.splice(CARD_CHOICES - pick.length, pick.length, ...pick); }
+        return;
+      }
+    }
+  }
+  if (p.relicsDue > 0) {
+    p.offer = dealRelics(world, p);
+    if (p.offer.length > 0) return;
+    p.relicsDue = 0;
+  }
+  p.offer = p.cardsDue > 0 ? dealCards(world, p, squads) : [];
+}
+
+function dealRelics(world: World, p: PlayerState): Reward[] {
+  const pool = RELICS.map(r => r.id).filter(id => !p.growth.relics.includes(id)), out: Reward[] = [];
+  while (out.length < RELIC_CHOICES && pool.length > 0) out.push({ t: 'relic', id: pool.splice(Math.floor(world.rng() * pool.length), 1)[0] });
+  return out;
+}
+
+/** The higher jobs of one squad: the one the player favours, otherwise any. */
+function drawRise(world: World, p: PlayerState, rises: Reward[][]): Reward[] {
+  const of = rises.find(r => (r[0] as { squad: number }).squad === p.pinned) ?? rises[Math.floor(world.rng() * rises.length)], [first, ...others] = of;
+  if (of.length <= RISES_SHOWN) return of;
+  return [first, others[Math.floor(world.rng() * others.length)]];
+}
+
+function dealCards(world: World, p: PlayerState, squads: SquadRef[]): Reward[] {
   const pools = new Map(squads.map(s => [s.id, cardsFor(s)] as const));
-  const offer: Card[] = [];
+  pools.set(HERO_SQUAD, heroCards(p.growth.sigils, squadRules(p.faction, p.tech)));
+  const rises = risesOf(world, squads), offer: Reward[] = rises.length > 0 ? drawRise(world, p, rises) : [];
   const take = (id: number): boolean => {
     const pool = pools.get(id);
     if (!pool || pool.length === 0) return false;
-    // New skills are few and exciting, so they turn up more often than their share of the pool.
     const skills = pool.filter(c => c.t === 'skill');
-    const from = skills.length > 0 && world.rng() < 0.35 ? skills : pool;
+    const from = skills.length > 0 && world.rng() < SKILL_CHANCE ? skills : pool;
     const card = from[Math.floor(world.rng() * from.length)];
     pool.splice(pool.indexOf(card), 1);
     offer.push(card);
     return true;
   };
-  // A squad still looking for the mark that opens its advanced job always finds one on the table: it is the card with the clearest goal.
-  const seekers = squads.filter(s => s.build.tier === 1 && (p.pinned < 0 || s.id === p.pinned)).map(s => {
-    const keys = schoolOf(s.unit.id)?.advanced.map(a => a.catalyst as string) ?? [], main = s.build.slots[0].sigils;
-    return main.some(x => keys.includes(x)) ? [] : (pools.get(s.id) ?? []).filter(c => c.t === 'sigil' && c.slot === 0 && keys.includes(c.sigil));
-  }).filter(cards => cards.length > 0);
-  if (seekers.length > 0) {
-    const cards = seekers[Math.floor(world.rng() * seekers.length)], card = cards[Math.floor(world.rng() * cards.length)];
-    const pool = pools.get((card as { squad: number }).squad)!;
-    pool.splice(pool.indexOf(card), 1);
-    offer.push(card);
-  }
-  if (p.pinned >= 0) { while (offer.length < 2 && take(p.pinned)); }
+  for (let n = 0; n < 2 && p.pinned >= 0 && offer.length < CARD_CHOICES; n++) if (!take(p.pinned)) break;
   while (offer.length < CARD_CHOICES) {
-    const open = squads.filter(s => (pools.get(s.id)?.length ?? 0) > 0);
+    const open = [...pools].filter(([, pool]) => pool.length > 0);
     if (open.length === 0) break;
-    take(open[Math.floor(world.rng() * open.length)].id);
+    take(open[Math.floor(world.rng() * open.length)][0]);
   }
   while (offer.length < CARD_CHOICES) offer.push({ t: 'gold', amount: GOLD_CARD + offer.length * 20 });
   return offer;
 }
 
-export function takeCard(world: World, p: PlayerState, index: number): Result {
+export function takeReward(world: World, p: PlayerState, index: number): Result {
   refreshOffer(world, p);
   const card = p.offer[index];
-  if (!card) return 'Chưa có thẻ để chọn.';
-  if (card.t === 'gold') {
-    p.gold += card.amount;
-  } else {
-    const b = ownSquad(world, p, card.squad);
-    if (!b?.build) return 'Đội này không còn nữa.';
-    if (card.t === 'sigil') b.build.slots[card.slot].sigils.push(card.sigil);
-    else b.build.slots.push({ source: card.source, sigils: [] });
-    refreshPlayer(world, p);
-  }
-  p.pendingCards--;
+  if (!card) return 'Chưa có phần thưởng để chọn.';
+  const problem = apply(world, p, card);
+  if (problem) return problem;
+  if (card.t === 'relic') p.relicsDue--; else p.cardsDue--;
   p.offer = [];
   refreshOffer(world, p);
   return null;
 }
 
+function apply(world: World, p: PlayerState, card: Reward): Result {
+  const remember = (squad: number, ref: string): void => { p.taken.set(`${squad}:${ref}`, world.night); };
+  switch (card.t) {
+    case 'gold': p.gold += card.amount; return null;
+    case 'relic':
+      p.growth.relics.push(card.id);
+      remember(HERO_SQUAD, card.id);
+      refreshPlayer(world, p);
+      world.emit(['a', `${p.name} nhận cổ vật: ${relicDef(card.id).name}!`]);
+      return null;
+    case 'rise': {
+      const problem = rise(world, p, card);
+      if (!problem) remember(card.squad, 'rise');
+      return problem;
+    }
+    default:
+  }
+  if (card.squad === HERO_SQUAD) {
+    if (card.t !== 'sigil' || card.sigil === 'own') return 'Tướng không dùng được thẻ này.';
+    p.growth.sigils.push(card.sigil);
+    refreshHeroSkills(world, p);
+  } else {
+    const b = ownSquad(world, p, card.squad);
+    if (!b?.build) return 'Đội này không còn nữa.';
+    if (card.t === 'sigil') b.build.sigils.push(card.sigil);
+    else b.build.slots.push({ source: card.source });
+    refreshPlayer(world, p);
+  }
+  remember(card.squad, card.t === 'sigil' ? card.sigil : card.source);
+  return null;
+}
+
 export function rerollCards(world: World, p: PlayerState): Result {
   if (p.offer.length === 0) return 'Chưa có thẻ để đổi.';
-  if (p.rerolls <= 0) return 'Hết lượt đổi thẻ trong đêm nay.';
+  if (p.offer[0].t === 'relic') return 'Cổ vật không đổi được.';
+  if (p.rerolls <= 0) return 'Hết lượt đổi thẻ hôm nay.';
   p.rerolls--;
-  p.offer = dealOffer(world, p, squadsOf(world, p));
+  p.offer = dealCards(world, p, squadsOf(world, p));
   return null;
 }
 
@@ -113,7 +179,6 @@ export function morningRerolls(world: World, p: PlayerState): void {
   let extra = 0;
   for (const b of world.buildings) if (b.alive && b.owner === p.id && b.kind === 'library') extra += b.level;
   p.rerolls = BASE_REROLLS + extra;
-  p.sigilMoves = world.buildings.reduce((n, b) => n + (b.alive && b.owner === p.id && b.kind === 'sigil_forge' ? b.level : 0), 0);
 }
 
 export function chooseSchool(world: World, p: PlayerState, id: number, unitId: string): Result {
@@ -149,79 +214,33 @@ function remakeSquad(world: World, p: PlayerState, b: Building): void {
   updatePosts(world);
 }
 
-/** At the sigil forge a sigil can change squads; signature sigils stay with their school. */
-export function moveSigil(world: World, p: PlayerState, c: { from: number; slot: number; index: number; to: number; toSlot: number }): Result {
-  if (world.phase === 'night') return 'Lò ấn chỉ làm việc ban ngày.';
-  if (p.sigilMoves <= 0) return 'Hôm nay Lò ấn đã dùng hết lượt.';
-  const a = ownSquad(world, p, c.from)?.build?.slots[c.slot], b = ownSquad(world, p, c.to)?.build?.slots[c.toSlot];
-  const sigil = a?.sigils[c.index];
-  if (!a || !b || a === b || !sigil) return 'Chọn một ấn và một chiêu khác để chuyển tới.';
-  if (sigil === 'own') return 'Ấn riêng của nghề không chuyển được.';
-  const room = c.toSlot === 0 ? squadRules(p.faction, p.tech).mainSigils : MAX_SIGILS;
-  if (b.sigils.length >= room || b.sigils.includes(sigil)) return 'Chiêu kia đã đủ ấn hoặc đã có ấn này.';
-  a.sigils.splice(c.index, 1);
-  b.sigils.push(sigil);
-  p.sigilMoves--;
-  p.offer = [];
-  refreshPlayer(world, p);
-  refreshOffer(world, p);
-  return null;
-}
-
-export type ChestUse = 'cards' | 'branch0' | 'branch1' | 'pure' | 'fuse';
-
-export function openChest(world: World, p: PlayerState, id: number, use: ChestUse, partnerId: number): Result {
-  if (p.chests <= 0) return 'Bạn chưa có rương lên nghề.';
-  if (use === 'cards') {
-    p.chests--;
-    p.pendingCards += CHEST_CARDS;
-    refreshOffer(world, p);
-    return null;
-  }
-  const b = ownSquad(world, p, id);
-  if (!b?.unit || !b.build) return 'Không phải đội quân của bạn.';
-  const squads = squadsOf(world, p);
-  const me = squads.find(s => s.id === id)!;
+/** Gives a squad the higher job it has earned. */
+function rise(world: World, p: PlayerState, card: Reward & { t: 'rise' }): Result {
+  const squads = squadsOf(world, p), me = squads.find(s => s.id === card.squad), b = ownSquad(world, p, card.squad);
+  if (!b?.unit || !b.build || !me) return 'Đội này không còn nữa.';
+  if (!risesFor(me, squads, world.night).some(r => same(r, card))) return 'Đội chưa đủ điều kiện lên nghề này.';
   const main = b.build.slots[0];
-  if (use === 'branch0' || use === 'branch1') {
-    const branch = use === 'branch0' ? 0 : 1;
-    if (!readyBranches(me).includes(branch)) return 'Đội chưa đủ công thức cho nghề này.';
-    main.evo = branch;
+  if (card.use === 'branch0' || card.use === 'branch1') {
+    main.evo = card.use === 'branch0' ? 0 : 1;
     b.build.tier = 2;
-  } else {
-    if (world.night < LEGEND_NIGHT) return `Nghề huyền thoại mở từ đêm ${LEGEND_NIGHT}.`;
-    if (use === 'pure') {
-      if (b.build.tier !== 2 || typeof main.evo !== 'number') return 'Cần nghề cao cấp trước khi đi thuần.';
-      b.build.slots.push({ source: b.unit.id, sigils: [...main.sigils], evo: main.evo === 0 ? 1 : 0 });
-    } else {
-      const partner = ownSquad(world, p, partnerId);
-      const choice = fusionChoices(me, squads).find(c => c.partner === partnerId);
-      if (!partner?.build || !choice) return 'Hai đội này không dung hợp được với nhau.';
-      const kept: SkillSlot[] = [main, ...[...b.build.slots.slice(1), ...partner.build.slots]
-        .sort((x, y) => y.sigils.length - x.sigils.length).slice(0, 2)];
-      b.build.slots = [...kept, { source: b.unit.id, sigils: [], evo: choice.fusion.id }];
-      b.build.fusion = choice.fusion.id;
-      b.spent += partner.spent;
-      partner.alive = false;
-      for (const m of partner.members) { m.alive = false; m.home = null; }
-      partner.members.length = 0;
-      if (p.pinned === partner.id) p.pinned = b.id;
-    }
+  } else if (card.use === 'pure') {
+    b.build.slots.push({ source: b.unit.id, evo: main.evo === 0 ? 1 : 0 });
     b.build.tier = 3;
+  } else {
+    const partner = ownSquad(world, p, card.partner)!, choice = fusionChoices(me, squads).find(c => c.partner === card.partner)!;
+    const kept: SkillSlot[] = [main, ...[...b.build.slots.slice(1), ...partner.build!.slots].filter(s => s.source !== main.source).slice(0, 2)];
+    b.build.slots = [...kept, { source: b.unit.id, evo: choice.fusion.id }];
+    b.build.sigils = [...new Set([...b.build.sigils, ...partner.build!.sigils])].slice(0, me.rules.sigilRoom);
+    b.build.fusion = choice.fusion.id;
+    b.build.tier = 3;
+    b.spent += partner.spent;
+    partner.alive = false;
+    for (const m of partner.members) { m.alive = false; m.home = null; }
+    partner.members.length = 0;
+    if (p.pinned === partner.id) p.pinned = b.id;
   }
-  p.chests--;
-  p.offer = [];
   remakeSquad(world, p, b);
-  refreshOffer(world, p);
   world.emit(['s', 'resurrect', b.x, b.z, 6]);
   world.emit(['a', `${p.name}: ${jobName(b.unit, b.build)} ra đời!`]);
   return null;
-}
-
-/** One chest a night for everyone, from the first elite or boss that falls. */
-export function dropChest(world: World, bonus = false): void {
-  if (world.night < 3 || (world.chestDropped && !bonus)) return;
-  if (!bonus) world.chestDropped = true;
-  for (const p of world.players) p.chests++;
-  world.emit(['a', 'Rương lên nghề! Mọi người nhận được một rương.']);
 }

@@ -11,13 +11,13 @@ import { buildingName } from './ui-context.ts';
 
 /** What each branch is for; every faction keeps the same order. */
 export const BRANCH_USES: ReadonlyArray<{ name: string; use: string }> = [
-  { name: 'Đội quân', use: 'Nghề mới, ấn mới cho lính' }, { name: 'Công trình', use: 'Nhà hỗ trợ và tháp mạnh hơn' },
+  { name: 'Đội quân', use: 'Nghề mới, thẻ mới cho lính' }, { name: 'Công trình', use: 'Nhà hỗ trợ và tháp mạnh hơn' },
   { name: 'Tường thành', use: 'Giữ tường, quân trên tường' }, { name: 'Thánh thú', use: 'Thú lớn đánh cùng bạn' },
 ];
 
 /** The new things a node brings, each explained, for those who meet the names for the first time. */
 export const techGives = (node: TechNode): Array<{ name: string; what: string }> => [
-  ...node.sigils.map(id => ({ name: `Ấn ${sigilDef(id).name}`, what: `${sigilDef(id).gain}. Đổi lại: ${sigilDef(id).loss.toLowerCase()}` })),
+  ...node.sigils.map(id => ({ name: `Thẻ ${sigilDef(id).name}`, what: `${sigilDef(id).gain}. Đổi lại: ${sigilDef(id).loss.toLowerCase()}` })),
   ...node.unlocks.flatMap(id => { const a = findActor(id); return a ? [{ name: a.name, what: a.skill ? `${a.skill.name}: ${a.skill.desc}` : a.desc }] : []; }),
 ];
 
@@ -45,7 +45,7 @@ export function techUse(node: TechNode, mine: BuildingView[], night: number, lea
     return helps(fits, `Cần có đội ${[...classes].map(c => CLASS_WORDS[c] ?? '').filter(Boolean).join(' hoặc ')} để theo nghề này.`);
   }
   if (node.unlocks.length > 0) return { ready: true, text: 'Học xong thì dựng được ở mục Công trình.' };
-  if (node.sigils.length > 0) return helps(squads, 'Cần có ít nhất một đội quân để gắn ấn.');
+  if (node.sigils.length > 0) return helps(squads, 'Cần có ít nhất một đội quân để nhận thẻ.');
   // The first modifier is what the node is for; a doctrine's price comes after it.
   const gain = node.mods[0], stat = gain?.stat;
   if (!stat) return helps(squads, 'Cần có ít nhất một đội quân.');
@@ -55,7 +55,7 @@ export function techUse(node: TechNode, mine: BuildingView[], night: number, lea
   if (stat === 'interest') return { ready: true, text: 'Tính từ sáng mai, trên số vàng bạn chưa tiêu.' };
   if (stat === 'tempo') return helps(squads.filter(b => b.build!.slots.length > 1), 'Cần có đội biết từ 2 chiêu: nâng nhà lên cấp 2 rồi chọn thẻ "Chiêu mới".');
   if (stat === 'reaction') return helps(new Set(squads.map(b => b.unit)).size > 1 ? squads : [], 'Cần có ít nhất hai đội khác nghề.');
-  if (stat === 'evoTwice') return helps(squads.filter(b => b.build!.slots.some(s => s.evo !== undefined)), 'Cần có đội đã lên nghề cao cấp bằng rương.');
+  if (stat === 'evoTwice') return helps(squads.filter(b => b.build!.slots.some(s => s.evo !== undefined)), 'Cần có đội đã lên nghề cao cấp.');
   if (stat === 'freeSchool') return helps(squads.filter(b => !isBaseJob(unit(b)!)), 'Cần có đội đã chọn nghề.');
   if (stat === 'healPower') {
     return helps(mine.filter(b => b.kind === 'holy_chapel' || (b.build ? b.build.slots.map(slotSkill) : [unit(b)?.skill]).some(s => s?.ops.some(op => op.op === 'heal' || (op.op === 'zone' && (op.heal ?? 0) > 0)))), 'Cần có đội hoặc nhà biết hồi máu.');

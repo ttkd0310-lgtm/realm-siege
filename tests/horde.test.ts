@@ -105,21 +105,24 @@ test('coffins spill skeletons that pay no gold', () => {
   assert.equal(p.gold, gold);
 });
 
-test('elites: one death refused, two halves left, and one chest a night', () => {
+test('elites: one death refused, two halves left, and a reward only for a boss', () => {
   const m = field();
   const src = put(m, 'm_ogre', 100, 100);
   const e = put(m, 'm_boneknight', 0, -60);
   makeElite(m.world, e, ['undying', 'splitting']);
+  m.world.xpPerValue = 0;
   dealDamage(m.world, e, 1e6, 'phys', src);
   assert.ok(e.alive && e.hp === Math.round(e.maxHp * 0.5));
   dealDamage(m.world, e, 1e6, 'phys', src);
   assert.ok(!e.alive);
   assert.equal(m.world.entities.filter(o => o.alive && o.def.id === 'm_boneknight').length, 2);
-  assert.equal(m.world.players[0].chests, 1);
+  const p = m.world.players[0], due = p.cardsDue;
   const second = put(m, 'm_boneknight', 0, -60);
   makeElite(m.world, second, ['plated']);
   kill(m.world, second, null);
-  assert.equal(m.world.players[0].chests, 1);
+  assert.equal(p.cardsDue, due, 'an elite is only worth its experience');
+  kill(m.world, put(m, 'm_lichking', 0, -60), null);
+  assert.equal(p.cardsDue, due + 1);
 });
 
 test('bosses go through three phases; the lich cannot be hurt while a jar stands', () => {

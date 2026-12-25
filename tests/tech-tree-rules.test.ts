@@ -5,7 +5,7 @@ import { FACTION_IDS, type FactionId } from '../shared/actor-types.ts';
 import { findActor, squadKindsOf } from '../shared/actor-catalog.ts';
 import { supportDef, type BuildingKind } from '../shared/building-catalog.ts';
 import { STRUCTURE_SPOTS } from '../shared/castle-layout.ts';
-import { baseJobsOf, isBaseJob } from '../shared/squad-build.ts';
+import { baseJobsOf, isBaseJob, squadRules } from '../shared/squad-build.ts';
 import { DOCTRINE_TIER, TECH_NODES, unlockNodeOf, type TechStat } from '../shared/tech-catalog.ts';
 import { damageStructure, dealDamage, kill } from '../server/sim/damage.ts';
 import { Match } from '../server/sim/match.ts';
@@ -95,18 +95,14 @@ test('a doctrine that lowers a cap waits until there is room', () => {
   assert.ok(!p.tech.has('ivory_1_5'));
 });
 
-test('the sigil forge moves a sigil between squads, by day and only so often', () => {
+test('two nodes make room for a fourth sigil and shorten the way to an advanced job', () => {
   const m = solo('ivory');
-  learn(m, 'sigil_forge');
-  assert.equal(m.command(0, { t: 'build', kind: 'sigil_forge', x: 14, z: 14, rot: 0 }), null);
-  const a = squad(m, 'ivory_apprentice', -14), b = squad(m, 'ivory_apprentice', -8);
-  a.build!.slots[0].sigils.push('wide', 'focus');
-  const move = () => m.command(0, { t: 'sigil', from: a.id, slot: 0, index: 0, to: b.id, toSlot: 0 });
-  assert.notEqual(move(), null, 'moves are handed out in the morning');
-  m.world.players[0].sigilMoves = 1;
-  assert.equal(move(), null);
-  assert.deepEqual([a.build!.slots[0].sigils, b.build!.slots[0].sigils], [['focus'], ['wide']]);
-  assert.notEqual(move(), null);
+  const rules = () => squadRules('ivory', m.world.players[0].tech);
+  assert.deepEqual([rules().sigilRoom, rules().riseCards], [3, 3]);
+  learn(m, 'quickRise');
+  assert.equal(rules().riseCards, 2);
+  learn(m, 'moreSigils');
+  assert.equal(rules().sigilRoom, 4);
 });
 
 test('rules that act in a fight', () => {
@@ -148,7 +144,7 @@ test('rules that act in a fight', () => {
   m = solo('ivory');
   for (const id of ['ivory_0_0', 'ivory_0_1', 'ivory_0_2b']) assert.equal(m.command(0, { t: 'tech', node: id }), null);
   b = squad(m, 'ivory_apprentice', -14);
-  b.build!.slots.push({ source: 'ivory_fire', sigils: [] });
+  b.build!.slots.push({ source: 'ivory_fire' });
   m.command(0, { t: 'tech', node: 'ivory_1_0' });
   const mage = b.members[0];
   mage.skillTimers = [10, 0];

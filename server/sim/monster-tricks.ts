@@ -4,6 +4,7 @@ import { isInsideCastle, outwardOf, sideFacing, sidePoint, structureAt, tangentO
 import { findActor } from '../../shared/actor-catalog.ts';
 import { ELITE_HP, type EliteTrait } from '../../shared/wave-table.ts';
 import { applyStatus, damageStructure, dealDamage, round1 } from './damage.ts';
+import { notePrep } from './deeds.ts';
 import { ST, type Climb, type Entity } from './sim-types.ts';
 import { feedDrakes, spillGold } from './strike-beasts.ts';
 import { drumsAwait, scald } from './strike-forces.ts';
@@ -38,9 +39,9 @@ export function makeElite(world: World, e: Entity, traits: EliteTrait[], extraHp
 export function tickAuras(world: World, e: Entity): void {
   const aura = e.def.aura;
   if (aura) {
-    const enemies = aura.to === 'enemies';
+    const enemies = aura.to === 'enemies', hushed = enemies && aura.status === 'silence' && world.preps.has('hushers');
     world.hash.forEachNear(e.x, e.z, aura.radius, o => {
-      if (enemies && aura.status === 'silence' && world.preps.has('hushers')) return;
+      if (hushed) { if (o.team !== e.team) notePrep(world, 'hushers', 1, e); return; }
       if ((o.team !== e.team) === enemies && o !== e) applyStatus(o, aura.status, aura.seconds, aura.power, e);
     });
   }
@@ -206,7 +207,7 @@ function spillAcid(world: World, e: Entity, amount: number): void {
   const nearWall = Math.abs(outwardOf(side, x, z)) < ACID_RADIUS;
   for (let i = 1; i <= ACID_PULSES; i++) {
     world.later(i, () => {
-      if (nearWall) damageStructure(world, structureAt(side, tangentOf(side, x, z)).id, (amount * world.monsterDmg) / ACID_PULSES, null);
+      if (nearWall) damageStructure(world, structureAt(side, tangentOf(side, x, z)).id, (amount * world.monsterDmg) / ACID_PULSES, null, e.def.id);
       world.hash.forEachNear(x, z, ACID_RADIUS, o => { if (o.team === 0 && !o.onWall) dealDamage(world, o, amount / 20, 'magic', null, { ignoreBlock: true }); });
     });
   }

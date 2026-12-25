@@ -96,7 +96,7 @@ function hit(world: World, e: Entity, m: Mark, b: Blow, seen?: Set<Entity>): num
     dealDamage(world, o, e.dmg * b.amount, b.dtype ?? 'phys', e);
   }
   if (b.masonry) {
-    for (const s of STRUCTURE_SPOTS) if (inMark(m, s.x, s.z)) damageStructure(world, s.id, world.structures[s.id].maxHp * b.masonry, null);
+    for (const s of STRUCTURE_SPOTS) if (inMark(m, s.x, s.z)) damageStructure(world, s.id, world.structures[s.id].maxHp * b.masonry, null, e.def.id);
   }
   const [x, z] = m.shape === 1 || m.shape === 2 ? [(m.x + m.x2) / 2, (m.z + m.z2) / 2] : [m.x, m.z];
   world.emit(['s', b.fx, round1(x), round1(z), b.size]);
@@ -229,7 +229,7 @@ const diveBomb: Move = (world, e, st) => {
     hitPassing(world, e, seen, 5, { amount: 0.8, dtype: 'magic', status: 'stun', seconds: 1.2 });
     if (!there) return false;
     st.brace = 0;
-    for (const s of STRUCTURE_SPOTS) if (s.side === side) damageStructure(world, s.id, world.structures[s.id].maxHp * 0.12, null);
+    for (const s of STRUCTURE_SPOTS) if (s.side === side) damageStructure(world, s.id, world.structures[s.id].maxHp * 0.12, null, e.def.id);
     return true;
   };
   return ORBIT_SECONDS + 14;
@@ -419,7 +419,7 @@ const ramWall: Move = (world, e, st) => {
       if (!there) return false;
       const spot = STRUCTURE_SPOTS.filter(s => s.side === side).sort((a, b) => Math.abs(a.t - t) - Math.abs(b.t - t))[0];
       const stood = !world.isBreached(spot.id);
-      damageStructure(world, spot.id, world.structures[spot.id].maxHp * 0.35, null);
+      damageStructure(world, spot.id, world.structures[spot.id].maxHp * 0.35, null, e.def.id);
       world.emit(['s', 'groundSlam', round1(x2), round1(z2), 6]);
       if (stood) tire(world, e, st, 4);
       return true;

@@ -96,15 +96,16 @@ export class ForecastPanel {
     const bosses = f.bosses.map(id => `<div class="boss" data-act="open" data-arg="boss:${id}">${unitPic(id)}<div><small>Trùm · xem cách đánh</small><b>${esc(findActor(id)?.name ?? '')}</b></div></div>`).join('');
     const strike = f.strikes.find(s => `strike:${s.id}` === this.opened), kind = kinds.find(r => r.def.id === this.opened);
     const boss = f.bosses.find(id => `boss:${id}` === this.opened), plot = view.plots.find(p => `plot:${p.side}` === this.opened);
+    // The plots come first: they can only be stopped by day, and a low window shows no more than the top of this panel.
     setHtml(this.root, `${head}
+      ${view.plots.length > 0 ? `<h4>Âm mưu ngoài thành</h4>${view.plots.map(p => this.plotRow(p)).join('')}` : ''}
       ${view.phase === 'day' && !this.ctx.state.me?.visit.site && this.ctx.state.me?.visit.plot === null && (!f.scouted || f.hidden) ? `<button class="explore" data-act="expedition">${icon('hero')}${this.ctx.state.me?.visit.destination ? 'Tướng đang đi dò' : 'Tướng đi dò miễn phí'}</button>` : ''}
       ${!f.scouted ? `<div class="unknown">Chưa rõ hướng tấn công.</div>${this.scoutButton(view, 'horde', 'Dò bầy quái')}` : ''}
       ${this.hiddenRow(view)}
       ${f.strikes.length > 0 ? `<h4>Mũi đánh</h4>${f.strikes.map(s => this.strikeRow(view, s)).join('')}` : ''}
       ${bosses}
-      ${view.plots.length > 0 ? `<h4>Âm mưu ngoài thành</h4>${view.plots.map(p => this.plotRow(p)).join('')}` : ''}
       ${event ? `<div class="night-event" data-icon="event-${event.id}"><b>${esc(event.name)}</b> ${esc(event.desc)}<div class="dim">${esc(event.advice)}</div></div>` : ''}
-      ${f.elites > 0 ? `<div class="elites">${icon('chest')}${f.elites} tinh anh, hạ được thì có rương</div>` : ''}
+      ${f.elites > 0 ? `<div class="elites">${icon('skull')}${f.elites} tinh anh, mỗi con một kiểu khó chịu</div>` : ''}
       <h4>Bầy quái ${hordes.slice(0, night >= 3 ? 2 : 1).map(id => `<span style="color:${hex(HORDES[id].color)}">${esc(HORDES[id].name)}</span>`).join(' và ')}</h4>
       ${f.scouted ? kinds.map(r => this.kindRow(r)).join('') : ''}
       <div class="dim">Thời đại ${esc(age.name)}${next ? `, sáng mai lên ${esc(next.name)}` : ''}</div>
@@ -127,7 +128,7 @@ export class ForecastPanel {
     const ready = p.trap || p.ambush >= 0 || p.stage === 'foiled' || p.stage === 'broken';
     const word = p.stage !== 'trace' ? plotWord(p) : p.trap && p.ambush >= 0 ? 'đã có bẫy và mai phục' : p.trap ? 'đã đặt bẫy' : p.ambush >= 0 ? 'có đội mai phục' : p.id ? 'chưa ai chặn' : 'chưa rõ là gì';
     return `<div class="kind strike ${this.opened === `plot:${p.side}` ? 'on' : ''}" style="--harm:#ffb74a"><div class="kind-row" data-act="open" data-arg="plot:${p.side}">${plotIcon(p)}
-      <span>${esc(plotName(p))}<small>${esc(word)}</small><small class="dim">Mặt ${SIDE_NAMES[p.side]}</small></span>${sign(ready)}</div></div>`;
+      <span>${esc(plotName(p))}<small>${esc(word)}, mặt ${SIDE_NAMES[p.side]}</small></span>${sign(ready)}</div></div>`;
   }
 
   private plotCard(view: MatchView, p: PlotView): string {

@@ -55,6 +55,35 @@ Mỗi tướng được ghé một nơi mỗi ngày và phải đổi nơi so v�
 
 **Tin miễn phí cho cả đội** đến ngay khi tướng hoàn tất chuyến đi. Mỗi chuyến cho biết hướng đánh, loại quái, tinh anh và thêm một mũi đánh chưa rõ nếu còn. Bạn bè có thể đi cùng lúc để dò nhiều mũi. Nút dùng vàng vẫn hoạt động nếu cần tin ngay. Đêm đầu và đêm đánh lại đã biết sẵn tin.
 
+### Chơi đông người trong bản 31
+
+Càng đông, thành càng bị kéo giãn ra, nên phải chia nhau giữ từng mặt. Chơi một mình thì không đổi.
+
+| | 1 người | 2 người | 3 người | 4 người |
+|---|---|---|---|---|
+| Mặt bị đánh thêm, từ đêm 2 (tối đa 4 mặt) | 0 | 1 | 1 | 1, từ đêm 5 là 2 |
+| Mũi đánh và âm mưu thêm, từ đêm 6 | 0 | 1 mỗi loại | 1 mỗi loại | 1 mỗi loại |
+| Tinh anh thêm mỗi đêm, từ đêm 3 | 0 | 1 | 2 | 3 |
+| Quái và trùm đánh đau hơn | 0 | 7% | 14% | 21% |
+| Máu trùm | 1 lần | 1,7 lần | 2,3 lần | 2,8 lần |
+
+### Phần thưởng và bảng tổng kết trong bản 30
+
+Mọi phần thưởng nằm chung một chỗ: nút **Thưởng** (phím **C**). Không còn rương, Lò ấn hay khắc ấn riêng cho tướng.
+
+- Mỗi đêm được khoảng 2 lượt. Hạ trùm hoặc con mồi của đêm săn thì cả đội thêm 1 lượt.
+- Mỗi lượt chọn **1 trong 4 thẻ**. Hạ chúa hang thì lượt kế là **1 trong 3 cổ vật** cho tướng.
+
+| Thẻ | Tác dụng |
+| --- | --- |
+| Đổi chiêu | Đổi **mọi** chiêu của một đội (hoặc của tướng), luôn có được và có mất. Mỗi đội mang tối đa 3 thẻ. |
+| Chiêu mới | Đội học thêm một chiêu của nghề khác. |
+| Lên nghề | Tự lên bàn khi đội đã có nghề và đã nhận 3 thẻ. Hai hướng nằm cạnh nhau, chỉ chọn được một. Từ đêm 8 có nghề huyền thoại; dung hợp thì mất hẳn đội còn lại. |
+
+Nhà sập hẳn thì đội mất, nhưng số thẻ đội đã nhận được trả lại thành lượt thưởng để chọn cho đội khác.
+
+Sáng ra, bảng tổng kết cho biết đội nào gánh, tường vỡ vì con gì, âm mưu bị chặn ra sao và từng thứ bạn chọn đã làm được gì. Số là số đo thật trong đêm, đã trừ phần thiệt của thẻ, nên có thể âm: thẻ đó đang hại đội. Thua đêm cũng có bảng này.
+
 ### Âm mưu ngoài thành và trùm trong bản 29
 
 Bình thường đất ngoài thành không giúp ai. Từ đêm 2, vài toán quái thợ biết lợi dụng nó. Mỗi đêm có 0 đến 2 âm mưu, rút từ 8 kiểu và không lặp lại kiểu của đêm trước. Đêm có trùm chỉ có một.

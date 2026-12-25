@@ -17,12 +17,11 @@ export const daySeconds = (difficulty: number, night: number): number =>
 /** Enough for one squad, one support house and a little over. */
 export const START_GOLD = 300;
 
-/** Card levels every player gains from one night's horde, first night first. Few enough that each one is a choice, not a chore. */
-export const CARDS_PER_NIGHT = [2, 3, 3, 4, 4, 4, 4, 4, 4, 3];
+/** Rewards every player earns from one night's horde, first night first; a boss or a great prey brings one more. Few enough that each one is a choice, not a chore. */
+export const REWARDS_PER_NIGHT = [2, 2, 2, 2, 2, 2, 2, 2, 2, 2];
 export const CARD_CHOICES = 4;
 /** Offered when no squad can use another card. */
 export const GOLD_CARD = 60;
-export const CHEST_CARDS = 2;
 export const BASE_REROLLS = 1;
 /** The first school is free; moving to another one is not. */
 export const SCHOOL_CHANGE_COST = 150;

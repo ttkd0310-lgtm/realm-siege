@@ -36,7 +36,7 @@ test('what a node opens and closes matches the tree', () => {
 test('a combo of two skills is only promised to a squad that knows two', () => {
   const node = TECH_NODES.find(n => n.mods.some(m => m.stat === 'tempo'))!, unit = baseJobsOf(node.faction)[0].id, b = house('squad', unit);
   assert.equal(techUse(node, [b], 1).ready, false);
-  b.build!.slots.push({ source: unit, sigils: [] });
+  b.build!.slots.push({ source: unit });
   assert.equal(techUse(node, [b], 1).ready, true);
 });
 

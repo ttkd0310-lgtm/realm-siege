@@ -18,7 +18,7 @@ export const pips = (level: number, max: number): string =>
   `<span class="pips">${Array.from({ length: max }, (_, i) => `<i class="${i < level ? 'full' : ''}"></i>`).join('')}</span>`;
 
 const STAT_ICONS: Partial<Record<TechStat, string>> = {
-  mainSigils: 'sigil-own', extraSlot: 'card', tempo: 'sigil-quick', reaction: 'fireExplosion', evoTwice: 'sigil-double', freeSchool: 'book',
+  moreSigils: 'sigil-own', quickRise: 'upgrade', extraSlot: 'card', tempo: 'sigil-quick', reaction: 'fireExplosion', evoTwice: 'sigil-double', freeSchool: 'book',
   nightMove: 'move', salvage: 'sell', influence: 'sigil-wide', influenceStack: 'keep', towerBurst: 'fireExplosion', ballista: 'arrowRain',
   catapultFire: 'fireImpact', wallBlast: 'wallCrater', wallReflect: 'shield', moat: 'healRain', moatDmg: 'poisonCloud', bulwark: 'wall', eggEarly: 'egg',
   beastWide: 'sigil-wide', beastEcho: 'sigil-echo', beastRebirth: 'resurrect', soleBeast: 'hero', rally: 'warCry', rage: 'fireImpact', sortieDmg: 'sortie',

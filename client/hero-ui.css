@@ -74,13 +74,6 @@
 .hero-skill { position: relative; min-height: 70px; margin-bottom: 8px; padding: 9px 12px 9px 76px; border: 2.5px solid var(--ink); border-radius: 11px; background: var(--bg-deep); font-size: 13px; }
 .hero-skill .big { position: absolute; left: 14px; top: 11px; width: 48px; height: 48px; }
 .hero-skill.closed { opacity: .6; }
-.hero-sigils { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 5px; }
-.hero-sigil { width: 28px; height: 28px; }
-.hero-sigil .ico { width: 28px; height: 28px; display: block; }
-.hero-sigil.empty { border: 2px dashed #7b6d92; border-radius: 8px; }
-.hero-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; margin-top: 8px; }
-.hero-choices button { position: relative; display: flex; flex-direction: column; gap: 1px; padding-left: 46px; text-align: left; font-size: 12px; font-weight: 500; }
-.hero-choices .ico { position: absolute; left: 9px; top: 9px; width: 28px; height: 28px; }
 
 /* What to do next, in the left column. */
 #advice { padding: 7px 9px 8px; border-color: var(--gold); }
@@ -106,21 +99,44 @@
 #hurt-edge { opacity: 0; box-shadow: inset 0 0 58px 6px rgba(214, 30, 30, .75); }
 #hurt-edge.low { opacity: .4; }
 
-/* The card at dawn. A press puts it away. */
-#dawn { position: absolute; top: 84px; left: 50%; width: 430px; margin-left: -215px; padding: 10px 16px 12px; text-align: center; cursor: pointer; border-color: var(--gold); animation: arrive .35s ease-out; }
+/* The card at dawn: three columns, each one answer. Put away, it is a tab under the top bar. */
+#dawn { position: absolute; top: 84px; left: 50%; z-index: 16; translate: -50% 0; width: min(780px, 96vw); max-height: calc(100vh - 100px); overflow-y: auto; padding: 12px 16px; border-color: var(--gold); animation: arrive .35s ease-out; scrollbar-width: thin; scrollbar-color: #6d5a94 transparent; }
+#ui > #dawn.folded { width: auto; padding: 0; border: 0; background: none; box-shadow: none; overflow: visible; }
 #dawn[hidden] { display: none; }
-#dawn h3 { margin: 0 0 4px; font-family: var(--head); font-size: 25px; color: var(--gold); -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
-#dawn .stars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-#dawn .stars i { display: block; font-style: normal; font-size: 40px; line-height: 44px; color: #4b4058; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; }
+.dawn-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.dawn-head h3 { margin: 0; font-size: 30px; color: var(--gold); -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; }
+#dawn .stars { display: flex; gap: 14px; text-align: center; }
+#dawn .stars i { display: block; font-style: normal; font-size: 32px; line-height: 34px; color: #4b4058; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; }
 #dawn .stars span { font-size: 12px; opacity: .6; }
 #dawn .stars .won i { color: var(--gold); animation: star-pop .45s calc(.35s + var(--n) * .22s) backwards; }
 #dawn .stars .won span { opacity: 1; }
-#dawn .haul { display: flex; justify-content: center; gap: 18px; margin-top: 8px; font-size: 14px; }
-#dawn .haul span { display: inline-flex; align-items: center; gap: 4px; }
-#dawn .haul svg, #dawn .haul img { width: 20px; height: 20px; }
-#dawn .best { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 6px; font-size: 13.5px; }
-#dawn .best > :first-child { width: 38px; height: 38px; }
-#dawn p { margin: 6px 0 0; font-size: 13.5px; }
+.dawn-body { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 10px; margin-top: 10px; }
+.dawn-body section { padding: 8px 10px 10px; border: 2.5px solid var(--ink); border-radius: 11px; background: var(--bg-deep); }
+.dawn-body h4 { margin: 0 0 6px; font-size: 14px; color: var(--gold); }
+.dawn-body section > div { display: flex; align-items: center; gap: 9px; margin-top: 7px; }
+.dawn-body section > div > div { flex: 1; min-width: 0; }
+.dawn-body b { display: block; font-size: 14px; line-height: 1.15; }
+.dawn-body small { display: block; font-size: 12px; line-height: 1.25; color: var(--dim); }
+.dawn-body .pic, .dawn-body .ico { width: 40px; height: 40px; }
+.dawn-body .none { margin: 6px 0; font-size: 13px; color: var(--dim); }
+.carry.top .pic { width: 74px; height: 74px; border: 3px solid var(--ink); border-radius: 13px; background-color: #8a6420; box-shadow: 0 0 0 2.5px var(--gold); }
+.carry.top b { font-size: 17px; color: var(--gold); }
+.share { height: 9px; margin: 3px 0; border: 2px solid var(--ink); border-radius: 5px; background: #120c18; overflow: hidden; }
+.share em { display: block; height: 100%; background: var(--dim); }
+.top .share em { background: var(--gold); }
+.broke .pic { border: 2.5px solid var(--ink); border-radius: 10px; background-color: #8a2f2a; }
+.broke b { color: var(--bad); }
+.held b, .worth small { color: var(--good); }
+.worth.idle { filter: grayscale(1); opacity: .62; }
+.dawn-foot { display: flex; align-items: center; gap: 14px; margin-top: 11px; font-size: 15px; }
+.dawn-foot > span { display: inline-flex; align-items: center; gap: 5px; }
+.dawn-foot em { font-size: 13px; font-style: normal; color: var(--gold); }
+.dawn-foot button:first-of-type { margin-left: auto; }
+@media (max-width: 760px) { .dawn-body { grid-template-columns: 1fr; } }
+#ui > #dawn.lost { border-color: var(--bad); }
+#dawn.lost h3 { color: #ff8a76; }
+.worth.harm b, .worth.harm small { color: var(--bad); }
+.dawn-body b i { margin-left: 5px; padding: 0 5px; border: 1.5px solid var(--ink); border-radius: 6px; background: var(--gold); color: #2a1503; font-size: 10.5px; font-style: normal; }
 @keyframes star-pop { 0% { transform: scale(0) rotate(-60deg); } 65% { transform: scale(1.45) rotate(8deg); } 100% { transform: none; } }
 
 /* Lessons for a new player, above the skills. */
@@ -144,14 +160,15 @@
 @keyframes coach-ring { 50% { transform: scale(1.05); opacity: .75; } }
 /* Sides under attack that the camera does not show. */
 #threats { position: absolute; inset: 0; pointer-events: none !important; overflow: hidden; }
-#threats .threat { position: absolute; left: 0; top: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; width: 226px; padding: 6px 9px 8px; background: #7c1f1c; color: #fff; font-size: 14px; white-space: nowrap; pointer-events: auto; }
+#threats .threat { position: absolute; left: 0; top: 0; padding: 3px 9px 3px 6px; background: rgba(32, 22, 40, .82); color: #ffd9d2; font-size: 13px; font-weight: 700; white-space: nowrap; border: 2px solid #d8483a; border-radius: 999px; }
 #threats .threat[hidden] { display: none; }
-#threats .threat div { width: 100%; text-align: center; font-weight: 700; }
-#threats .threat .ico { width: 20px; height: 20px; margin-right: 5px; vertical-align: -4px; }
-#threats .threat button { flex: 1; padding: 4px 6px 6px; font-size: 13px; }
+#threats .threat b { color: #fff; }
+#threats .threat .ico { width: 16px; height: 16px; margin-right: 4px; vertical-align: -3px; }
 
 /* Who the right button commands: the hero, then the squads. */
 #deck .command { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 8px 14px; pointer-events: none !important; }
+/* On a narrow screen the skills go below the squads; the buttons above them need room there. */
+#deck .command:has(.learn-row) { row-gap: 46px; }
 #squad-bar { position: relative; display: flex; justify-content: center; pointer-events: none !important; }
 #squad-bar[hidden] { display: none; }
 #squad-bar .line { display: flex; gap: 5px; pointer-events: none !important; }

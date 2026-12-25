@@ -24,36 +24,49 @@
 .aimed .cd { position: absolute; z-index: 1; font-size: 21px; font-family: var(--head); -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
 .aimed.armed { box-shadow: 0 0 0 4px var(--gold); transform: translateY(-4px); }
 
-/* Card table and chests */
+/* The reward table */
 #card-table, #tech, #notebook { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); max-height: 92vh; overflow-y: auto; padding: 18px 22px; }
 #card-table { width: min(1040px, 95vw); z-index: 18; }
 .table-head, .notebook-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 14px; }
 .table-head h2, .notebook-head h2 { margin: 0; font-size: 25px; color: var(--gold); -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
 .table-head > button, .notebook-head > button { flex: none; }
+#card-table .head-pic { width: 58px; height: 58px; margin: -4px 0; animation: star-pop .45s backwards; }
+#card-table .table-head > div { flex: 1; }
+
 .card-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
-.build-card { position: relative; min-height: 300px; padding: 10px 13px 30px; text-align: center; cursor: pointer; border: 3px solid var(--ink); border-radius: 14px; transition: transform .12s;
-  background: linear-gradient(color-mix(in srgb, var(--accent) 62%, #2a2238) 116px, var(--ink) 116px, var(--ink) 119px, #342a45 119px); box-shadow: inset 0 0 0 2px rgba(255,255,255,.16), var(--drop); animation: deal .3s backwards; }
+.card-row.n3 { grid-template-columns: repeat(3, 1fr); max-width: 800px; margin: 0 auto 34px; }
+/* What a choice brings: the picture first, then who gets it, then what is won and lost. */
+.build-card { position: relative; display: flex; flex-direction: column; align-items: center; min-height: 318px; padding: 8px 13px 30px; text-align: center; cursor: pointer; border: 3px solid var(--ink); border-radius: 14px; transition: transform .12s;
+  background: linear-gradient(color-mix(in srgb, var(--accent) 62%, #2a2238) 128px, var(--ink) 128px, var(--ink) 131px, #342a45 131px); box-shadow: inset 0 0 0 2px rgba(255,255,255,.16), var(--drop); animation: deal .3s backwards; }
 .build-card:nth-child(2) { animation-delay: .06s; } .build-card:nth-child(3) { animation-delay: .12s; } .build-card:nth-child(4) { animation-delay: .18s; }
 /* Readable from the first frame, even when a slow machine holds the animation up. */
 @keyframes deal { from { transform: translateY(30px) rotate(3deg); opacity: .6; } }
 .build-card:hover { transform: translateY(-8px) rotate(-1deg); box-shadow: 0 0 0 4px var(--gold), 0 12px 0 rgba(10,5,16,.5); }
-.build-card .kind { font-size: 12px; font-weight: 700; text-shadow: 0 1px 0 #000; }
-.build-card .glyph { position: relative; width: 84px; height: 84px; margin: 1px auto 12px; }
-.build-card .glyph .ico { width: 78px; height: 78px; }
-.build-card .glyph .pic { position: absolute; right: -40px; bottom: -14px; width: 46px; height: 46px; border: 2.5px solid var(--ink); border-radius: 11px; background-color: #6d5a94; }
-.build-card h3 { margin: 0 0 3px; font-size: 18px; }
-.build-card .squad { font-size: 12.5px; color: var(--gold); margin-bottom: 8px; }
-.build-card .gain { font-size: 13.5px; color: #a5f2b5; }
-.build-card .loss { font-size: 13px; color: #ff9d8f; margin-top: 3px; }
-.build-card .hint { font-size: 12px; margin-top: 7px; }
+.build-card .kind { font-size: 13px; font-weight: 800; text-shadow: 0 1px 0 #000; }
+.build-card .glyph { width: 92px; height: 92px; margin: 2px 0 11px; }
+.build-card .glyph .ico, .build-card .glyph .pic { width: 92px; height: 92px; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .35)); }
+.build-card h3 { margin: 0 0 6px; font-size: 19px; }
+.build-card .whom { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; padding: 2px 9px 2px 3px; border: 2px solid var(--ink); border-radius: 10px; background: var(--bg-deep); font-size: 12.5px; line-height: 1.15; text-align: left; color: var(--gold); }
+.build-card .whom .pic { width: 32px; height: 32px; }
+.build-card .whom span:only-child { padding: 5px 0 5px 6px; }
+.build-card .gain { font-size: 14px; line-height: 1.3; color: #a5f2b5; }
+.build-card .loss { margin-top: 3px; font-size: 13.5px; line-height: 1.3; color: #ff9d8f; }
+.build-card .hint { margin-top: auto; padding-top: 7px; font-size: 12px; color: var(--dim); }
 .build-card .key { position: absolute; bottom: -10px; left: 50%; margin-left: -15px; width: 30px; border: 2.5px solid var(--ink); border-radius: 9px; background: #fff6e3; color: #2a1503; font-weight: 900; }
-.chest-list:empty::before { content: 'Chưa có đội nào để lên nghề. Hãy dựng một đội trước, hoặc đổi rương lấy thẻ.'; grid-column: 1 / -1; padding: 16px; color: var(--dim); text-align: center; border: 2px dashed var(--rim); border-radius: 11px; }
-/* A rare card: gold rim, and a gleam that passes over it. */
+.build-card .facts { align-self: stretch; margin-top: 8px; padding: 5px 8px; border-radius: 9px; background: rgba(10, 5, 16, .5); font-size: 13px; }
+.build-card .facts div { display: flex; align-items: baseline; gap: 5px; }
+.build-card .facts span { flex: 1; text-align: left; color: var(--dim); }
+.build-card .facts i { font-style: normal; }
+.build-card .facts .good { color: #a5f2b5; }
+.build-card .facts .bad { color: #ff9d8f; }
+/* A new job or a relic: gold rim, and a gleam that passes over it. */
 .build-card.rare { box-shadow: 0 0 0 3px var(--gold), 0 7px 0 3px rgba(10, 5, 16, .55); }
+.build-card.rare .kind { color: var(--gold); }
 .build-card.rare::after { content: ''; position: absolute; inset: 0; border-radius: 11px; pointer-events: none; background: linear-gradient(115deg, transparent 42%, rgba(255, 240, 190, .55) 50%, transparent 58%) 100% 0/300% 100% no-repeat; animation: gleam 2.8s .5s ease-in-out infinite; }
 @keyframes gleam { 0% { background-position: 100% 0; } 45%, 100% { background-position: 0 0; } }
-#card-table .head-pic { width: 58px; height: 58px; margin: -4px 0; animation: star-pop .45s backwards; }
-#card-table .table-head > div { flex: 1; }
+.table-foot .pic { width: 26px; height: 26px; margin: -5px 5px -5px -3px; vertical-align: middle; }
+.table-foot small { display: inline; font-size: 11.5px; }
+.table-foot .reroll { margin-left: auto; }
 
 /* The reward show */
 #reward { position: absolute; left: 50%; bottom: 26px; z-index: 27; width: 420px; margin-left: -210px; display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none; }
@@ -71,14 +84,6 @@
 
 .table-foot { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; margin-top: 20px; }
 .table-foot button { font-size: 13px; }
-.chest-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px; }
-.chest-squad { padding: 10px 12px; border: 2.5px solid var(--ink); border-radius: 11px; background: var(--bg-deep); }
-.chest-squad h4 { display: flex; align-items: center; gap: 9px; margin: 0 0 5px; font-size: 15px; }
-.chest-squad h4 .pic { width: 42px; height: 42px; border-radius: 9px; background-color: #4c3f63; }
-.job-option { display: flex; gap: 10px; align-items: center; padding: 7px 10px; margin-top: 6px; border: 2.5px solid var(--ink); border-radius: 9px; background: #7a4d12; cursor: pointer; font-size: 12.5px; }
-.job-option:hover { background: #9a6419; }
-.job-option .ico { width: 42px; height: 42px; }
-.job-option b { display: block; color: #ffe08a; font-size: 14.5px; }
 
 /* The build of the selected squad */
 .tier-name { margin-top: 6px; font-size: 12px; font-weight: 700; color: var(--gold); }
@@ -90,13 +95,10 @@
 .slot.evolved { background: #6b4312; }
 .slot-head { display: flex; justify-content: space-between; align-items: center; min-height: 20px; }
 .slot-head button { padding: 1px 9px; font-size: 12px; }
-.sigils { display: flex; gap: 4px; margin-top: 2px; }
+.sigils { display: flex; gap: 4px; margin-top: 4px; align-items: center; font-size: 12px; }
 .sigil { width: 23px; height: 23px; display: block; font-style: normal; }
 .sigil .ico { width: 23px; height: 23px; display: block; }
 .sigil.empty { border: 2px dashed #7b6d92; border-radius: 7px; width: 21px; height: 21px; }
-.sigil.empty[data-act] { border-color: var(--gold); cursor: pointer; }
-.sigil.loose { cursor: grab; }
-.sigil.held { outline: 2.5px solid var(--gold); border-radius: 6px; }
 .schools { margin-top: 9px; font-size: 12.5px; }
 .schools .school { position: relative; flex: 1 1 45% !important; display: flex; align-items: center; gap: 6px; text-align: left; padding: 3px 6px !important; line-height: 1.1; font-size: 12px !important; background: color-mix(in srgb, var(--accent) 38%, #2a2238); }
 .schools .pic { width: 36px; height: 36px; }
@@ -256,7 +258,7 @@
 .entry.known .pics .pic { border-color: var(--gold); }
 
 #forecast, #card-table, #selection, #tech, #notebook, .cards { scrollbar-width: thin; scrollbar-color: #6d5a94 transparent; }
-@media (max-width: 760px) { .card-row, .chest-list, .branches { grid-template-columns: repeat(2, 1fr) !important; } }
+@media (max-width: 760px) { .card-row, .branches { grid-template-columns: repeat(2, 1fr) !important; } }
 
 /* A boss walks in: black bars, its name, and nothing else in the way. */
 #ui { transition: opacity .25s; }
@@ -313,16 +315,6 @@ body.boss-show #ui > * { pointer-events: none; }
 button[data-why] { background: #3a3046; color: #a99cba; box-shadow: none; filter: none; animation: none; cursor: help; }
 button[data-why] .ico { filter: saturate(.3) brightness(.8); }
 /* What a card changes, before and after */
-.build-card .about { margin-bottom: 7px; padding-bottom: 7px; border-bottom: 2px solid rgba(255, 255, 255, .13); font-size: 12px; color: var(--dim); }
-.build-card .facts { margin-top: 8px; padding: 5px 8px; border-radius: 9px; background: rgba(10, 5, 16, .5); font-size: 13px; }
-.build-card .facts div { display: flex; align-items: baseline; gap: 5px; }
-.build-card .facts span { flex: 1; text-align: left; color: var(--dim); }
-.build-card .facts i { font-style: normal; }
-.build-card .facts .good { color: #a5f2b5; }
-.build-card .facts .bad { color: #ff9d8f; }
-.chest-squad h4 span:not(.pic) { flex: 1; }
-.chest-squad h4 small { display: block; color: var(--dim); font-size: 12px; font-weight: 500; }
-.chest-squad h4 button { font-size: 12.5px; }
 
 /* Unknown fronts match the violet yard overlay. Gold still marks the selected sector. */
 #sides.unknown b, #place-hint .unknown, #forecast .unknown, #buildbar .unknown { color: #dac7ff; }

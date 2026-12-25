@@ -4,7 +4,7 @@
 import { findActor } from './actor-catalog.ts';
 import type { ActorDef } from './actor-types.ts';
 import type { BuildingView, MatchView } from './protocol.ts';
-import { BOSS_NIGHTS, GOLD_PER_NIGHT } from './wave-table.ts';
+import { BOSS_NIGHTS, extraTrouble, GOLD_PER_NIGHT } from './wave-table.ts';
 
 export type StrikeId = 'sappers' | 'firebats' | 'moles' | 'shellers' | 'leapers' | 'thieves' | 'ironclads' | 'hushers' | 'zealots'
   | 'fungi' | 'crabs' | 'moths' | 'drakes' | 'mimics';
@@ -75,10 +75,10 @@ export const isStrikeId = (id: unknown): id is StrikeId => typeof id === 'string
 
 const MAX_STRIKES = 4;
 /** How many strike forces come: more than gold can answer. A boss leaves less room for them. */
-export function strikesFor(night: number, difficulty: number): number {
+export function strikesFor(night: number, difficulty: number, players = 1): number {
   if (night < 2) return 0;
   const base = night < 4 ? 2 : night < 8 ? 3 : 4;
-  return Math.max(1, Math.min(night < 6 ? MAX_STRIKES - 1 : MAX_STRIKES, base + (difficulty >= 3 && night >= 4 ? 1 : 0)) - (BOSS_NIGHTS.includes(night) ? 1 : 0));
+  return Math.max(1, Math.min(night < 6 ? MAX_STRIKES - 1 : MAX_STRIKES, base + (difficulty >= 3 && night >= 4 ? 1 : 0)) - (BOSS_NIGHTS.includes(night) ? 1 : 0)) + extraTrouble(night, players);
 }
 
 /** Head count for a lone player. */

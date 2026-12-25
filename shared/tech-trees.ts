@@ -12,14 +12,14 @@ const deck = (name: string, a: CommonSigil, b: CommonSigil, desc: string): NodeS
 const open = (name: string, desc: string, ...unlocks: string[]): NodeSpec => ({ name, desc, unlocks });
 
 // Rules that more than one faction can learn, so the wording stays the same everywhere.
-const fourSigils = rule('Ấn thứ tư', 'Chiêu chính của mỗi đội có 4 ô khắc ấn thay vì 3', m('mainSigils', 1));
+const fourSigils = rule('Thẻ thứ tư', 'Mỗi đội mang được 4 thẻ Đổi chiêu thay vì 3', m('moreSigils', 1));
 const tempo = rule('Liên hoàn', 'Tung chiêu phụ thì chiêu chính hồi nhanh thêm 2 giây', m('tempo', 2));
 const reaction = rule('Phản ứng', 'Hai đội khác nghề đánh chiêu vào cùng chỗ thì nổ thêm một lần', m('reaction', 0.6));
 const freeSchool = rule('Đổi nghề tự do', 'Đổi hệ cho đội không tốn vàng, đổi được cả trong đêm', m('freeSchool', 1));
 const nightMove = rule('Nhà di động', 'Dời được nhà cả trong đêm', m('nightMove', 1));
 const salvage = rule('Tháo dỡ khéo', 'Bán công trình nhận lại đủ vàng đã bỏ ra', m('salvage', 1));
 const library = open('Mở: Thư viện', 'Cho xây Thư viện: mỗi sáng thêm lượt đổi thẻ', 'library');
-const sigilForge = open('Mở: Lò ấn', 'Cho xây Lò ấn: ban ngày chuyển khắc ấn từ đội này sang đội khác', 'sigil_forge');
+const quickRise = rule('Học nhanh', 'Đội có nghề chỉ cần nhận 2 thẻ là lên được nghề cao cấp, thay vì 3', m('quickRise', 1));
 const wideInfluence = rule('Vòng rộng', 'Vòng ảnh hưởng của Lò rèn, Sân tập, Trạm xá rộng thêm 5 m', m('influence', 5));
 const stackInfluence = rule('Vòng chồng', 'Hai nhà cùng loại đứng gần một đội thì cộng dồn tác dụng', m('influenceStack', 1));
 const burstTower = rule('Tên nổ', 'Tháp canh bắn tên nổ, trúng cả quái trong 3 m', m('towerBurst', 0.7));
@@ -33,8 +33,8 @@ const farWall = rule('Tầm cao', 'Quân trên tường đánh xa hơn 15%', m('
 const safeWall = rule('Lỗ châu mai', 'Quân trên tường nhận ít hơn 40% sát thương từ những loài đánh tới được họ', m('wallCover', 0.4));
 const bulwark = rule('Tử thủ', 'Quân trên tường hồi chiêu nhanh gấp rưỡi. Đổi lại quân bạn không xông ra ngoài được nữa', m('bulwark', 0.5));
 const earlyEgg = rule('Trứng sớm', 'Nuôi thánh thú sớm hơn một đêm', m('eggEarly', 1));
-const beastWide = rule('Ấn thú: Lan rộng', 'Chiêu của thánh thú mang sẵn ấn Lan rộng', m('beastWide', 1));
-const beastEcho = rule('Ấn thú: Dội lại', 'Chiêu của thánh thú mang sẵn ấn Dội lại', m('beastEcho', 1));
+const beastWide = rule('Thú: Lan rộng', 'Chiêu của thánh thú rộng hơn 40%, sức giảm 15%', m('beastWide', 1));
+const beastEcho = rule('Thú: Dội lại', 'Chiêu của thánh thú nổ lại sau 1 giây với 50% sức, hồi chậm hơn 15%', m('beastEcho', 1));
 const moreBeasts = rule('Đàn lớn', 'Nuôi thêm được 1 thánh thú', m('giantCap', 1));
 const rebirth = rule('Nở lại', 'Thánh thú chết thì nở lại sau vài giây thay vì gần một phút', m('beastRebirth', 1));
 const soleBeast = (name: string): NodeSpec =>
@@ -43,7 +43,7 @@ const soleBeast = (name: string): NodeSpec =>
 export const TECH_TREES: Record<FactionId, BranchSpec[]> = {
   holy: [
     { name: 'Thánh kỵ', tiers: [
-      deck('Thánh ấn', 'echo', 'heavy', 'Thêm ấn Dội lại và Nặng đòn vào bộ thẻ'),
+      deck('Thánh ấn', 'echo', 'heavy', 'Thêm thẻ Dội lại và Nặng đòn vào bộ thẻ'),
       open('Mở: Thánh kỵ sĩ, Trừ tà sư', 'Hai nghề mới: búa phép diệt quái lớn, và người xóa bùa của quái', 'holy_paladin', 'holy_exorcist'),
       [fourSigils, tempo],
       open('Mở: Quang pháp sư, Quang tiễn', 'Hai nghề mới: cột sáng diện rộng, và cung vừa bắn vừa chữa lành', 'holy_lightmage', 'holy_lightbow'),
@@ -53,7 +53,7 @@ export const TECH_TREES: Record<FactionId, BranchSpec[]> = {
         m('lastStand', 0.6), m('secondWind', 0.3), m('cooldown', 0.25)),
     ] },
     { name: 'Giáo hội', tiers: [
-      salvage, library, [wideInfluence, stackInfluence], sigilForge,
+      salvage, library, [wideInfluence, stackInfluence], quickRise,
       [burstTower, rule('Phúc lành', 'Chiêu và Nhà thờ hồi máu mạnh gấp rưỡi', m('healPower', 0.5))],
       { ...fewElite, name: 'Đại đạo: Tinh hoa' },
     ] },
@@ -70,7 +70,7 @@ export const TECH_TREES: Record<FactionId, BranchSpec[]> = {
   ],
   ivory: [
     { name: 'Học thuật', tiers: [
-      deck('Cổ ngữ', 'chain', 'resonance', 'Thêm ấn Dây chuyền và Cộng hưởng vào bộ thẻ'),
+      deck('Cổ ngữ', 'chain', 'resonance', 'Thêm thẻ Dây chuyền và Cộng hưởng vào bộ thẻ'),
       open('Mở: Lôi, Hư không', 'Hai nghề mới: tia sét nhảy qua nhiều quái, và lỗ hút dồn quái vào một điểm', 'ivory_storm', 'ivory_void'),
       [fourSigils, tempo],
       open('Mở: Chú thuật, Triệu hồi', 'Hai nghề mới: nguyền quái yếu đi, và gọi nguyên tố đất chắn trước tường', 'ivory_hexer', 'ivory_summoner'),
@@ -78,7 +78,7 @@ export const TECH_TREES: Record<FactionId, BranchSpec[]> = {
       rule('Đại đạo: Cấm thuật', 'Chiêu tiến hóa tung hai lần. Đổi lại pháp sư mất 30% máu', m('evoTwice', 1), m('hp', -0.3, 'mage')),
     ] },
     { name: 'Kiến tạo', tiers: [
-      nightMove, library, [wideInfluence, stackInfluence], sigilForge, [burstTower, fireCatapult],
+      nightMove, library, [wideInfluence, stackInfluence], quickRise, [burstTower, fireCatapult],
       { ...fewElite, name: 'Đại đạo: Tinh hoa' },
     ] },
     { name: 'Thành lũy', tiers: [
@@ -94,7 +94,7 @@ export const TECH_TREES: Record<FactionId, BranchSpec[]> = {
   ],
   fury: [
     { name: 'Máu chiến', tiers: [
-      deck('Vết xăm máu', 'drain', 'double', 'Thêm ấn Hút hồn và Nhân đôi vào bộ thẻ'),
+      deck('Vết xăm máu', 'drain', 'double', 'Thêm thẻ Hút hồn và Nhân đôi vào bộ thẻ'),
       open('Mở: Đao phủ, Vu y độc', 'Hai nghề mới: kết liễu quái sắp chết, và mây độc bào máu', 'fury_headsman', 'fury_witchdoctor'),
       [rule('Đau thành sức', 'Quân càng mất máu đánh càng mạnh, tối đa thêm 60%', m('rage', 0.6)), fourSigils],
       open('Mở: Kỵ sói, Rìu lửa', 'Hai nghề mới: lao vào hàng sau của quái, và rìu cháy ném từ trên tường', 'fury_wolfrider', 'fury_fireaxe'),
@@ -103,7 +103,7 @@ export const TECH_TREES: Record<FactionId, BranchSpec[]> = {
       rule('Đại đạo: Huyết cuồng', 'Càng mất máu càng mạnh, thêm tối đa 120%. Đổi lại phép hồi máu của bạn mất tác dụng', m('rage', 1.2), m('healPower', -1)),
     ] },
     { name: 'Vu thuật', tiers: [
-      salvage, library, [tempo, reaction], sigilForge, [stackInfluence, fireCatapult],
+      salvage, library, [tempo, reaction], quickRise, [stackInfluence, fireCatapult],
       rule('Đại đạo: Bộ lạc đông', 'Nuôi thêm 3 đội. Đổi lại mỗi đội bớt 1 ô chiêu', m('squadCap', 3), m('extraSlot', -1)),
     ] },
     { name: 'Trại chiến', tiers: [
@@ -122,7 +122,7 @@ export const TECH_TREES: Record<FactionId, BranchSpec[]> = {
   ],
   wild: [
     { name: 'Thiện xạ', tiers: [
-      deck('Dấu lá', 'trail', 'chain', 'Thêm ấn Lưu vết và Dây chuyền vào bộ thẻ'),
+      deck('Dấu lá', 'trail', 'chain', 'Thêm thẻ Lưu vết và Dây chuyền vào bộ thẻ'),
       open('Mở: Bắn tỉa, Pháp sư gió', 'Hai nghề mới: một phát cực nặng, và gió hất lùi quái khỏi tường', 'wild_sniper', 'wild_windmage'),
       [rule('Bắn xa', 'Đòn đánh vào quái cách hơn 18 m gây thêm 30% sát thương', m('longshot', 0.3)), fourSigils],
       open('Mở: Druid gấu, Tiên nữ suối', 'Hai nghề mới: gấu chắn tuyến đầu, và suối hồi máu', 'wild_bear', 'wild_nymph'),
@@ -131,7 +131,7 @@ export const TECH_TREES: Record<FactionId, BranchSpec[]> = {
         m('longshot', 0.9), m('attackSpeed', -0.2, 'ranged'), m('attackSpeed', -0.2, 'mage')),
     ] },
     { name: 'Rừng thiêng', tiers: [
-      nightMove, library, [wideInfluence, stackInfluence], sigilForge,
+      nightMove, library, [wideInfluence, stackInfluence], quickRise,
       [freeSchool, rule('Mạch rừng', 'Phép hồi máu của bạn mạnh gấp rưỡi', m('healPower', 0.5))],
       { ...fewElite, name: 'Đại đạo: Cổ thụ' },
     ] },

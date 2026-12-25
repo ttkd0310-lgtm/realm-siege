@@ -14,7 +14,7 @@ const HELP = `
 <p><b>Ban đêm:</b> quân tự đánh. Xạ thủ và pháp sư đứng dàn trên tường và tự chạy tới mặt có quái, trừ đội bạn đã chọn mặt. Đoạn tường dưới chân còn thì hầu hết quái không làm họ bị thương, chỉ loài leo, nhảy, bay và thợ săn lưới đánh tới được; tường sập thì họ rơi xuống sân. Quân cận chiến chờ sau cổng.</p>
 <p><b>Điều quân:</b> bấm vào thẻ của một đội hoặc bấm thẳng vào lính (Tab để đổi đội), rồi bấm chuột phải vào chỗ muốn đội tới. Trong sân thì đội giữ chỗ đó, ngoài tường thì cận chiến xông ra; quân bắn xa chạy tới đoạn tường gần nhất. Ra lệnh xong, chuột phải lại là của tướng; giữ Shift để ra lệnh tiếp. Lệnh ra ban đêm hết khi trời sáng. Phím Space cho mọi đội cận chiến <b>Xông ra</b> hoặc <b>Thu quân</b>.</p>
 <p><b>Vàng</b> chỉ đến từ việc hạ quái. Dùng vàng để dựng thêm đội, nâng cấp (cần Lò rèn), xây tháp và nâng tường.</p>
-<p><b>Thẻ và rương:</b> hạ quái đầy thanh kinh nghiệm thì được chọn 1 trong 4 thẻ (phím C), để khắc ấn hoặc dạy chiêu cho đội. Rương từ tinh anh và trùm dùng để lên nghề cao cấp (phím V).</p>
+<p><b>Thưởng</b> (phím C): mỗi đêm khoảng 2 lượt, hạ trùm thêm 1 lượt. Mỗi lượt chọn 1 trong 4 thẻ: đổi chiêu, chiêu mới, hoặc lên nghề khi đội đã có nghề và đã nhận 3 thẻ. Hạ chúa hang thì được chọn 1 trong 3 cổ vật cho tướng. Sáng ra có bảng cho biết từng thứ đã chọn làm được gì.</p>
 <p><b>Tướng:</b> chuột phải để đi, chuột phải vào quái để đánh con đó, A để vừa đi vừa đánh, S để dừng, Shift để lướt. Q, W, E, R dùng chiêu theo hướng con trỏ. Mỗi cấp được 1 điểm: bấm dấu + trên chiêu hoặc Alt và phím chiêu. Chiêu bậc 3 thì tiến hóa, cấp 6 học chiêu cuối. H mở bảng tướng. Thích chạy bằng WASD thì đổi trong bảng cài đặt. Phím 1 đến 6 dùng chiêu của đội quân và thánh thú.</p>
 <p><b>Góc nhìn:</b> camera bám theo tướng, G để thả camera tự do, lăn chuột để thu phóng, F để hạ thấp góc nhìn như phim. T mở cây công nghệ, N mở sổ tay, Esc huỷ.</p>
 <p><b>Cây công nghệ</b> (phím T) mở khóa nghề mới, công trình mới và thánh thú, và đổi luật chơi theo hướng bạn chọn.</p>`;
@@ -81,7 +81,7 @@ export class LobbyScreen {
     const rules = DIFFICULTIES.slice(1, view.difficulty + 1).map(d => esc(d.desc)).join(' ') || esc(DIFFICULTIES[0].desc);
     setHtml(body, `<div class="factions">${cards}</div>
       <div class="panel launch"><div class="grow"><div class="lobby-row steps"><b>Độ khó</b>${steps}</div><div class="dim step-rules">${rules}</div>
-        <div class="dim">Trong phòng: <b>${view.players.map(p => esc(p.name)).join(', ')}</b>. Bạn bè vào cùng địa chỉ này trên mạng LAN, mỗi người nên chọn một phe.</div></div>
+        <div class="dim">Trong phòng: <b>${view.players.map(p => esc(p.name)).join(', ')}</b>. Bạn bè vào cùng địa chỉ này trên mạng LAN, mỗi người nên chọn một phe. Càng đông thì quái đánh càng nhiều mặt cùng lúc, thêm tinh anh, và đánh đau hơn: hãy chia nhau giữ.</div></div>
       <button class="primary start" data-act="start">${icon('sortie')}Vào trận</button></div>`);
   }
 }

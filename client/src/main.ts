@@ -190,7 +190,8 @@ const advice = new AdvicePanel(ctx, place => openPlace(ctx, { camera, bar, tech,
 // The key that ends the show may have opened the card table, which keeps the match waiting itself.
 entrance.onShow = on => { if (on || !cards.isOpen) net.send({ t: 'pause', on }); };
 const dawn = new DawnReport(ctx);
-const threats = new ThreatSigns(cmd => ctx.send(cmd));
+dawn.onRewards = () => { if (!cards.isOpen) cards.toggle(); };
+const threats = new ThreatSigns();
 const left = h('div', { id: 'left' }, hud.players, coach.root, plots.root, advice.root, forecast.root, hud.toasts);
 const dock = h('div', { id: 'dock' }, hero.plate, orders.orders);
 const deck = h('div', { id: 'deck' }, hud.errors, h('div', { class: 'command' }, squadBar.root, skills.root, wrathBar.root), bar.root);
@@ -298,9 +299,9 @@ const input = new InputController(setup.scene, canvas, camera.camera, state, {
   toggleHero: () => hero.toggle(),
   toggleExpedition: () => expedition.toggle(),
   toggleNotebook: () => notebook.toggle(state.me?.faction),
-  closeOverlay: () => expedition.close() || cards.close() || hero.close() || notebook.close() || tech.close(),
+  closeOverlay: () => expedition.close() || cards.close() || hero.close() || notebook.close() || tech.close() || dawn.close(),
   digit: i => { if (!cards.key(i)) skills.key(i); },
-  toggleCards: which => cards.toggle(which),
+  toggleCards: () => cards.toggle(),
   learn: slot => skills.learn(slot),
 });
 uiRoot.append(input.preview.hint);

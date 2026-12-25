@@ -45,7 +45,7 @@ export const ANSWERS: Record<AnswerId, { name: string; get: string }> = {
   ranged: { name: 'Bắn từ xa', get: 'dựng đội bắn xa hoặc đội phép' },
   magic: { name: 'Sát thương phép', get: 'dựng đội phép' },
   heavy: { name: 'Đòn to', get: 'dựng Bãi máy bắn đá hoặc chọn nghề có đòn từ 30 sát thương' },
-  area: { name: 'Chiêu vùng rộng', get: 'gắn ấn Lan rộng, hoặc dựng Bãi máy bắn đá' },
+  area: { name: 'Chiêu vùng rộng', get: 'chọn thẻ Lan rộng, hoặc dựng Bãi máy bắn đá' },
   control: { name: 'Làm chậm, choáng, đẩy lùi', get: 'chọn nghề hoặc chiêu có làm chậm, choáng' },
   inside: { name: 'Đội cận chiến giữ sân', get: 'dựng đội cận chiến và để nó giữ cổng' },
   sortie: { name: 'Cho quân xông ra', get: 'dựng đội cận chiến rồi bấm Xông ra' },

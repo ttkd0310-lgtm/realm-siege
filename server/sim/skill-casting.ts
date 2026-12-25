@@ -5,7 +5,7 @@ import { findActor, isBossKind } from '../../shared/actor-catalog.ts';
 import { isInsideCastle, sidePoint } from '../../shared/castle-layout.ts';
 import { SIDE_NORMAL } from '../../shared/game-constants.ts';
 import {
-  CHAIN_RADIUS, CHAIN_SHARE, DOUBLE_DELAY, DRAIN_SECONDS, ECHO_DELAY, ECHO_POWER, TRAIL_SECONDS, TRAIL_SHARE, type ReadySkill,
+  CHAIN_RADIUS, CHAIN_SHARE, DOUBLE_DELAY, DRAIN_SECONDS, DRAIN_WAIT, ECHO_DELAY, ECHO_POWER, FOCUS_POWER, FOCUS_RADIUS, TRAIL_SECONDS, WIDE_RADIUS, TRAIL_SHARE, type ReadySkill,
 } from '../../shared/sigil-catalog.ts';
 import { canTarget, isRanged, distance } from './combat.ts';
 import { applyStatus, dealDamage, heal, kill, round1 } from './damage.ts';
@@ -13,6 +13,8 @@ import { blockAtWalls } from './movement.ts';
 import { ST, type Entity } from './sim-types.ts';
 import { perkOf } from './stat-modifiers.ts';
 import { onHeroCast } from './hero-relics.ts';
+import { during, ifFar, NO_DEED, noteHeal, noteSigil, noteSkill, within, type Deed } from './deeds.ts';
+import { HERO_SQUAD } from '../../shared/squad-build.ts';
 import { ULTIMATE } from '../../shared/hero-kits.ts';
 import { canAfford, heroOwner, payForCast } from './hero-kit.ts';
 import { addBolt } from './bolts.ts';
@@ -138,8 +140,22 @@ function drawnPower(world: World, e: Entity, slot: number): number {
   return 1 + held * ((gather?.power ?? 1) - 1);
 }
 
+/** Which choices of the player are behind a skill; null for monsters. */
+function deedOf(world: World, e: Entity, slot: number): Deed | null {
+  if (e.team !== 0 || e.owner < 0) return null;
+  const build = e.home?.build, s = build?.slots[slot];
+  if (build) return { ...NO_DEED, owner: e.owner, squad: e.home!.id, sigils: build.sigils, card: !s ? null : s.evo !== undefined ? 'rise' : slot > 0 ? s.source : null };
+  return e.home ? null : { ...NO_DEED, owner: e.owner, squad: HERO_SQUAD, sigils: heroOwner(world, e)?.growth.sigils ?? [] };
+}
+
 export function castSkill(world: World, e: Entity, slot: number, tx: number, tz: number, target: Entity | null, drawn = 1, risk?: FriendlyFire): void {
+  during(world, deedOf(world, e, slot), () => cast(world, e, slot, tx, tz, target, drawn, risk));
+}
+
+function cast(world: World, e: Entity, slot: number, tx: number, tz: number, target: Entity | null, drawn: number, risk?: FriendlyFire): void {
   const rs = e.skills[slot];
+  if (world.deed) noteSkill(world, world.deed, 1, 'times');
+  if (rs.drain) noteSigil(world, 'drain', -rs.def.cooldown * e.cooldownMult * (1 - 1 / (1 + DRAIN_WAIT)));
   payForCast(world, e, rs.def);
   let cooldown = rs.def.cooldown * e.cooldownMult;
   const refund = perkOf(world.players, e, 'skillEcho');
@@ -172,7 +188,7 @@ export function castSkill(world: World, e: Entity, slot: number, tx: number, tz:
   };
   const again = (): Entity | null => (target?.alive ? target : null);
   const reaction = perkOf(world.players, e, 'reaction');
-  if (reaction > 0) tryReaction(world, e, tx, tz, rs.hit * reaction * damageScale(e));
+  if (reaction > 0) during(world, null, () => tryReaction(world, e, tx, tz, rs.hit * reaction * damageScale(e)));
   if (rs.leaderOnly && perkOf(world.players, e, 'evoTwice') > 0) {
     risk?.wait();
     world.later(EVO_TWICE_DELAY, () => repeat(tx, tz, 1));
@@ -180,18 +196,20 @@ export function castSkill(world: World, e: Entity, slot: number, tx: number, tz:
   if (rs.double) {
     risk?.wait();
     const off = (): number => (world.rng() - 0.5) * rs.def.radius;
-    world.later(DOUBLE_DELAY, () => repeat(tx + off(), tz + off(), 1));
+    within(world, { extra: 'double' }, () => world.later(DOUBLE_DELAY, () => repeat(tx + off(), tz + off(), 1)));
   }
   if (rs.echo) {
     risk?.wait();
-    world.later(ECHO_DELAY, () => repeat(tx, tz, ECHO_POWER));
+    // The mirror gives every hero skill an echo it does not need a sigil for.
+    const source: Partial<Deed> = world.deed?.sigils.includes('echo') ? { extra: 'echo' } : { relic: 'mirror' };
+    within(world, source, () => world.later(ECHO_DELAY, () => repeat(tx, tz, ECHO_POWER)));
   }
 }
 
 /** Sends the skill's shots along the aimed line. */
 function launch(world: World, e: Entity, slot: number, rs: ReadySkill, tx: number, tz: number, power: number, risk?: FriendlyFire): void {
   if (!e.alive) return;
-  const f = rs.def.flight!, count = f.count ?? 1, scale = damageScale(e) * power;
+  const f = rs.def.flight!, count = f.count ?? 1, scale = damageScale(e) * power, width = f.width * (1 + perkOf(world.players, e, 'skillRadius')), x0 = e.x, z0 = e.z;
   const strike = striker(world, e, slot, rs, scale);
   const aim = Math.hypot(tx - e.x, tz - e.z) > 0.1 ? Math.atan2(tx - e.x, tz - e.z) : e.facing;
   e.facing = aim;
@@ -201,7 +219,7 @@ function launch(world: World, e: Entity, slot: number, rs: ReadySkill, tx: numbe
     addBolt(world, rs.def.fx, {
       risk,
       x: e.x, z: e.z, dx: Math.sin(a), dz: Math.cos(a), speed: f.speed, length: f.length, pierce: !!f.pierce, back: !!f.back, source: e,
-      width: f.width * (1 + perkOf(world.players, e, 'skillRadius')), strike: o => strike(o, f.amount * scale, f.dtype),
+      width, strike: o => strike(o, f.amount * scale, f.dtype, Math.abs((o.x - x0) * Math.cos(a) - (o.z - z0) * Math.sin(a)) - o.radius > width / WIDE_RADIUS),
       land: (x, z) => release(world, e, slot, rs, x, z, null, power, risk),
     });
   }
@@ -217,30 +235,41 @@ function startRush(world: World, e: Entity, slot: number, rs: ReadySkill, tx: nu
   g.dashZ = d > 0.1 ? (tz - e.z) / d : Math.cos(e.facing);
   g.dashSpeed = r.speed;
   g.dashUntil = world.time + seconds;
-  g.rush = { width: r.width, seen: new Set(), strike: o => strike(o, r.amount * scale, r.dtype), land: () => release(world, e, slot, rs, e.x, e.z, null, 1) };
+  const deed = world.deed;
+  g.rush = {
+    width: r.width, seen: new Set(), strike: o => during(world, deed, () => strike(o, r.amount * scale, r.dtype)),
+    land: () => during(world, deed, () => release(world, e, slot, rs, e.x, e.z, null, 1)),
+  };
   e.hasOrder = false;
   if (r.safe) applyStatus(e, 'invuln', seconds + 0.1, 1, e);
 }
 
-type Strike = (o: Entity, amount: number, dtype: DamageType) => void;
+/** `far`: only the wider reach of its sigil has found this body. */
+type Strike = (o: Entity, amount: number, dtype: DamageType, far?: boolean) => void;
 /** One hit of a skill, with everything its sigils and combo add to it. */
 function striker(world: World, e: Entity, slot: number, rs: ReadySkill, scale: number): Strike {
-  return (o, amount, dtype) => {
+  return (o, amount, dtype, far = false) => {
     if (!o.alive) return;
-    if (rs.resonance) amount *= DEBUFFS.some(s => o.statusTime[s] > 0) ? 1.5 : 0.8;
+    const had = o.hp, tuned = rs.resonance ? DEBUFFS.some(s => o.statusTime[s] > 0) ? 1.5 : 0.8 : 1;
+    amount *= tuned;
     const combo = rs.def.combo;
     if (combo?.on.some(s => o.statusTime[ST[s]] > 0)) {
       amount *= combo.mult;
       world.emit(['s', 'shatter', round1(o.x), round1(o.z), 1.5]);
     }
-    dealDamage(world, o, amount, dtype, e);
+    const dealt = ifFar(world, far, () => dealDamage(world, o, amount, dtype, e));
+    if (rs.resonance) noteSigil(world, 'resonance', Math.min(had, dealt) - Math.min(had, dealt / tuned));
     if (o.alive) return;
-    if (rs.drain) setCooldown(world, e, slot, Math.max(0, slotCooldown(world, e, slot) - DRAIN_SECONDS));
+    if (rs.drain) {
+      const wait = slotCooldown(world, e, slot);
+      noteSigil(world, 'drain', Math.min(wait, DRAIN_SECONDS));
+      setCooldown(world, e, slot, Math.max(0, wait - DRAIN_SECONDS));
+    }
     if (rs.chain) {
       world.emit(['s', 'fireImpact', round1(o.x), round1(o.z), CHAIN_RADIUS]);
-      world.hash.forEachNear(o.x, o.z, CHAIN_RADIUS, q => {
+      within(world, { extra: 'chain' }, () => world.hash.forEachNear(o.x, o.z, CHAIN_RADIUS, q => {
         if (q.team !== e.team && !isBossKind(q.def)) dealDamage(world, q, rs.hit * CHAIN_SHARE * scale, dtype, e);
-      });
+      }));
     }
   };
 }
@@ -271,13 +300,22 @@ function release(world: World, e: Entity, slot: number, rs: ReadySkill, tx: numb
   const allies = (visit: (o: Entity) => void) => world.hash.forEachNear(cx, cz, radius, o => { if (o.team === e.team) visit(o); });
 
   const strike = striker(world, e, slot, rs, scale);
+  /** What the squeezed reach has left out counts against its sigil. */
+  const missed = (x: number, z: number, r: number, amount: number, dtype: DamageType, sweep: boolean): void => {
+    if (!world.nightLog || !world.deed?.sigils.includes('focus')) return;
+    world.hash.forEachNear(x, z, r / FOCUS_RADIUS, o => {
+      if (o.team === e.team || Math.hypot(o.x - x, o.z - z) <= r + 0.01 || (sweep && !before(o))) return;
+      noteSigil(world, 'focus', -Math.min(o.hp, Math.max(0, (amount * scale) / FOCUS_POWER - o.block) * (1 - (dtype === 'phys' ? o.physRes : o.magRes))));
+    });
+  };
 
   const impact = (x: number, z: number, r: number, amount: number, dtype: DamageType, sweep: boolean): void => {
+    if (r === radius) missed(x, z, r, amount, dtype, sweep);
     world.hash.forEachNear(x, z, r, o => {
       if (sweep && !before(o)) return;
       if (o.team !== e.team) {
         if (risk) risk.hit = true;
-        strike(o, amount * scale, dtype);
+        strike(o, amount * scale, dtype, r === radius && Math.hypot(o.x - x, o.z - z) > r / WIDE_RADIUS);
       } else risk?.touch(o);
     });
     risk?.masonry(world, x, z, r, sweep ? inArc : undefined);
@@ -316,14 +354,19 @@ function release(world: World, e: Entity, slot: number, rs: ReadySkill, tx: numb
       case 'zone':
         addZone(world, e, sk.fx, cx, cz, radius, op, scale, healScale);
         break;
-      case 'status':
+      case 'status': {
+        const afflict = (o: Entity, strength: number | undefined): void => {
+          applyStatus(o, op.status, op.seconds, strength, e);
+          if (op.status === 'dot') o.dotDeed = world.deed;
+        };
         if (op.to === 'self') applyStatus(e, op.status, op.seconds, op.power, e);
-        else if (op.to === 'target') { if (target) applyStatus(target, op.status, op.seconds, op.power, e); }
-        else if (op.to === 'enemies') enemies(o => applyStatus(o, op.status, op.seconds, op.status === 'dot' ? (op.power ?? 1) * scale : op.power, e));
+        else if (op.to === 'target') { if (target) afflict(target, op.power); }
+        else if (op.to === 'enemies') enemies(o => afflict(o, op.status === 'dot' ? (op.power ?? 1) * scale : op.power));
         else allies(o => applyStatus(o, op.status, op.seconds, op.power, e));
         break;
+      }
       case 'heal':
-        allies(o => { if (canMend(e, o)) heal(o, op.amount * healScale); });
+        allies(o => { if (canMend(e, o)) noteHeal(world, heal(o, op.amount * healScale)); });
         break;
       case 'summon':
         summon(world, e, op.unit, op.count, op.seconds);
@@ -369,8 +412,8 @@ function release(world: World, e: Entity, slot: number, rs: ReadySkill, tx: numb
       default:
     }
   }
-  if (rs.trail) addZone(world, e, sk.fx, cx, cz, radius, { op: 'zone', seconds: TRAIL_SECONDS, dps: rs.hit * TRAIL_SHARE }, scale, healScale);
-  if (rs.heavy) enemies(o => { push(world, o, 2.5); applyStatus(o, 'stun', 0.5, 1, e); });
+  if (rs.trail) within(world, { extra: 'trail' }, () => addZone(world, e, sk.fx, cx, cz, radius, { op: 'zone', seconds: TRAIL_SECONDS, dps: rs.hit * TRAIL_SHARE }, scale, healScale));
+  if (rs.heavy) enemies(o => { push(world, o, 2.5); applyStatus(o, 'stun', 0.5, 1, e); noteSigil(world, 'heavy', 1); });
 }
 
 /** Skills grow with the caster's tier the same way basic attacks do. */
@@ -431,6 +474,8 @@ function summon(world: World, e: Entity, unitId: string, count: number, seconds:
     }
     const s = world.spawn(def, e.owner, x, z, e.level, e.mods, e.team === 1 ? world.monsterHp : 1);
     s.lifetime = seconds;
+    s.deed = world.deed;
+    s.calledBy = e.home ?? e.calledBy;
     s.postX = x;
     s.postZ = z;
   }

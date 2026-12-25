@@ -3,7 +3,7 @@
 import { schoolsFor } from '../shared/squad-build.ts';
 import { botSteps } from '../shared/advice.ts';
 import { findActor } from '../shared/actor-catalog.ts';
-import type { ChestUse, Command } from '../shared/protocol.ts';
+import type { Command } from '../shared/protocol.ts';
 import type { Match } from '../server/sim/match.ts';
 
 /** Springs the traps by night, once most of a gang is at work. Call it now and then. */
@@ -26,7 +26,7 @@ export function followAdvice(m: Match, id: number): string[] {
     const choices: Command[] = step.bot ? [step.bot]
       : step.id === 'trait' ? (['power', 'vigor', 'haste', 'focus'] as const).map(trait => ({ t: 'trait', trait }))
       : step.place.panel === 'houses' ? step.place.ids.flatMap(id => schoolsFor(findActor(view.buildings.find(b => b.id === id)!.unit!)!).map((u): Command => ({ t: 'school', id, unit: u.id })))
-      : view.buildings.flatMap(b => (['branch0', 'branch1'] as ChestUse[]).map((use): Command => ({ t: 'chest', id: b.id, use, partner: -1 })));
+      : [];
     if (!choices.some(c => m.command(id, c) === null)) { stuck.add(step.id); refused.push(step.id); }
   }
   return refused;

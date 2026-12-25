@@ -28,7 +28,7 @@ function stage(id: StrikeId, prepared = false) {
   w.players[0].heroRespawn = 999;
   w.event = null;
   w.strikes = [{ id, side: 2 }];
-  if (prepared) w.preps.add(id);
+  if (prepared) w.preps.set(id, 0);
   const house = w.buildings[0];
   const put = (kind: string, x: number, z: number): Entity => {
     const e = w.spawn(findActor(kind)!, -1, x, z);

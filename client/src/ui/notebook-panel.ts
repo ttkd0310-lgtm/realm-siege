@@ -4,7 +4,7 @@ import { FACTIONS, findActor } from '../../../shared/actor-catalog.ts';
 import { FACTION_IDS, type FactionId } from '../../../shared/actor-types.ts';
 import { FUSIONS } from '../../../shared/job-fusions.ts';
 import { SCHOOLS } from '../../../shared/job-schools.ts';
-import { sigilDef } from '../../../shared/sigil-catalog.ts';
+import { LEGEND_NIGHT, RISE_CARDS } from '../../../shared/squad-build.ts';
 import { knownJobs } from '../progress-store.ts';
 import { unitPic } from './art.ts';
 import { icon } from './icon-set.ts';
@@ -43,7 +43,7 @@ export class NotebookPanel {
     const mine = SCHOOLS.filter(s => findActor(s.id)?.faction === this.faction);
     const ids = new Set(mine.map(s => s.id));
     const name = (id: string) => findActor(id)?.name ?? id;
-    const advanced = mine.flatMap(s => s.advanced.map((a, i) => entry(`${s.id}:${i}`, a.job, `${name(s.id)}, cần ấn ${sigilDef(a.catalyst).name}`, a.skill, [s.id]))).join('');
+    const advanced = mine.flatMap(s => s.advanced.map((a, i) => entry(`${s.id}:${i}`, a.job, name(s.id), a.skill, [s.id]))).join('');
     const fused = FUSIONS.filter(f => f.schools.every(id => ids.has(id)))
       .map(f => entry(f.id, f.job, f.schools.map(name).join(' và '), f.skill, f.schools)).join('');
     const total = SCHOOLS.length * 2 + FUSIONS.length;
@@ -51,7 +51,7 @@ export class NotebookPanel {
     setHtml(this.root, `<div class="notebook-head"><div><h2>Sổ tay nghề</h2><div class="dim">Lên một nghề trong trận bất kỳ để mở khóa và xem chiêu của nghề đó.</div>
       <div class="bar count"><div class="fill" style="width:${(known.size / total) * 100}%"></div><span>${known.size}/${total}</span></div></div><button data-act="close">Đóng (N)</button></div>
       <div class="row">${tabs}</div>
-      <h4>Nghề cao cấp (nhà cấp 3, đủ 3 ấn, 1 rương)</h4><div class="entries" style="--accent:${hex(FACTIONS[this.faction].color)}">${advanced}</div>
-      <h4>Nghề huyền thoại do hai đội dung hợp (từ đêm 8, 1 rương)</h4><div class="entries" style="--accent:${hex(FACTIONS[this.faction].color)}">${fused}</div>`);
+      <h4>Nghề cao cấp (đội có nghề và đã nhận ${RISE_CARDS} thẻ)</h4><div class="entries" style="--accent:${hex(FACTIONS[this.faction].color)}">${advanced}</div>
+      <h4>Nghề huyền thoại do hai đội nghề cao cấp dung hợp (từ đêm ${LEGEND_NIGHT})</h4><div class="entries" style="--accent:${hex(FACTIONS[this.faction].color)}">${fused}</div>`);
   }
 }

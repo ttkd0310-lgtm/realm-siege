@@ -98,7 +98,7 @@ function enterPhase(world: World, e: Entity, phase: number): string {
         const side = sideFacing(e.x, e.z);
         if (outwardOf(side, e.x, e.z) < 12) {
           const id = structureAt(side, tangentOf(side, e.x, e.z)).id;
-          damageStructure(world, id, world.structures[id].maxHp * 0.6, null);
+          damageStructure(world, id, world.structures[id].maxHp * 0.6, null, e.def.id);
         }
         return 'nhổ đá tường làm vũ khí!';
       }

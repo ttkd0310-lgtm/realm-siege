@@ -41,7 +41,6 @@ export const BOSS_NIGHTS: ReadonlyArray<number> = [5, 8, 10];
 export const isBossNight = (night: number): boolean => BOSS_NIGHTS.includes(night);
 
 export interface WaveSpec {
-  sides: number;
   spawnSeconds: number;
   /** Counts for one player; the director scales them. */
   groups: Array<[monsterId: string, count: number]>;
@@ -66,7 +65,7 @@ export function waveFor(night: number, main: HordeId, second: HordeId): WaveSpec
   if (SECOND_SHARE[i] > 0) groups.push(...shareOut(total * SECOND_SHARE[i], b, night - 1, SPECIAL_SHARE[i]));
   // Every army keeps its greatest for the last night, so no boss is met twice.
   const bosses = night === 5 ? [a.bosses[0]] : night === 8 ? [b.bosses[0]] : night >= 10 ? [a.bosses.at(-1)!, b.bosses.at(-1)!] : [];
-  return { sides: SIDES[i], spawnSeconds: SPAWN_SECONDS[i], groups, bosses };
+  return { spawnSeconds: SPAWN_SECONDS[i], groups, bosses };
 }
 
 // ---- How dangerous every night is, on all difficulties alike ----
@@ -80,9 +79,23 @@ export function hordeScale(players: number): number {
 }
 
 /** Monsters grow tougher every night, faster towards the end when builds multiply. */
-const HP_BY_NIGHT = [1, 1.1, 1.25, 1.4, 1.6, 1.8, 2.1, 2.45, 2.9, 3.5];
-/** Friends cover for each other, so monsters are a little tougher against a team. */
-export const teamHpScale = (players: number): number => 1 + 0.4 * (Math.max(1, players) - 1);
+const HP_BY_NIGHT = [1, 1.1, 1.25, 1.4, 1.7, 2.05, 2.4, 2.8, 3.3, 4];
+// ---- What a team meets that a lone player does not ----
+// Four friends in one place beat a horde four times the size, so a team is stretched rather than only
+// outnumbered: more walls under attack at once, more strike forces and plots, more elites.
+const friends = (players: number): number => Math.max(1, players) - 1;
+const forTeam = (table: number[], players: number): number => table[Math.min(table.length - 1, friends(players))];
+/** Friends cover for each other, so monsters are a little tougher against a team. The fourth friend adds little: the four sides are all under attack by then. */
+export const teamHpScale = (players: number): number => forTeam([1, 1.3, 1.6, 1.7], players);
+/** Everybody strikes at the one boss, however many sides there are. */
+const teamBossScale = (players: number): number => forTeam([1, 1.7, 2.3, 2.8], players);
+/** A team heals and shields each other, so blows land a little harder on it. Bosses included. */
+export const teamDmgScale = (players: number): number => 1 + 0.07 * friends(players);
+/** Walls attacked in one night. The first night stays on one side for everybody, and a fourth friend is felt once the castle has had time to grow. */
+export const frontsFor = (night: number, players: number): number =>
+  Math.min(4, SIDES[Math.max(0, Math.min(SIDES.length, night) - 1)] + (night < 2 ? 0 : Math.min(night < 5 ? 1 : 2, Math.floor(Math.max(1, players) / 2))));
+/** Strike forces and plots that come on top for a team. */
+export const extraTrouble = (night: number, players: number): number => (night > 5 && players >= 2 ? 1 : 0);
 export function monsterHpScale(night: number): number {
   return HP_BY_NIGHT[Math.max(0, Math.min(HP_BY_NIGHT.length, night) - 1)];
 }
@@ -98,7 +111,7 @@ export const firstBossScale = (night: number, boss: { hp: number; dmg: number })
   (night === BOSS_NIGHTS[0] ? { hp: Math.min(1, FIRST_BOSS.hp / boss.hp), dmg: Math.min(1, FIRST_BOSS.dmg / boss.dmg) } : { hp: 1, dmg: 1 });
 /** Bosses met early are younger. */
 export function bossHpScale(night: number, players: number): number {
-  return BOSS_STAMINA * (night <= 5 ? 0.45 : night <= 8 ? 0.8 : 1) * (0.5 + 0.5 * players);
+  return BOSS_STAMINA * (night <= 5 ? 0.45 : night <= 8 ? 0.8 : 1) * teamBossScale(players);
 }
 
 /** Gold every player earns from killing the whole horde of a night. */
@@ -136,7 +149,7 @@ export const NIGHT_EVENTS: ReadonlyArray<NightEventDef> = [
   { id: 'iron', name: 'Đêm giáp sắt', desc: 'Mọi quái chặn thêm 7 sát thương mỗi đòn.', advice: 'Đòn nhỏ và nhanh mất tác dụng, cần đòn to.' },
   { id: 'blue_moon', name: 'Trăng xanh', desc: 'Mọi quái kháng thêm 35% phép.', advice: 'Dựa vào lính, cung và tháp canh.', unfairTo: 'ivory' },
   { id: 'fog', name: 'Sương mù', desc: 'Tầm đánh của quân trên tường giảm 30%.', advice: 'Xông ra ngoài hoặc đánh sát tường.', unfairTo: 'wild' },
-  { id: 'hunt', name: 'Đêm săn', desc: 'Một tinh anh rất mạnh xuất hiện, hạ được thì thêm một rương.', advice: 'Dồn đòn to vào nó.' },
+  { id: 'hunt', name: 'Đêm săn', desc: 'Một tinh anh rất mạnh xuất hiện, hạ được thì cả đội thêm một lượt thưởng.', advice: 'Dồn đòn to vào nó.' },
 ];
 export const eventDef = (id: NightEventId): NightEventDef => NIGHT_EVENTS.find(e => e.id === id)!;
 
@@ -155,5 +168,5 @@ export const ELITE_TRAITS: ReadonlyArray<{ id: EliteTrait; name: string; desc: s
   { id: 'sheltering', name: 'Che chở', desc: 'Quái quanh nó nhận ít sát thương hơn' },
 ];
 export const ELITE_HP = 6;
-export const elitesFor = (night: number, players: number): number => (night < 3 ? 0 : (night < 6 ? 1 : night < 9 ? 2 : 3) + Math.floor(players / 2));
+export const elitesFor = (night: number, players: number): number => (night < 3 ? 0 : (night < 6 ? 1 : night < 9 ? 2 : 3) + friends(players));
 export const eliteTraitCount = (night: number): number => (night < 6 ? 1 : night < 9 ? 2 : 3);

@@ -7,7 +7,7 @@ import { bossGuide } from '../../shared/boss-guide.ts';
 import { SIDE_NAMES, SPAWN_RADIUS, CASTLE_HALF, type Side } from '../../shared/game-constants.ts';
 import type { ForecastView } from '../../shared/protocol.ts';
 import {
-  bossHpScale, ELITE_TRAITS, firstBossScale, elitesFor, eliteTraitCount, HORDE_IDS, hordeScale, NIGHT_EVENTS, waveFor, type EliteTrait, type HordeId, type NightEventId,
+  bossHpScale, ELITE_TRAITS, firstBossScale, elitesFor, eliteTraitCount, frontsFor, HORDE_IDS, hordeScale, NIGHT_EVENTS, teamDmgScale, waveFor, type EliteTrait, type HordeId, type NightEventId,
 } from '../../shared/wave-table.ts';
 import { strikeDef, strikeUnits } from '../../shared/strikes.ts';
 import { makeElite } from './monster-tricks.ts';
@@ -65,7 +65,7 @@ export class WaveDirector {
     const wave = waveFor(night, world.hordes[0], world.hordes[1]);
     const sides: Side[] = [0, 1, 2, 3];
     shuffle(world, sides);
-    if (!again || this.attackSides.length === 0) this.attackSides = sides.slice(0, wave.sides).sort();
+    if (!again || this.attackSides.length === 0) this.attackSides = sides.slice(0, frontsFor(night, world.players.length)).sort();
     if (!again) world.strikes = drawStrikes(world, night, this.attackSides, world.strikes);
     const event = world.event = this.drawEvent(world, night, wave.bosses.length > 0);
     const scale = hordeScale(world.players.length);
@@ -149,7 +149,7 @@ export class WaveDirector {
       const boss = this.bosses.shift()!;
       const side = this.pickSide(world);
       const young = firstBossScale(world.night, boss);
-      this.place(world, boss, side, (world.rng() - 0.5) * 30, bossHpScale(world.night, world.players.length) * world.levelHp * young.hp).dmg *= world.levelDmg * young.dmg;
+      this.place(world, boss, side, (world.rng() - 0.5) * 30, bossHpScale(world.night, world.players.length) * world.levelHp * young.hp).dmg *= world.levelDmg * teamDmgScale(world.players.length) * young.dmg;
       this.bossTimer = BOSS_GAP;
       world.emit(['arrival', side]);
       world.emit(['a', `${boss.name} xuất hiện ở mặt ${SIDE_NAMES[side]}!`]);

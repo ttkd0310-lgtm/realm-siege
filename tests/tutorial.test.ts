@@ -43,7 +43,7 @@ for (const faction of ['holy', 'ivory', 'fury', 'wild'] as FactionId[]) {
       m.drainFx();
     }
     for (const id of provenSteps(m.view(0), 0)) seen.add(id);
-    const open = TUTORIAL.filter(s => s.id !== 'chest' && !seen.has(s.id)).map(s => s.id);
+    const open = TUTORIAL.filter(s => s.id !== 'rise' && !seen.has(s.id)).map(s => s.id);
     assert.deepEqual(open, [], `reached night ${m.world.night}`);
   });
 }

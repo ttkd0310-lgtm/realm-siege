@@ -4,7 +4,7 @@ import type { DamageType } from '../../shared/actor-types.ts';
 import { isInsideCastle, outwardOf, sideFacing, STRUCTURES_PER_SIDE } from '../../shared/castle-layout.ts';
 import type { Entity } from './sim-types.ts';
 import { modOf } from './stat-modifiers.ts';
-import { dropChest, gainXp } from './squad-growth.ts';
+import { extraReward, gainXp } from './squad-growth.ts';
 import { isBossKind } from '../../shared/actor-catalog.ts';
 import { heroLearns } from './hero-control.ts';
 import { logGold, logKill } from './night-report.ts';
@@ -23,8 +23,7 @@ export function awardKill(world: World, monster: Entity, killer: Entity | null, 
   feedWrath(world, value);
   gainXp(world, value * world.xpPerValue);
   heroLearns(world, value / world.nightValue, monster.x, monster.z, killer);
-  if (elite || boss) dropChest(world);
-  if (monster.prey) dropChest(world, true);
+  if (boss || monster.prey) extraReward(world, boss ? monster.def.name : 'con mồi lớn');
   const killerOwner = killer && killer.team === 0 ? killer.owner : -1;
   for (const p of world.players) {
     let amount = base * (1 + modOf(p.mods, 'gold', 'melee'));

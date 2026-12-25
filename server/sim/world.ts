@@ -9,11 +9,12 @@ import { GATE_HP, WALL_HP } from '../../shared/building-catalog.ts';
 import { KEEP_MAX_HP, MAX_ENTITIES } from '../../shared/game-constants.ts';
 import type { FxEvent, NightReport, Phase } from '../../shared/protocol.ts';
 import type { NightLog } from './night-report.ts';
+import { during, type Deed } from './deeds.ts';
 import { formationBonus } from './formation-effects.ts';
 import { SpatialHash } from './spatial-hash.ts';
 import { STATUS_COUNT, type Building, type Climb, type Entity, type PlayerState, type Structure, type Zone } from './sim-types.ts';
 import { readySkill, type ReadySkill } from '../../shared/sigil-catalog.ts';
-import { difficultyDmg, difficultyHp, monsterDmgScale, monsterHpScale, teamHpScale, type HordeId, type NightEventId } from '../../shared/wave-table.ts';
+import { difficultyDmg, difficultyHp, monsterDmgScale, monsterHpScale, teamDmgScale, teamHpScale, type HordeId, type NightEventId } from '../../shared/wave-table.ts';
 import type { StrikeId } from '../../shared/strikes.ts';
 import type { Strike } from './strike-forces.ts';
 import { freshTerrain, type TerrainView } from '../../shared/terrain-sides.ts';
@@ -95,7 +96,10 @@ export class World {
   ally: Entity | null = null;
   /** Strike forces of the coming (or current) night, and the measures paid for against them. */
   strikes: readonly Strike[] = [];
-  readonly preps = new Set<StrikeId>();
+  /** By whom each was paid. */
+  readonly preps = new Map<StrikeId, number>();
+  /** The choice behind whatever is dealing harm at this moment; see deeds.ts. */
+  deed: Deed | null = null;
   nextCounter = 0;
   robbedAt = -99;
   /** Gold carried off for good over the whole match. */
@@ -106,8 +110,6 @@ export class World {
   event: NightEventId | null = null;
   /** Gold handed to every player per point of monster gold value tonight. */
   goldPerValue = 0;
-  /** Tonight's chest has already fallen. */
-  chestDropped = false;
   /** Experience handed to every player per point of monster gold value tonight. */
   xpPerValue = 0;
   /** Gold value of tonight's whole horde. */
@@ -133,7 +135,7 @@ export class World {
   /** Below 1 while a lost night is being fought again. */
   retryEase = 1;
   get monsterHp(): number { return monsterHpScale(this.night) * this.levelHp * teamHpScale(this.players.length); }
-  get monsterDmg(): number { return monsterDmgScale(this.night) * this.levelDmg; }
+  get monsterDmg(): number { return monsterDmgScale(this.night) * this.levelDmg * teamDmgScale(this.players.length); }
   /** What the difficulty and earlier defeats make of any monster, bosses included. */
   get levelHp(): number { return difficultyHp(this.difficulty, this.night) * this.retryEase; }
   get levelDmg(): number { return difficultyDmg(this.difficulty, this.night) * this.retryEase; }
@@ -190,7 +192,8 @@ export class World {
 
   /** Runs something a little later in simulation time. */
   later(seconds: number, run: () => void): void {
-    this.delayed.push({ at: this.time + seconds, run });
+    const deed = this.deed;
+    this.delayed.push({ at: this.time + seconds, run: deed ? () => during(this, deed, run) : run });
   }
 
   runDelayed(): void {
@@ -216,7 +219,7 @@ export class World {
       attackTimer: this.rng() * stats.interval, skills: plainSkills(def), skillTimers: [2 + this.rng() * 4], mods, thinkTimer: this.rng() * 0.4,
       attackFlash: 0, target: null, targetStructure: -1, targetBuilding: null,
       statusTime: new Float32Array(STATUS_COUNT), statusPower: new Float32Array(STATUS_COUNT),
-      tauntBy: null, hurtBy: null, hurtAt: -99, waited: 0, dotSource: null, onWall: standsOnWall(def), home: null, postX: x, postZ: z,
+      tauntBy: null, hurtBy: null, hurtAt: -99, waited: 0, dotSource: null, dotDeed: null, deed: null, calledBy: null, onWall: standsOnWall(def), home: null, postX: x, postZ: z,
       hasOrder: false, orderX: x, orderZ: z, lifetime: -1, radius: 0.45 * def.scale, casts: 0,
       block: def.block, physRes: def.physRes, magRes: def.magRes, siege: def.siege, flying: def.flying,
       traits: [], prey: false, trickUsed: false, lifeUsed: false, phase: 0, trickAt: 0, trickUntil: 0, marchUntil: 0, downUntil: 0, kneeling: 0, steadyUntil: 0, lair: false, strike: null, plot: null, loot: 0, lootOf: -1,

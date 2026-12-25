@@ -108,15 +108,16 @@ export class HudTop {
       const best = Math.max(...view.players.map(p => p.kills));
       // What a lost player can still do about it, most useful first.
       const unused = !me || won ? [] : [
-        me.pendingCards > 0 ? `${me.pendingCards} lượt chọn thẻ` : '', me.heroPoints > 0 ? `${me.heroPoints} điểm chiêu của tướng` : '',
-        me.techPoints > 1 ? `${me.techPoints} điểm công nghệ` : '', me.chests > 0 ? `${me.chests} rương` : '', me.gold >= 150 ? `${me.gold} vàng` : '',
+        me.rewards > 0 ? `${me.rewards} phần thưởng` : '', me.heroPoints > 0 ? `${me.heroPoints} điểm chiêu của tướng` : '',
+        me.techPoints > 1 ? `${me.techPoints} điểm công nghệ` : '', me.gold >= 150 ? `${me.gold} vàng` : '',
       ].filter(Boolean);
       const fall = view.breakers.length === 0 ? '' : `<p>Phá Chính điện: ${view.breakers.map(([id, n]) => `<b>${esc(findActor(id)?.name ?? id)}</b> ${n}%`).join(', ')}.</p>`;
       const titles = awards(view.players, won);
+      this.banner.classList.remove('show');
       setHtml(this.end, `<div class="ending ${won ? 'won' : 'lost'}"><div class="title">${icon(won ? 'hero' : 'skull', 'crest')}<h1>${won ? 'Giữ được thành!' : 'Thành thất thủ'}</h1></div>
         <div class="strip panel"><div class="tale"><p class="lead">${won ? 'Bình minh thứ mười đã lên. Bầy quái tan rã, có đứa còn quên cả dép.' : `Chính điện sụp đổ ở đêm ${view.night}.`}</p>${fall}${unused.length > 0 ? `<p class="gold">Bạn còn chưa dùng: ${unused.join(', ')}.</p>` : ''}
         ${won && view.difficulty + 1 < DIFFICULTIES.length ? `<p class="gold">Đã mở độ khó ${esc(DIFFICULTIES[view.difficulty + 1].name)}: ${esc(DIFFICULTIES[view.difficulty + 1].desc)}</p>` : ''}
-        ${!won && view.retries > 0 ? `<p>Nhà, vàng và cấp vẫn còn nguyên, quái đêm đó sẽ yếu hơn. Còn ${view.retries} lần đánh lại.</p>` : ''}</div>
+        ${!won && view.retries > 0 ? `<p>Vàng, cấp và nhà còn đứng được giữ, quái đêm đó sẽ yếu hơn. Còn ${view.retries} lần đánh lại.</p>` : ''}</div>
         <div class="score">${view.players.map(p => `<div class="${p.kills === best && best > 0 ? 'best' : ''}" style="--accent:${hex(FACTIONS[p.faction].color)}">${unitPic(heroOf(p.faction).id)}<b>${esc(p.name)}</b><span>${icon('skull')} ${p.kills}</span> <span class="gold" title="Sao giành được qua các đêm">★ ${p.stars}/${TOTAL_NIGHTS * 3}</span><em class="award">${esc(titles.get(p.id) ?? '')}</em></div>`).join('')}</div>
         <div class="choices">${!won && view.retries > 0 ? `<button class="primary big" data-act="retry">Đánh lại đêm ${view.night}</button> ` : ''}
         <button class="${!won && view.retries > 0 ? '' : 'primary'} big" data-act="restart">Về phòng chờ</button></div></div></div>`);

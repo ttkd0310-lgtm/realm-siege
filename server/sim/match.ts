@@ -1,7 +1,7 @@
 // One match from first morning to the tenth night: phase flow, the per-tick
 // order of systems, and the views sent to clients.
 import type { FactionId } from '../../shared/actor-types.ts';
-import { CARDS_PER_NIGHT, DAY_SECONDS, daySeconds, START_GOLD, TICK_SECONDS, TOTAL_NIGHTS } from '../../shared/game-constants.ts';
+import { DAY_SECONDS, daySeconds, REWARDS_PER_NIGHT, START_GOLD, TICK_SECONDS, TOTAL_NIGHTS } from '../../shared/game-constants.ts';
 import type { BuildingView, Command, FxEvent, MatchView } from '../../shared/protocol.ts';
 import {
   encodeSnapshot, FLAG_AIRBORNE, FLAG_ATTACKING, FLAG_BUFFED, FLAG_ON_WALL, FLAG_STUNNED, OWNER_NONE, STATUS_LOOT, type SnapshotEntity,
@@ -22,7 +22,7 @@ import { slotCooldown } from './skill-casting.ts';
 import { AGES, ageOf, beastStage } from '../../shared/ages.ts';
 import { isBossKind } from '../../shared/actor-catalog.ts';
 import { GOLD_PER_NIGHT, RETRY_EASE, retriesFor, teamGold } from '../../shared/wave-table.ts';
-import { dropChest, morningRerolls, refreshOffer } from './squad-growth.ts';
+import { morningRerolls, refreshOffer } from './squad-growth.ts';
 import { closeLog, openLog, keepBreakers } from './night-report.ts';
 import { tickMoat } from './tech-rules.ts';
 import { closeLair, openWilds, postAlly, tickStones } from './wilds.ts';
@@ -76,7 +76,7 @@ export class Match {
     const p: PlayerState = {
       id: this.world.players.length, name, faction, ready: false, connected: true, gold: START_GOLD, techPoints: TECH_START_POINTS,
       tech: new Set(), kills: 0, stars: 0, autocast: true, mods: emptyMods(), hero: null, heroRespawn: 0, heroPath: -1, growth: newHeroGrowth(),
-      xp: 0, cardLevel: 0, pendingCards: 0, offer: [], rerolls: 0, pinned: -1, chests: 0, sigilMoves: 0, houseMoves: HOUSE_MOVES, wrath: 0, visit: newVisit(), visitTicks: 0, visitX: 0, visitZ: 0, ghosts: [],
+      xp: 0, cardLevel: 0, cardsDue: 0, relicsDue: 0, offer: [], taken: new Map(), rerolls: 0, pinned: -1, houseMoves: HOUSE_MOVES, wrath: 0, visit: newVisit(), visitTicks: 0, visitX: 0, visitZ: 0, ghosts: [],
     };
     this.world.players.push(p);
     return p;
@@ -120,8 +120,6 @@ export class Match {
     w.retryEase = again ? w.retryEase * RETRY_EASE : 1;
     this.dayTimer = daySeconds(w.difficulty, night) + (LAIR_NIGHTS.includes(night) ? LAIR_DAY_SECONDS : 0);
     if (night > 1 || again) {
-      // Nobody goes without: a night whose elite was never slain still leaves its chest.
-      if (!w.chestDropped && !again) { w.night = night - 1; dropChest(w); w.night = night; }
       if (!again) awardNightSurvived(w);
       if (!again) for (const p of w.players) {
         let academy = 0;
@@ -142,8 +140,8 @@ export class Match {
       for (const e of w.entities) if (e.team === 0) e.hp = e.maxHp;
     }
     for (const p of w.players) { p.ready = false; p.houseMoves = HOUSE_MOVES; morningRerolls(w, p); }
-    if (again) { w.nightLog = null; w.report = null; } else closeLog(w, keepAtDawn);
-    w.chestDropped = false;
+    // A lost night was told when it was lost, and its report stays for the second try.
+    if (again) w.nightLog = null; else closeLog(w, keepAtDawn);
     w.zones = [];
     w.bolts = [];
     w.climbs = [];
@@ -161,7 +159,7 @@ export class Match {
     openWilds(w, night);
     w.goldPerValue = (GOLD_PER_NIGHT[night - 1] * teamGold(w.players.length)) / Math.max(1, this.director.goldValue);
     w.nightValue = Math.max(1, this.director.goldValue);
-    w.xpPerValue = CARDS_PER_NIGHT[night - 1] / Math.max(1, this.director.goldValue);
+    w.xpPerValue = REWARDS_PER_NIGHT[night - 1] / Math.max(1, this.director.goldValue);
     if (!again && night > 1 && ageOf(night) > ageOf(night - 1)) w.emit(['a', `Thời đại mới: ${AGES[ageOf(night)].name}!`]);
     w.emit(['a', again ? `Đánh lại đêm ${night}. Lần này quái yếu hơn, hãy dùng hết vàng và thẻ!` : night === 1 ? 'Bình minh. Dựng quân trước khi đêm xuống!' : `Đã qua đêm ${night - 1}. Chuẩn bị cho đêm ${night}!`]);
   }
@@ -294,6 +292,7 @@ export class Match {
 
     if (w.keepHp <= 0) {
       w.phase = 'lost';
+      closeLog(w, 0, true);
       w.emit(['a', 'Chính điện đã sụp đổ. Thành thất thủ!']);
     } else if (w.phase === 'night' && this.director.finished && crewToCome(w) === 0 && w.monstersAlive <= 0) {
       if (w.night >= TOTAL_NIGHTS) {
@@ -350,7 +349,7 @@ export class Match {
       enemiesLeft: w.monstersAlive + this.director.remaining + crewToCome(w), keepHp: Math.round(w.keepHp), keepMax: w.keepMax,
       structureHp: w.structures.map(s => Math.round(s.hp)), structureMax: w.structures.map(s => s.maxHp),
       wallLevel: [...w.wallLevel], attackSides: [...w.attackSides],
-      hordes: w.hordes, forecast: shownForecast(w, this.director.forecast), preps: [...w.preps],
+      hordes: w.hordes, forecast: shownForecast(w, this.director.forecast), preps: [...w.preps.keys()],
       players: w.players.map(p => {
         const house = wrathHouse(w, p);
         return {
@@ -360,10 +359,10 @@ export class Match {
           heroLevel: p.growth.level, heroXp: Math.round(p.growth.xp * 100) / 100, heroPoints: p.growth.points, heroMastery: p.growth.mastery,
           heroSkills: p.growth.skills, heroEvolutions: p.growth.evolutions, heroEnergy: Math.floor(p.growth.energy), heroRanks: p.growth.ranks,
           heroSigils: p.growth.sigils, dashIn: Math.max(0, Math.ceil(p.growth.dashReadyAt - w.time)),
-          heroElements: p.growth.elements, relics: p.growth.relics, relicOffer: p.growth.relicOffer,
+          heroElements: p.growth.elements, relics: p.growth.relics,
           heroCooldowns: p.hero ? p.hero.skills.map((_, i) => Math.max(0, Math.ceil(p.hero!.skillTimers[i] ?? 0))) : [Math.max(0, Math.ceil(p.heroRespawn))],
-          xp: Math.round(p.xp * 100) / 100, cardLevel: p.cardLevel, pendingCards: p.pendingCards, offer: p.offer, rerolls: p.rerolls,
-          pinned: p.pinned, chests: p.chests, sigilMoves: p.sigilMoves, houseMoves: canShift(p) ? 99 : p.houseMoves, wrath: Math.floor(p.wrath), wrathMax: house ? WRATH_MAX : 0,
+          xp: Math.round(p.xp * 100) / 100, cardLevel: p.cardLevel, rewards: p.cardsDue + p.relicsDue, offer: p.offer, rerolls: p.rerolls,
+          pinned: p.pinned, houseMoves: canShift(p) ? 99 : p.houseMoves, wrath: Math.floor(p.wrath), wrathMax: house ? WRATH_MAX : 0,
           wrathBlocked: house?.razedOn === w.night, visit: { ...p.visit },
         };
       }),

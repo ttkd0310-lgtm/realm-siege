@@ -1,9 +1,8 @@
 // A scripted builder used by tests and balance runs: it spends gold the way a
 // sensible player would, without any hidden information.
 import { squadKindsOf, standsOnWall } from '../shared/actor-catalog.ts';
-import { baseJobsOf, fusionChoices, isBaseJob, LEGEND_NIGHT, readyBranches, schoolOf, schoolsFor } from '../shared/squad-build.ts';
+import { baseJobsOf, cardsTaken, isBaseJob, RISE_CARDS, schoolsFor } from '../shared/squad-build.ts';
 import { elementRoom } from '../shared/hero-elements.ts';
-import { squadsOf } from '../server/sim/squad-growth.ts';
 import type { ActorDef, FactionId } from '../shared/actor-types.ts';
 import type { BuildingKind } from '../shared/building-catalog.ts';
 import { placementProblem, snapRect, YARD_HALF } from '../shared/placement-rules.ts';
@@ -88,7 +87,7 @@ export function botSpend(match: Match, playerId: number): void {
   match.command(playerId, { t: 'skipDay' });
 }
 
-/** Joins schools, spends cards (wanting catalysts first) and opens chests. */
+/** Joins schools and takes rewards: higher jobs first, then the cards that lead to them. */
 export function growSquads(match: Match, playerId: number): void {
   const w = match.world;
   const p = w.players[playerId];
@@ -102,25 +101,13 @@ export function growSquads(match: Match, playerId: number): void {
     const worth = (index: number): number => {
       const c = p.offer[index];
       if (c.t === 'gold') return 0;
+      if (c.t === 'rise') return c.use === 'fuse' ? 1 : 9;
+      if (c.t === 'relic') return 5;
       const b = w.buildings.find(x => x.id === c.squad);
-      if (c.t === 'skill') return 5;
-      const wants = schoolOf(b?.unit?.id)?.advanced.some(a => a.catalyst === c.sigil);
-      return c.slot === 0 ? (wants ? 9 : 4) : 2;
+      return b?.build && b.level > 1 && cardsTaken(b.build) < RISE_CARDS ? 7 : c.t === 'skill' ? 5 : b ? 4 : 3;
     };
     const best = p.offer.map((_, k) => k).sort((a, b) => worth(b) - worth(a))[0];
     if (match.command(playerId, { t: 'card', index: best }) !== null) break;
-  }
-  for (let guard = 0; guard < 12 && p.chests > 0; guard++) {
-    const squads = squadsOf(w, p);
-    const ready = squads.find(s => readyBranches(s).length > 0);
-    if (ready) { match.command(playerId, { t: 'chest', id: ready.id, use: readyBranches(ready)[0] === 0 ? 'branch0' : 'branch1', partner: -1 }); continue; }
-    const late = w.night >= LEGEND_NIGHT;
-    const pure = late ? squads.find(s => s.build.tier === 2) : undefined;
-    const fuse = late ? squads.find(s => fusionChoices(s, squads).length > 0) : undefined;
-    if (pure) match.command(playerId, { t: 'chest', id: pure.id, use: 'pure', partner: -1 });
-    else if (fuse) match.command(playerId, { t: 'chest', id: fuse.id, use: 'fuse', partner: fusionChoices(fuse, squads)[0].partner });
-    else if (w.night >= 6) match.command(playerId, { t: 'chest', id: -1, use: 'cards', partner: -1 });
-    else break;
   }
 }
 

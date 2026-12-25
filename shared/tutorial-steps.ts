@@ -5,7 +5,7 @@ import { elementRoom } from './hero-elements.ts';
 import { levelFor, ULTIMATE } from './hero-kits.ts';
 import { frontOf } from './house-place.ts';
 import type { BuildingView, MatchView, PlayerView } from './protocol.ts';
-import { isBaseJob, readyBranches, schoolsFor, squadRules } from './squad-build.ts';
+import { cardsTaken, isBaseJob, RISE_CARDS, schoolsFor } from './squad-build.ts';
 import { isUnlocked } from './tech-catalog.ts';
 import { WRATHS } from './wrath.ts';
 
@@ -59,8 +59,8 @@ export const TUTORIAL: ReadonlyArray<TutorialStep> = [
     target: ['#plot-bar [data-act="pull"]'], when: v => v.phase === 'night' && v.plots.some(p => p.trap && p.there > 0), practice: 'pull' },
   { id: 'boss', title: 'Xem mặt trùm', text: 'Đêm nay có trùm. Bấm vào tên nó ở bảng Đêm tới để xem các chiêu và điểm yếu.', why: 'Vệt đỏ trên đất báo trước đòn của trùm: rời khỏi đó. Đánh trúng điểm yếu thì nó nằm choáng, mọi đòn đau hơn 50%.',
     target: ['#forecast .boss', '#forecast [data-act="fold"]'], when: v => day(v) && v.forecast.bosses.length > 0 },
-  { id: 'card', title: 'Chọn thẻ', text: 'Mở bảng Thẻ và chọn một thẻ.', why: 'Mỗi thẻ đổi cách đánh của đúng đội ghi trên thẻ. Dồn thẻ cho một đội thì đội đó sớm lên nghề.',
-    target: ['#xpbar [data-act="cards"]'], when: (v, me) => day(v) && me.offer.length > 0, done: (v, me) => squadsOf(v, me).some(b => b.build!.slots.length > 1 || b.build!.slots[0].sigils.length > 0) },
+  { id: 'card', title: 'Nhận thưởng', text: 'Bấm nút Thưởng (phím C) và chọn 1 trong 4 thẻ.', why: `Mỗi thẻ đổi cách đánh của đúng đội ghi trên thẻ, đến hết trận. Đội có nghề và đủ ${RISE_CARDS} thẻ thì được lên nghề cao cấp.`,
+    target: ['#xpbar [data-act="cards"]'], when: (v, me) => day(v) && me.offer.length > 0, done: (v, me) => me.heroSigils.length > 0 || squadsOf(v, me).some(b => cardsTaken(b.build!) > 0) },
   { id: 'element', title: 'Chọn nguyên tố', text: 'Mở bảng tướng và chọn một nguyên tố.', why: 'Mọi chiêu và đòn đánh của tướng mang thêm nguyên tố đó đến hết trận.',
     target: ['#hero-plate'], when: (v, me) => day(v) && (me.heroElements.length > 0 || elementRoom(v.night) > 0), done: (_, me) => me.heroElements.length > 0 },
   { id: 'forge', title: 'Dựng Lò rèn', text: 'Mở mục Công trình và dựng Lò rèn.', why: 'Phải có Lò rèn thì mới nâng được nhà quân. Đặt gần nhà quân thì đội đó đánh xuyên giáp.',
@@ -78,9 +78,9 @@ export const TUTORIAL: ReadonlyArray<TutorialStep> = [
     when: (v, me) => day(v) && squadsOf(v, me).some(b => b.level >= 2 && isBaseJob(findActor(b.unit!)!) && schoolsFor(findActor(b.unit!)!).some(u => isUnlocked(me.faction, u.id, new Set(me.tech)))), done: (v, me) => squadsOf(v, me).some(b => b.build!.tier >= 1) },
   { id: 'ultimate', title: 'Chọn chiêu cuối', text: 'Bấm dấu + trên ô R và chọn một con đường.', why: 'Không tốn điểm, nhưng không đổi lại được trong trận này.',
     target: ['#skillbar .learn[data-arg="3"]'], when: (_, me) => me.heroLevel >= levelFor(ULTIMATE, 1), done: (_, me) => me.heroPath >= 0 },
-  { id: 'chest', title: 'Dùng rương lên nghề', text: 'Một đội đã đủ điều kiện. Mở Rương và chọn nghề cao cấp cho đội đó.', why: 'Nghề cao cấp thay chiêu chính bằng một chiêu mạnh hơn hẳn.',
-    target: ['#xpbar [data-act="chest"]'],
-    when: (v, me) => squadsOf(v, me).some(b => b.build!.tier >= 2) || (me.chests > 0 && squadsOf(v, me).some(b => readyBranches({ id: b.id, unit: findActor(b.unit!)!, level: b.level, build: b.build!, rules: squadRules(me.faction, me.tech) }).length > 0)),
+  { id: 'rise', title: 'Lên nghề cao cấp', text: 'Một đội đã đủ điều kiện. Mở Thưởng và chọn thẻ Lên nghề.', why: 'Chiêu chính của đội đổi thành một chiêu mạnh hơn hẳn. Hai thẻ là hai hướng khác nhau, không đổi lại được.',
+    target: ['#xpbar [data-act="cards"]'],
+    when: (v, me) => squadsOf(v, me).some(b => b.build!.tier >= 2) || me.offer.some(c => c.t === 'rise'),
     done: (v, me) => squadsOf(v, me).some(b => b.build!.tier >= 2) },
   { id: 'rage', title: 'Dựng nhà tích nộ', text: 'Mở mục Công trình và dựng ngôi nhà tích nộ của phe bạn.', why: 'Quái chết ban đêm làm nộ đầy dần. Nộ chưa dùng thì để dành được sang đêm sau.',
     target: Object.values(WRATHS).map(w => `#buildbar .card[data-arg="${w.kind}"]`).concat('#buildbar [data-arg="house"]', '#buildbar [data-act="fold"]'),

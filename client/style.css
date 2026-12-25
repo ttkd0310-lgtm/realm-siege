@@ -122,6 +122,14 @@ button small { display: block; font-size: 11px; font-weight: 600; opacity: .8; }
 #players .who b { display: block; font-size: 13.5px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #players .kills { font-weight: 800; font-variant-numeric: tabular-nums; }
 #players .away { opacity: .5; }
+/* Three friends or more: one short line each, so the coming night keeps its room below. */
+#players:has(.row:nth-child(3)) .row { padding: 1px 0; }
+#players:has(.row:nth-child(3)) .pic { width: 22px; height: 22px; border-radius: 6px; }
+#players:has(.row:nth-child(3)) .who { display: flex; gap: 5px; align-items: baseline; font-size: 11px; white-space: nowrap; overflow: hidden; }
+@media (max-height: 820px) {
+  #left:has(#players .row:nth-child(3)) > #advice .step.first small { display: none; }
+  #left:has(#players .row:nth-child(3)) > #forecast { min-height: 150px; }
+}
 #toasts, #errors { display: flex; flex-direction: column; gap: 5px; pointer-events: none !important; }
 /* News stands beside the column, so it never squeezes the forecast. */
 /* Refusals show above every panel: they answer the press that was just made. */

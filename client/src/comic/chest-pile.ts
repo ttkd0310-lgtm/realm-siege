@@ -1,4 +1,4 @@
-// The player's unopened chests, standing by the steps of the keep where nothing may be built.
+// One chest for every reward the player has still to choose, standing by the steps of the keep where nothing may be built.
 // A new one drops from above and settles, so a reward is seen in the world and not only on a button.
 import { Group, Mesh, type BufferGeometry, type Scene } from 'three';
 import { BODY, INK, SHADE } from './comic-shading.ts';

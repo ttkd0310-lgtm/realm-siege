@@ -11,8 +11,8 @@ import type { RelicId } from './hero-relics.ts';
 import type { VisitView } from './expeditions.ts';
 import type { LairView } from './wilds.ts';
 import { HERO_TRAITS, type HeroRanks, type HeroTrait } from './hero-growth.ts';
-import { SIGILS, type CommonSigil } from './sigil-catalog.ts';
-import type { Card, SquadBuild } from './squad-build.ts';
+import type { CommonSigil } from './sigil-catalog.ts';
+import type { Reward, SquadBuild } from './squad-build.ts';
 import { SCOUT_WHAT, type ScoutWhat } from './scouting.ts';
 import type { PlotId, PlotView } from './plots.ts';
 import { isStrikeId, type StrikeId } from './strikes.ts';
@@ -61,19 +61,14 @@ export type Command =
   | { t: 'steer'; x: number; z: number }
   | { t: 'dash'; x: number; z: number }
   | { t: 'trait'; trait: HeroTrait }
-  | { t: 'engrave'; slot: number; sigil: CommonSigil }
   | { t: 'element'; element: HeroElement }
-  /** Takes one of the artifacts on offer. */
-  | { t: 'relic'; index: number }
   | { t: 'cast'; id: number; slot: number; x: number; z: number } // id -1 = the hero
+  /** Takes one of the rewards on the table, whatever its kind. */
   | { t: 'card'; index: number }
   | { t: 'reroll' }
   | { t: 'pin'; id: number }
   | { t: 'school'; id: number; unit: string }
-  | { t: 'chest'; id: number; use: ChestUse; partner: number }
   | { t: 'path'; index: number }
-  /** Moves one sigil between two of the player's squads. */
-  | { t: 'sigil'; from: number; slot: number; index: number; to: number; toSlot: number }
   | { t: 'difficulty'; level: number }
   | { t: 'pause'; on: boolean }
   | { t: 'autocast'; on: boolean }
@@ -85,12 +80,8 @@ export type Command =
   /** Test aid, accepted only when the server runs with REALM_SIEGE_CHEATS=1. */
   | { t: 'cheat'; gold: number; night: number };
 
-/** What a job chest is spent on: two cards, an advanced branch, or a legendary job. */
-export type ChestUse = 'cards' | 'branch0' | 'branch1' | 'pure' | 'fuse';
-const CHEST_USES: ReadonlyArray<ChestUse> = ['cards', 'branch0', 'branch1', 'pure', 'fuse'];
-
 const BUILDING_KINDS: ReadonlyArray<string> = [
-  'squad', 'forge', 'academy', 'catapult', 'tower', 'library', 'drill_yard', 'infirmary', 'sigil_forge', 'holy_chapel', 'ivory_spire', 'fury_arena', 'wild_grove',
+  'squad', 'forge', 'academy', 'catapult', 'tower', 'library', 'drill_yard', 'infirmary', 'holy_chapel', 'ivory_spire', 'fury_arena', 'wild_grove',
   'holy_tomb', 'ivory_orrery', 'fury_idol', 'wild_circle',
 ];
 
@@ -144,22 +135,14 @@ export function parseCommand(raw: unknown): Command | null {
     case 'steer': case 'dash':
       return isCoord(c.x) && isCoord(c.z) && Math.abs(c.x) <= 1 && Math.abs(c.z) <= 1 ? { t: c.t, x: c.x, z: c.z } : null;
     case 'trait': { const trait = HERO_TRAITS.find(x => x.id === c.trait); return trait ? { t: 'trait', trait: trait.id } : null; }
-    case 'engrave': { const sigil = SIGILS.find(x => x.id === c.sigil); return sigil && isInt(c.slot, 0, HERO_SLOTS - 1) ? { t: 'engrave', slot: c.slot, sigil: sigil.id } : null; }
     case 'element': { const e = HERO_ELEMENTS.find(x => x.id === c.element); return e ? { t: 'element', element: e.id } : null; }
-    case 'relic': return isInt(c.index, 0, 2) ? { t: 'relic', index: c.index } : null;
     case 'cast':
       return isInt(c.id, -1, 65535) && isInt(c.slot, 0, 7) && isCoord(c.x) && isCoord(c.z) ? { t: 'cast', id: c.id, slot: c.slot, x: c.x, z: c.z } : null;
     case 'card': return isInt(c.index, 0, 3) ? { t: 'card', index: c.index } : null;
     case 'reroll': return { t: 'reroll' };
     case 'pin': return isInt(c.id, -1, 65535) ? { t: 'pin', id: c.id } : null;
     case 'school': return isInt(c.id, 0, 65535) && typeof c.unit === 'string' && c.unit.length <= 32 ? { t: 'school', id: c.id, unit: c.unit } : null;
-    case 'chest':
-      return isInt(c.id, -1, 65535) && isInt(c.partner, -1, 65535) && CHEST_USES.includes(c.use as ChestUse)
-        ? { t: 'chest', id: c.id, use: c.use as ChestUse, partner: c.partner } : null;
     case 'path': return isInt(c.index, 0, 2) ? { t: 'path', index: c.index } : null;
-    case 'sigil':
-      return isInt(c.from, 0, 65535) && isInt(c.to, 0, 65535) && isInt(c.slot, 0, 7) && isInt(c.toSlot, 0, 7) && isInt(c.index, 0, 3)
-        ? { t: 'sigil', from: c.from, slot: c.slot, index: c.index, to: c.to, toSlot: c.toSlot } : null;
     case 'difficulty': return isInt(c.level, 0, 5) ? { t: 'difficulty', level: c.level } : null;
     case 'pause': return typeof c.on === 'boolean' ? { t: 'pause', on: c.on } : null;
     case 'autocast': return typeof c.on === 'boolean' ? { t: 'autocast', on: c.on } : null;
@@ -194,7 +177,7 @@ export interface PlayerView {
   /** Progress to the hero's next level, 0..1. */
   heroXp: number;
   heroPoints: number;
-  /** Points for traits and sigils. */
+  /** Points for traits. */
   heroMastery: number;
   /** Rank of each skill slot; 0 is not learned. */
   heroSkills: number[];
@@ -202,23 +185,21 @@ export interface PlayerView {
   heroEvolutions: number[];
   heroEnergy: number;
   heroRanks: HeroRanks;
-  /** Sigils engraved on each hero skill, in slot order. */
-  heroSigils: CommonSigil[][];
+  /** Cards the hero has taken; they bend all of its skills. */
+  heroSigils: CommonSigil[];
   heroElements: HeroElement[];
   relics: RelicId[];
-  relicOffer: RelicId[];
   /** Seconds until the hero can dash again. */
   dashIn: number;
-  /** Progress to the next card, 0..1. */
+  /** Progress to the next reward, 0..1. */
   xp: number;
   cardLevel: number;
-  pendingCards: number;
-  offer: Card[];
+  /** Choices still to be made, the one on the table included. */
+  rewards: number;
+  /** The table: four cards, or three artifacts. */
+  offer: Reward[];
   rerolls: number;
   pinned: number;
-  chests: number;
-  /** Sigils that can still be moved today at the sigil forge. */
-  sigilMoves: number;
   /** Settled houses that can still be moved today. */
   houseMoves: number;
   /** Rage stored for the great spell and how much a full store holds; 0 without the house. */
@@ -280,10 +261,41 @@ export interface ForecastView {
   strikes: Array<{ id: StrikeId; side: Side; count: number }>;
 }
 
-/** How the night that just ended went. */
+export interface SquadDeed {
+  id: number;
+  unit: string;
+  tier: number;
+  kills: number;
+  /** Percent of everything this player's hero and squads dealt. */
+  share: number;
+  /** Members lost. */
+  fallen: number;
+}
+/** What one choice of a player did that night. Counted, never guessed; what cannot be counted is not listed. */
+export interface PickDeed {
+  what: 'reward' | 'trap' | 'ambush' | 'prep' | 'wrath';
+  /** Sigil, artifact, plot or strike force; the actor a skill came from; 'rise' for a higher job; the faction for the wrath. */
+  ref: string;
+  /** House it belongs to, -1 for the hero or the castle. */
+  squad: number;
+  /** What it won, less what it cost: below 0 the player would have been better off without it. */
+  amount: number;
+  /** 'seconds' of waiting saved on skills, 'times' it took effect, 'stopped' monsters whose trick failed. */
+  unit: 'damage' | 'kills' | 'stopped' | 'healed' | 'seconds' | 'gold' | 'times';
+  /** Chosen since the dawn before. */
+  fresh: boolean;
+}
+export interface BreachDeed { side: Side; /** Pieces of wall and gate broken. */ count: number; /** Actor id, 'plot:<PlotId>', or '' when nobody in particular. */ by: string; /** Its share of the harm to those pieces. */ percent: number }
+/** How a plot ended: kept from its end, finished, finished and then torn down, or still going at dawn. */
+export interface PlotDeed { id: PlotId; side: Side; end: 'foiled' | 'done' | 'broken' | 'loose'; by: 'trap' | 'ambush' | 'hero' | 'fight' | null }
+
+/** How the night that just ended went; a lost one is told as well, and stays until the next. */
 export interface NightReport {
   night: number;
   seconds: number;
+  lost: boolean;
+  breaches: BreachDeed[];
+  plots: PlotDeed[];
   /** By player id. */
   players: Array<{
     /** Keep unhurt, no wall broken, own hero never fell. */
@@ -292,11 +304,17 @@ export interface NightReport {
     heroKills: number;
     gold: number;
     best: { unit: string; kills: number } | null;
+    /** The hero's percent of what this player dealt. */
+    heroShare: number;
+    /** The three that did most, best first. */
+    squads: SquadDeed[];
+    /** Fresh ones first, then by size. */
+    picks: PickDeed[];
   }>;
 }
 
 export interface MatchView {
-  /** The last night survived, or null before the first dawn and after a retry. */
+  /** The last night fought, or null before the first is over. */
   report: NightReport | null;
   phase: Phase;
   night: number;
@@ -373,4 +391,4 @@ export type ServerMessage =
   | { t: 'replaced' }   // the same browser opened the game in a newer tab
   | { t: 'error'; msg: string };
 
-export const PROTOCOL_VERSION = '29';
+export const PROTOCOL_VERSION = '31';

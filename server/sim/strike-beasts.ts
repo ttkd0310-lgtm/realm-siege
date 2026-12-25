@@ -5,6 +5,7 @@ import { findActor } from '../../shared/actor-catalog.ts';
 import { isInsideCastle, outwardOf, sideFacing } from '../../shared/castle-layout.ts';
 import { isPerched, isRanged } from './combat.ts';
 import { applyStatus, round1 } from './damage.ts';
+import { notePrep } from './deeds.ts';
 import { stepToward } from './movement.ts';
 import { nearestHouse } from './strike-forces.ts';
 import { ST, type Entity } from './sim-types.ts';
@@ -53,7 +54,8 @@ function actSpore(world: World, e: Entity): boolean {
   // Pulled out of the ground at last, it goes on like any other monster.
   if (e.phase === 2) return false;
   if (world.frenzy || world.time >= e.trickUntil) { e.phase = 2; return false; }
-  if (world.time >= e.trickAt && e.casts < SPROUTS && !world.preps.has('fungi')) {
+  if (world.preps.has('fungi')) notePrep(world, 'fungi', 1, e);
+  else if (world.time >= e.trickAt && e.casts < SPROUTS) {
     e.casts++;
     e.trickAt = world.time + SPROUT_EVERY;
     child(world, e, 'm_sporeling');
@@ -66,16 +68,18 @@ export function thinkBeast(world: World, e: Entity): void {
   if (e.def.behavior === 'rooter' && e.phase === 1 && !world.preps.has('fungi')) {
     world.hash.forEachNear(e.x, e.z, SPORE_REACH, o => { if (o.team !== e.team) applyStatus(o, 'weak', 1, SPORE_WEAK, e); });
   }
-  if (e.def.behavior === 'lure' && !world.preps.has('mimics') && outwardOf(sideFacing(e.x, e.z), e.x, e.z) < LURE_OUT) {
-    world.hash.forEachNear(e.x, e.z, LURE_REACH, o => { if (o.team !== e.team && isRanged(o) && o.def.cls !== 'hero') applyStatus(o, 'taunt', 1, 1, e); });
+  if (e.def.behavior === 'lure' && outwardOf(sideFacing(e.x, e.z), e.x, e.z) < LURE_OUT) {
+    if (world.preps.has('mimics')) notePrep(world, 'mimics', 1, e);
+    else world.hash.forEachNear(e.x, e.z, LURE_REACH, o => { if (o.team !== e.team && isRanged(o) && o.def.cls !== 'hero') applyStatus(o, 'taunt', 1, 1, e); });
   }
 }
 
 function grab(world: World, e: Entity): void {
-  if (world.time < e.trickAt || world.preps.has('crabs') || isInsideCastle(e.x, e.z)) return;
+  if (world.time < e.trickAt || isInsideCastle(e.x, e.z)) return;
   if (outwardOf(sideFacing(e.x, e.z), e.x, e.z) > GRAB_OUT + e.radius) return;
   const prey = world.hash.nearest(e.x, e.z, GRAB_REACH, o => o.team !== e.team && isPerched(o));
   if (!prey) return;
+  if (world.preps.has('crabs')) { notePrep(world, 'crabs', 1, e); return; }
   e.trickAt = world.time + GRAB_EVERY;
   e.attackFlash = 0.35;
   dragDown(world, prey, e.x, e.z, DOWN_SECONDS);
@@ -93,7 +97,7 @@ function actMoth(world: World, e: Entity, dt: number): boolean {
     e.flying = false;
     e.trickAt = world.time + BROOD_SECONDS;
     world.emit(['g', round1(e.x), round1(e.z), 2.5, BROOD_SECONDS]);
-    if (world.preps.has('moths')) applyStatus(e, 'stun', SMOKE_SECONDS);
+    if (world.preps.has('moths')) { applyStatus(e, 'stun', SMOKE_SECONDS); notePrep(world, 'moths', 1, e); }
     return true;
   }
   if (world.time < e.trickAt) return true;
@@ -111,9 +115,10 @@ const GROWN: Readonly<Record<string, string>> = { m_drake: 'm_drake2', m_drake2:
 /** A monster has fallen: the nearest drake eats it. */
 export function feedDrakes(world: World, fallen: Entity): void {
   // Summons and fellow beasts of the same litter are no food, so nothing breeds its own dinner.
-  if (fallen.lifetime >= 0 || fallen.def.id in GROWN || world.preps.has('drakes')) return;
+  if (fallen.lifetime >= 0 || fallen.def.id in GROWN) return;
   const drake = world.hash.nearest(fallen.x, fallen.z, FEED_REACH, o => o.def.id in GROWN && o !== fallen);
   if (!drake) return;
+  if (world.preps.has('drakes')) { notePrep(world, 'drakes', 1, drake); return; }
   drake.casts++;
   if (drake.casts < FEED_TO_GROW) return;
   drake.casts = 0;

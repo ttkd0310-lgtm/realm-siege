@@ -11,7 +11,7 @@ const STATS: TechStat[] = [
   'lifesteal', 'burn', 'chill', 'pierce', 'cleave', 'giantSlayer', 'executioner', 'crit', 'stunChance', 'mark',
   'thorns', 'dodge', 'lastStand', 'wallCover', 'bloodlust', 'secondWind', 'skillRadius', 'skillEcho', 'sunder',
   'giantCap', 'squadCap', 'interest', 'heroAura',
-  'mainSigils', 'extraSlot', 'tempo', 'reaction', 'evoTwice', 'freeSchool', 'nightMove', 'salvage', 'influence', 'influenceStack', 'towerBurst', 'ballista',
+  'moreSigils', 'quickRise', 'extraSlot', 'tempo', 'reaction', 'evoTwice', 'freeSchool', 'nightMove', 'salvage', 'influence', 'influenceStack', 'towerBurst', 'ballista',
   'catapultFire', 'wallBlast', 'wallReflect', 'moat', 'moatDmg', 'bulwark', 'eggEarly', 'beastWide', 'beastEcho', 'beastRebirth', 'soleBeast', 'rally',
   'rage', 'sortieDmg', 'longshot',
 ];

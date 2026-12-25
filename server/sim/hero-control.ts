@@ -4,13 +4,12 @@ import { outOfCliffs } from '../../shared/terrain-sides.ts';
 import { GATE_HALF_WIDTH, KEEP_RADIUS, WORLD_HALF } from '../../shared/game-constants.ts';
 import {
   DASH_COOLDOWN, DASH_SECONDS, DASH_SPEED, HANDS_ON_SECONDS, HERO_KILL_XP, HERO_LEVELS_PER_NIGHT, HERO_MAX_LEVEL, HERO_MAX_RANK, HERO_NEAR, HERO_NEAR_XP, MASTERY_EVERY,
-  heroSigilChoices, HERO_START_POINTS, OWN_SKILLS_SECONDS, noRanks, type HeroRanks, type HeroTrait,
+  HERO_START_POINTS, OWN_SKILLS_SECONDS, noRanks, type HeroRanks, type HeroTrait,
 } from '../../shared/hero-growth.ts';
 import { GATHER_SPEED, HERO_ENERGY } from '../../shared/hero-kits.ts';
 import { elementDef, elementRoom, type HeroElement } from '../../shared/hero-elements.ts';
 import type { RelicId } from '../../shared/hero-relics.ts';
 import type { CommonSigil } from '../../shared/sigil-catalog.ts';
-import { squadRules } from '../../shared/squad-build.ts';
 import { refreshHeroSkills, refreshPlayer } from './buildings.ts';
 import { onHeroDash } from './hero-relics.ts';
 import { applyStatus, round1 } from './damage.ts';
@@ -24,15 +23,15 @@ export interface HeroGrowth {
   xp: number;
   /** Unspent skill points. */
   points: number;
-  /** Unspent points for traits and sigils. */
+  /** Unspent points for traits. */
   mastery: number;
   /** Rank and chosen evolution of each skill slot. */
   skills: number[];
   evolutions: number[];
   energy: number;
   ranks: HeroRanks;
-  /** Sigils engraved on each hero skill, in slot order. */
-  sigils: CommonSigil[][];
+  /** Cards taken for the hero; they bend all of its skills. */
+  sigils: CommonSigil[];
   /** Held direction, or null while no key is down. */
   steerX: number;
   steerZ: number;
@@ -60,7 +59,6 @@ export interface HeroGrowth {
   prey: Entity | null;
   elements: HeroElement[];
   relics: RelicId[];
-  relicOffer: RelicId[];
   /** Basic attacks so far, counted for the storm bell. */
   strikes: number;
   /** Night on which the phoenix feather was last used. */
@@ -68,10 +66,10 @@ export interface HeroGrowth {
 }
 
 export const newHeroGrowth = (): HeroGrowth => ({
-  level: 1, xp: 0, points: HERO_START_POINTS, mastery: 0, skills: [0, 0, 0, 0], evolutions: [-1, -1, -1], energy: HERO_ENERGY, ranks: noRanks(), sigils: [[], [], [], []],
+  level: 1, xp: 0, points: HERO_START_POINTS, mastery: 0, skills: [0, 0, 0, 0], evolutions: [-1, -1, -1], energy: HERO_ENERGY, ranks: noRanks(), sigils: [],
   steerX: 0, steerZ: 0, handsOnUntil: 0, ownSkillsUntil: 0, dashUntil: 0, dashReadyAt: 0, dashX: 0, dashZ: 0, dashSpeed: DASH_SPEED, rush: null, gatherSlot: -1, gatherAt: 0,
   focus: null, hunting: false, passive: 0, passiveUntil: 0, charged: false, prey: null,
-  elements: [], relics: [], relicOffer: [], strikes: 0, phoenixNight: 0,
+  elements: [], relics: [], strikes: 0, phoenixNight: 0,
 });
 
 /** Sets the held direction; zero lets go. */
@@ -220,17 +218,5 @@ export function takeElement(world: World, p: PlayerState, id: HeroElement): stri
   refreshPlayer(world, p);
   refreshHeroSkills(world, p);
   world.emit(['a', `${p.name}: tướng mang nguyên tố ${elementDef(id).name}!`]);
-  return null;
-}
-
-export function engraveHero(world: World, p: PlayerState, slot: number, sigil: CommonSigil): string | null {
-  const g = p.growth, owned = g.sigils[slot];
-  if (g.mastery <= 0) return 'Tướng chưa có điểm tinh thông.';
-  if (!p.hero) return 'Anh hùng đang hồi sinh.';
-  if (!owned || !p.hero.skills[slot] || p.hero.skills[slot].closed) return 'Tướng chưa có chiêu này.';
-  if (!heroSigilChoices(owned, squadRules(p.faction, p.tech).sigils).includes(sigil)) return 'Không khắc được ấn này.';
-  g.mastery--;
-  owned.push(sigil);
-  refreshHeroSkills(world, p);
   return null;
 }

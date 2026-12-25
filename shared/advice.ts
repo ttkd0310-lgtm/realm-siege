@@ -11,7 +11,7 @@ import { canEvolve, learnProblem, levelFor, ULTIMATE } from './hero-kits.ts';
 import { frontOf, placed, placeWorth } from './house-place.ts';
 import { placementProblem, snapRect, YARD_HALF } from './placement-rules.ts';
 import type { BuildingView, Command, MatchView } from './protocol.ts';
-import { baseJobsOf, isBaseJob, readyBranches, schoolsFor, squadRules } from './squad-build.ts';
+import { baseJobsOf, isBaseJob, schoolsFor } from './squad-build.ts';
 import { isUnlocked, TECH_NODES, techBarred, techHint, techPrerequisiteMet, techSum, unlockNodeOf } from './tech-catalog.ts';
 import type { ActorDef } from './actor-types.ts';
 import { ANSWERS, meansOf, prepCost, strikeDef, strikeGuard } from './strikes.ts';
@@ -27,7 +27,7 @@ export type AdvicePlace =
   | { panel: 'houses'; ids: number[] }
   /** `card`: the line to open at once, 'strike:<id>' or 'plot:<side>'. */
   | { panel: 'forecast'; card?: string }
-  | { panel: 'tech' | 'hero' | 'cards' | 'chest' | 'wrath' | 'plots' };
+  | { panel: 'tech' | 'hero' | 'cards' | 'wrath' | 'plots' };
 
 export interface Advice {
   id: string;
@@ -139,12 +139,17 @@ function collect(view: MatchView, playerId: number, forBot: boolean): BotAdvice[
   }
   if (me.heroPath < 0 && me.heroLevel >= levelFor(ULTIMATE, 1)) out.push({ id: 'path', icon: 'hero', title: 'Chưa chọn chiêu cuối (R)', why: 'Tướng đã đủ cấp 6. Chọn 1 con đường, không tốn điểm và không đổi lại được.', place: { panel: 'hero' }, bot: { t: 'path', index: 0 } });
   // Choices on the hero's sheet wait for ever and cost nothing, so by day they are worth a word.
-  if (day && me.relicOffer.length > 0) out.push({ id: 'relic', icon: 'chest', title: 'Có cổ vật chờ chọn', why: 'Phần thưởng của chúa hang cho tướng.', place: { panel: 'hero' }, bot: { t: 'relic', index: 0 } });
   const evolving = day ? [0, 1, 2].find(s => canEvolve(s, kit)) : undefined;
   if (evolving !== undefined) out.push({ id: 'evolve', icon: 'hero', title: `Chiêu ${'QWE'[evolving]} đã tiến hóa được`, why: 'Có 3 hướng, mỗi hướng đổi hẳn cách đánh.', place: { panel: 'hero' }, bot: { t: 'evolve', slot: evolving, index: 0 } });
   const element = HERO_ELEMENTS.find(e => !me.heroElements.includes(e.id));
   if (day && me.heroElements.length < elementRoom(view.night)) out.push({ id: 'element', icon: 'hero', title: 'Tướng còn chỗ cho 1 nguyên tố', why: 'Mọi chiêu của tướng mang nguyên tố đó đến hết trận.', place: { panel: 'hero' }, bot: element && { t: 'element', element: element.id } });
-  if (me.offer.length > 0) out.push({ id: 'cards', icon: 'card', title: `${me.pendingCards} lượt thẻ đang chờ`, why: 'Mỗi thẻ đổi cách đánh của đúng đội ghi trên thẻ.', place: { panel: 'cards' }, bot: { t: 'card', index: 0 } });
+  if (me.offer.length > 0) {
+    const rise = me.offer.findIndex(c => c.t === 'rise' && c.use !== 'fuse'), relics = me.offer[0].t === 'relic';
+    out.push({ id: 'cards', icon: relics ? 'chest' : 'card', title: `${me.rewards} phần thưởng đang chờ`,
+      why: relics ? 'Chọn 1 cổ vật cho tướng.' : rise >= 0 ? 'Có đội đủ điều kiện lên nghề cao cấp.' : 'Mỗi thẻ đổi cách đánh của đúng đội ghi trên thẻ.', place: { panel: 'cards' },
+      // Giving up a squad is nothing code should do.
+      bot: { t: 'card', index: Math.max(0, rise >= 0 ? rise : me.offer.findIndex(c => c.t !== 'rise')) } });
+  }
   const open = TECH_NODES.filter(n => n.faction === me.faction && !owned.has(n.id) && n.cost <= me.techPoints && techPrerequisiteMet(n, owned) && !techBarred(n, owned));
   const node = open[0], hint = techHint(me.faction, owned, me.techPoints), allEggs = ACTORS.filter(a => a.cls === 'giant' && a.faction === me.faction);
   // Nothing else in the game tells a player that beasts wait behind two cheap nodes.
@@ -153,9 +158,6 @@ function collect(view: MatchView, playerId: number, forBot: boolean): BotAdvice[
   // The same open question for a person, whichever node code would take.
   const pick = nest ?? hint ?? node;
   if (pick) out.push({ id: 'tech', icon: 'tech', title: `Còn ${me.techPoints} điểm công nghệ`, why: `Học được ${open.length} ô.${nest ? ` Chưa mở trứng Thánh thú nào, ấp được từ ngày ${BEAST_NIGHT}.` : ' Mỗi nhánh cho một lối chơi khác.'}`, place: { panel: 'tech' }, bot: { t: 'tech', node: pick.id } });
-  const rules = squadRules(me.faction, me.tech);
-  const ready = me.chests > 0 ? squads.filter(b => b.build && readyBranches({ id: b.id, unit: findActor(b.unit!)!, level: b.level, build: b.build, rules }).length > 0) : [];
-  if (ready.length > 0) out.push({ id: 'chest', icon: 'chest', title: `Có ${me.chests} rương chưa mở`, why: `${ready.length} đội đã đủ điều kiện lên nghề cao cấp.`, place: { panel: 'chest' } });
   if (!day) return out;
 
   if (me.heroMastery > 0 && HERO_TRAITS.some(t => me.heroRanks[t.id] < HERO_MAX_RANK)) {
@@ -220,7 +222,7 @@ function collect(view: MatchView, playerId: number, forBot: boolean): BotAdvice[
   }
   const raisable = mine.filter(b => (b.kind === 'forge' || b.unit && b.level <= (forge?.level ?? 0)) && costToUpgrade(b) <= me.gold);
   const raise = (id: string, house: number): void => {
-    out.push({ id, icon: 'upgrade', title: raisable.length > 1 ? `Đủ vàng nâng 1 trong ${raisable.length} nhà` : 'Đủ vàng nâng 1 nhà', why: `${purse} Nhà quân cấp 2 mở nghề, cấp 3 mở nghề cao cấp.`, place: { panel: 'houses', ids: raisable.map(b => b.id) }, bot: { t: 'upgrade', id: house } });
+    out.push({ id, icon: 'upgrade', title: raisable.length > 1 ? `Đủ vàng nâng 1 trong ${raisable.length} nhà` : 'Đủ vàng nâng 1 nhà', why: `${purse} Nhà quân cấp 2 cho đội chọn nghề, có nghề mới lên được nghề cao cấp.`, place: { panel: 'houses', ids: raisable.map(b => b.id) }, bot: { t: 'upgrade', id: house } });
   };
   const deeper = squads.filter(b => b.level < MAX_BUILDING_LEVEL && b.level <= (forge?.level ?? 0)).sort((a, b) => a.level - b.level || costToUpgrade(a) - costToUpgrade(b))[0];
   if (deeper && costToUpgrade(deeper) <= me.gold) raise('upgrade', deeper.id);

@@ -63,14 +63,15 @@ test('the lair opens on day 3, stays out of the horde count and pays with a choi
   kill(w, lair.lord, p.hero);
   assert.equal(w.monstersAlive, 0);
   assert.equal(p.gold, gold);
-  assert.equal(p.growth.relicOffer.length, 3);
-  assert.equal(new Set(p.growth.relicOffer).size, 3);
   run(1);
+  const ids = p.offer.map(c => (c.t === 'relic' ? c.id : null));
+  assert.equal(ids.length, 3);
+  assert.ok(!ids.includes(null) && new Set(ids).size === 3);
   assert.ok(m.view(0).lair!.cleared);
-  const id = p.growth.relicOffer[1];
-  assert.equal(m.command(0, { t: 'relic', index: 1 }), null);
-  assert.deepEqual(p.growth.relics, [id]);
-  assert.ok(m.command(0, { t: 'relic', index: 0 }), 'one per win');
+  assert.notEqual(m.command(0, { t: 'reroll' }), null, 'artifacts are not rerolled');
+  assert.equal(m.command(0, { t: 'card', index: 1 }), null);
+  assert.deepEqual(p.growth.relics, [ids[1]]);
+  assert.ok(m.command(0, { t: 'card', index: 0 }), 'one per win');
 });
 
 test('dusk closes a lair nobody won', () => {
@@ -136,10 +137,8 @@ test('gathering every stone wakes the tree, which returns each morning', () => {
   assert.ok(p.hero);
 });
 
-test('commands for elements and artifacts are checked', () => {
+test('commands for elements are checked, and no artifact comes twice', () => {
   assert.deepEqual(parseCommand({ t: 'element', element: 'fire' }), { t: 'element', element: 'fire' });
   assert.equal(parseCommand({ t: 'element', element: 'mud' }), null);
-  assert.deepEqual(parseCommand({ t: 'relic', index: 2 }), { t: 'relic', index: 2 });
-  assert.equal(parseCommand({ t: 'relic', index: 3 }), null);
   assert.equal(new Set(RELICS.map(r => r.id)).size, RELICS.length);
 });

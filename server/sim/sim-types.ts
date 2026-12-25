@@ -8,11 +8,12 @@ import type { Side } from '../../shared/game-constants.ts';
 import type { Rotation } from '../../shared/placement-rules.ts';
 import type { Stance } from '../../shared/protocol.ts';
 import type { ReadySkill } from '../../shared/sigil-catalog.ts';
-import type { Card, SquadBuild } from '../../shared/squad-build.ts';
+import type { Reward, SquadBuild } from '../../shared/squad-build.ts';
 import type { PlotId } from '../../shared/plots.ts';
 import type { StrikeId } from '../../shared/strikes.ts';
 import type { EliteTrait } from '../../shared/wave-table.ts';
 import type { BossState } from './boss-moves.ts';
+import type { Deed } from './deeds.ts';
 import type { HeroGrowth } from './hero-control.ts';
 import type { PlayerMods } from './stat-modifiers.ts';
 
@@ -61,6 +62,11 @@ export interface Entity {
   /** Seconds a support monster has spent waiting for the front line. */
   waited: number;
   dotSource: Entity | null;
+  /** The choice behind the burn on it; see deeds.ts. */
+  dotDeed: Deed | null;
+  /** For a summons: the choice that brought it, and the house of its caller. */
+  deed: Deed | null;
+  calledBy: Building | null;
   onWall: boolean;
   home: Building | null;
   /** Where the unit stands when it has nothing to fight. */
@@ -83,7 +89,7 @@ export interface Entity {
   flying: boolean;
   /** Elite traits; empty for everything else. */
   traits: EliteTrait[];
-  /** The big elite of a hunting night, worth a second chest. */
+  /** The big elite of a hunting night, worth a reward of its own. */
   prey: boolean;
   /** The one-time trick of its kind (tunnel, ladder, kneeling) has been spent. */
   trickUsed: boolean;
@@ -191,16 +197,18 @@ export interface PlayerState {
   growth: HeroGrowth;
   /** Index into HERO_PATHS, or -1 before the choice. */
   heroPath: number;
-  /** Progress to the next card, 0..1. */
+  /** Progress to the next reward, 0..1. */
   xp: number;
   cardLevel: number;
-  pendingCards: number;
-  offer: Card[];
+  /** Choices still to be made: cards, and artifacts from lairs. */
+  cardsDue: number;
+  relicsDue: number;
+  offer: Reward[];
+  /** The night before (or during) which each reward was taken, by "squad:what". */
+  taken: Map<string, number>;
   rerolls: number;
   /** Squad that is promised at least two cards of every offer, or -1. */
   pinned: number;
-  chests: number;
-  sigilMoves: number;
   /** Settled houses that can still be moved today. */
   houseMoves: number;
   /** Rage in store, 0 to WRATH_MAX. */
@@ -231,6 +239,7 @@ export interface Zone {
   power: number;
   source: Entity;
   team: 0 | 1;
+  deed: Deed | null;
 }
 
 export interface Structure {

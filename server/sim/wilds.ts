@@ -6,7 +6,7 @@ import type { Side } from '../../shared/game-constants.ts';
 import { ALLY_ID, LAIR_LORDS, LAIR_NIGHTS, LAIR_SPOTS, STONE_COUNT, STONE_DISTANCE, STONE_NIGHT, STONE_REACH } from '../../shared/wilds.ts';
 import { attackEntity, attackReady, canTarget, distance } from './combat.ts';
 import { applyStatus, dealDamage, round1 } from './damage.ts';
-import { offerRelics } from './hero-relics.ts';
+import { relicReward } from './squad-growth.ts';
 import { separate, stepToward } from './movement.ts';
 import { ST, type Entity } from './sim-types.ts';
 import type { World } from './world.ts';
@@ -70,8 +70,8 @@ export function onLairDeath(world: World, e: Entity): void {
   lair.cleared = true;
   for (const o of world.entities) if (o.lair) o.alive = false;
   world.emit(['d', round1(e.x), round1(e.z), e.def.scale]);
-  world.emit(['a', `Đã hạ ${e.def.name}! Mở bảng tướng (H) để chọn cổ vật.`]);
-  offerRelics(world);
+  world.emit(['a', `Đã hạ ${e.def.name}! Bấm Thưởng (C) để chọn cổ vật.`]);
+  relicReward(world);
 }
 
 export function actDenizen(world: World, e: Entity, dt: number): void {

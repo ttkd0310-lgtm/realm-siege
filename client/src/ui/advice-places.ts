@@ -33,7 +33,7 @@ export function openPlace(ctx: UiContext, panels: PlacePanels, place: AdvicePlac
     case 'build': panels.bar.show(place.tab); glow('#buildbar .cards'); break;
     case 'tech': if (panels.tech.root.hidden) panels.tech.toggle(); break;
     case 'hero': panels.hero.open(); glow('#hero-sheet'); break;
-    case 'cards': case 'chest': if (!panels.cards.isOpen) panels.cards.toggle(place.panel); break;
+    case 'cards': if (!panels.cards.isOpen) panels.cards.toggle(); break;
     case 'forecast': panels.forecast.show(place.card); glow('#forecast'); break;
     case 'wrath': glow('#wrath-bar'); break;
     case 'plots': glow('#plot-bar'); break;

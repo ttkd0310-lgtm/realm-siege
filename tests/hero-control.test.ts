@@ -5,6 +5,7 @@ import { findActor } from '../shared/actor-catalog.ts';
 import type { FactionId } from '../shared/actor-types.ts';
 import { DASH_COOLDOWN, HERO_MAX_LEVEL, HERO_MAX_RANK } from '../shared/hero-growth.ts';
 import { HERO_KITS } from '../shared/hero-kits.ts';
+import { HERO_SQUAD, heroCards, squadRules } from '../shared/squad-build.ts';
 import { parseCommand } from '../shared/protocol.ts';
 import { heroLearns } from '../server/sim/hero-control.ts';
 import { Match } from '../server/sim/match.ts';
@@ -87,7 +88,7 @@ test('kills teach the hero, more so near it, and levels bring points', () => {
   assert.equal(p.growth.points, HERO_MAX_LEVEL);
 });
 
-test('points raise traits and engrave sigils, and survive death', () => {
+test('points raise traits, a card bends every skill of the hero, and both survive death', () => {
   const { m, p, run } = solo();
   p.growth.mastery = 30;
   assert.equal(m.command(0, { t: 'learn', slot: 0 }), null);
@@ -97,9 +98,11 @@ test('points raise traits and engrave sigils, and survive death', () => {
   assert.ok(hero.dmg > before.dmg && hero.maxHp > before.hp && hero.speed > before.speed && hero.cooldownMult < before.cd);
   for (let i = 1; i < HERO_MAX_RANK; i++) m.command(0, { t: 'trait', trait: 'power' });
   assert.notEqual(m.command(0, { t: 'trait', trait: 'power' }), null);
-  assert.equal(m.command(0, { t: 'engrave', slot: 0, sigil: 'wide' }), null);
-  assert.notEqual(m.command(0, { t: 'engrave', slot: 0, sigil: 'wide' }), null, 'no sigil twice');
-  assert.notEqual(m.command(0, { t: 'engrave', slot: 1, sigil: 'quick' }), null, 'not learned yet');
+  p.cardsDue = 1;
+  p.offer = [{ t: 'sigil', squad: HERO_SQUAD, sigil: 'wide' }];
+  assert.equal(m.command(0, { t: 'card', index: 0 }), null);
+  assert.deepEqual(p.growth.sigils, ['wide']);
+  assert.ok(!heroCards(p.growth.sigils, squadRules('holy', [])).some(c => c.t === 'sigil' && c.sigil === 'wide'), 'no sigil twice');
   const plain = HERO_KITS.holy.skills[0].base.radius;
   assert.ok(p.hero!.skills[0].def.radius > plain);
   const dmg = p.hero!.dmg;
@@ -132,6 +135,4 @@ test('malformed hero commands are refused', () => {
   assert.equal(parseCommand({ t: 'steer', x: 5, z: 0 }), null);
   assert.equal(parseCommand({ t: 'dash', x: NaN, z: 0 }), null);
   assert.equal(parseCommand({ t: 'trait', trait: 'gold' }), null);
-  assert.equal(parseCommand({ t: 'engrave', slot: 4, sigil: 'wide' }), null);
-  assert.equal(parseCommand({ t: 'engrave', slot: 0, sigil: 'own' }), null);
 });

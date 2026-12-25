@@ -1,4 +1,4 @@
-// Sigils (khắc ấn): each one makes a skill better in one way and worse in another.
+// Sigils (cards of the kind "Đổi chiêu"): each one makes skills better in one way and worse in another.
 // Most of a sigil is folded into the skill data once; the rest become flags read at cast time.
 import type { SkillDef, SkillOp } from './actor-types.ts';
 
@@ -17,7 +17,7 @@ export const SIGILS: ReadonlyArray<SigilDef> = [
   { id: 'echo', name: 'Dội lại', gain: 'Sau 1 giây nổ lại với 50% sức', loss: 'Hồi chiêu chậm hơn 15%' },
   { id: 'chain', name: 'Dây chuyền', gain: 'Quái chết vì chiêu thì nổ nhỏ', loss: 'Không tác dụng lên trùm' },
   { id: 'resonance', name: 'Cộng hưởng', gain: 'Mạnh hơn 50% lên quái đang dính hiệu ứng', loss: 'Yếu hơn 20% lên quái bình thường' },
-  { id: 'drain', name: 'Hút hồn', gain: 'Mỗi quái hạ được giảm 0,5 giây hồi chiêu', loss: 'Hồi chiêu gốc chậm hơn 20%' },
+  { id: 'drain', name: 'Hút hồn', gain: 'Mỗi quái hạ được giảm 1,5 giây hồi chiêu', loss: 'Hồi chiêu gốc chậm hơn 10%' },
   { id: 'heavy', name: 'Nặng đòn', gain: 'Đẩy lùi và làm choáng ngắn', loss: 'Hồi chiêu chậm hơn 20%' },
 ];
 const byId = new Map(SIGILS.map(s => [s.id, s]));
@@ -33,7 +33,13 @@ export const TRAIL_SECONDS = 4;
 export const TRAIL_SHARE = 0.15;
 export const CHAIN_RADIUS = 2.5;
 export const CHAIN_SHARE = 0.4;
-export const DRAIN_SECONDS = 0.5;
+export const DRAIN_SECONDS = 1.5;
+/** How much further skills reach with Lan rộng, and how much of their reach Dồn nén leaves. */
+export const WIDE_RADIUS = 1.4;
+export const FOCUS_RADIUS = 0.6;
+export const FOCUS_POWER = 1.7;
+/** Share of the wait that Hút hồn adds. */
+export const DRAIN_WAIT = 0.1;
 const PULSE_HIT = 40;
 
 /** A skill with its sigils applied, ready to cast. */
@@ -82,12 +88,12 @@ export function readySkill(base: SkillDef, sigils: ReadonlyArray<SigilId>, leade
   const has = (id: SigilId) => sigils.includes(id);
   let power = 1, radius = 1, cooldown = 1;
   if (has('double')) power *= DOUBLE_POWER;
-  if (has('wide')) { radius *= 1.4; power *= 0.85; }
-  if (has('focus')) { power *= 1.7; radius *= 0.6; }
+  if (has('wide')) { radius *= WIDE_RADIUS; power *= 0.85; }
+  if (has('focus')) { power *= FOCUS_POWER; radius *= FOCUS_RADIUS; }
   if (has('quick')) { cooldown *= 0.75; power *= 0.9; }
   if (has('trail')) power *= 0.7;
   if (has('echo')) cooldown *= 1.15;
-  if (has('drain')) cooldown *= 1.2;
+  if (has('drain')) cooldown *= 1 + DRAIN_WAIT;
   if (has('heavy')) cooldown *= 1.2;
   const scaled = scaleSkill(base, power, has('wide'));
   const { ops, flight, rush } = scaled;

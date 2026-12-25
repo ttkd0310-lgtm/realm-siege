@@ -1,12 +1,10 @@
-// The hero a player steers in person: levels earned in battle, mastery spent on four traits
-// and on engraving sigils into the hero's own skills. Skill ranks live in hero-kits.ts. Pure rules shared with the hero panel.
-import { MAX_SIGILS, SIGILS, type CommonSigil } from './sigil-catalog.ts';
+// The hero a player steers in person: levels earned in battle, mastery spent on four traits. Skill ranks live in hero-kits.ts. Pure rules shared with the hero panel.
 import type { TechMod } from './tech-types.ts';
 
 export const HERO_MAX_LEVEL = 20;
 /** Skill points at level 1; every level brings one more. */
 export const HERO_START_POINTS = 1;
-/** Every so many levels also bring one point of mastery, for traits and sigils. */
+/** Every so many levels also bring one point of mastery, for traits. */
 export const MASTERY_EVERY = 2;
 export const HERO_MAX_RANK = 5;
 /** Levels every hero gains in a night just for taking part; standing in the fight brings more. */
@@ -45,9 +43,4 @@ export function heroMods(level: number, ranks: HeroRanks): TechMod[] {
     own('dmg', 0.03 * (level - 1) + 0.12 * ranks.power), own('hp', 0.04 * (level - 1) + 0.15 * ranks.vigor),
     own('attackSpeed', 0.1 * ranks.haste), own('cooldown', -0.06 * ranks.focus),
   ];
-}
-
-/** Sigils that still fit on one hero skill, given what the tech tree has opened. */
-export function heroSigilChoices(owned: ReadonlyArray<CommonSigil>, open: ReadonlySet<CommonSigil>): CommonSigil[] {
-  return owned.length >= MAX_SIGILS ? [] : SIGILS.map(s => s.id).filter(id => open.has(id) && !owned.includes(id));
 }

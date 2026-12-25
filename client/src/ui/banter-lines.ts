@@ -61,7 +61,7 @@ export const LINES: Record<Mood, ReadonlyArray<string>> = {
 };
 
 /** Titles handed out at the end, so that a loss hurts a little less, or a little more. */
-export interface Record0 { id: number; kills: number; gold: number; pendingCards: number; techPoints: number; heroPoints: number }
+export interface Record0 { id: number; kills: number; gold: number; rewards: number; techPoints: number; heroPoints: number }
 export function awards(players: ReadonlyArray<Record0>, won: boolean): Map<number, string> {
   const out = new Map<number, string>(), left = [...players];
   const give = (value: (p: Record0) => number, least: number, title: string): void => {
@@ -74,7 +74,7 @@ export function awards(players: ReadonlyArray<Record0>, won: boolean): Map<numbe
     give(p => (p.kills === fewest ? 1 : 0), 1, won ? 'Khán giả VIP' : 'Người đứng nhìn thành cháy');
   }
   give(p => p.gold, 300, won ? 'Thắng rồi vẫn giữ quỹ đen' : 'Đại gia ôm vàng chết chung với thành');
-  give(p => p.pendingCards, 1, 'Có thẻ mà quên bốc');
+  give(p => p.rewards, 1, 'Có thưởng mà quên nhận');
   give(p => p.heroPoints, 2, 'Có chiêu mà giấu nghề');
   give(p => p.techPoints, 3, 'Học giả để dành chữ');
   const rest = won ? ['Bố mày là nhất', 'Về nhì nhưng về được nhà', 'Sống sót nhờ đứng gần cửa'] : ['Thua nhưng thua đẹp', 'Đổ tại mạng lag', 'Đang thắng thì hết đêm'];

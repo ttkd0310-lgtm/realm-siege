@@ -4,7 +4,7 @@ import type { FactionId } from './actor-types.ts';
 import { WRATHS, type WrathKind } from './wrath.ts';
 
 export type BuildingKind =
-  | 'squad' | 'forge' | 'academy' | 'catapult' | 'tower' | 'library' | 'drill_yard' | 'infirmary' | 'sigil_forge'
+  | 'squad' | 'forge' | 'academy' | 'catapult' | 'tower' | 'library' | 'drill_yard' | 'infirmary'
   | 'holy_chapel' | 'ivory_spire' | 'fury_arena' | 'wild_grove' | WrathKind;
 
 export interface SupportBuildingDef {
@@ -31,8 +31,6 @@ export const SUPPORT_BUILDINGS: ReadonlyArray<SupportBuildingDef> = [
     desc: 'Đội quân của bạn trong vòng 10 m có thêm 1 lính.' },
   { kind: 'infirmary', name: 'Trạm xá', cost: 140, hp: 500, color: 0xe57373,
     desc: 'Đội quân của bạn trong vòng 10 m bù lính nhanh hơn 20% mỗi cấp.' },
-  { kind: 'sigil_forge', name: 'Lò ấn', cost: 200, hp: 600, color: 0x4fb3a5,
-    desc: 'Ban ngày chuyển khắc ấn từ đội này sang đội khác, mỗi ngày 1 ấn mỗi cấp.' },
   { kind: 'tower', name: 'Tháp canh', cost: 130, hp: 700, color: 0x9e9e9e,
     desc: 'Gắn lên ụ tường hoặc tháp góc, tự bắn. Tầm 28 m.' },
   { kind: 'holy_chapel', name: 'Nhà thờ', cost: 260, hp: 700, faction: 'holy', color: 0xfff3c4,

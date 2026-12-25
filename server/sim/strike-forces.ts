@@ -5,6 +5,7 @@ import { isInsideCastle, outwardOf, sideFacing, sidePoint, tangentOf } from '../
 import type { Side } from '../../shared/game-constants.ts';
 import { prepCost, STRIKES, strikeDef, strikesFor, type StrikeId } from '../../shared/strikes.ts';
 import { applyStatus, dealDamage, round1 } from './damage.ts';
+import { notePrep } from './deeds.ts';
 import { stepToward } from './movement.ts';
 import { ST, type Building, type Entity, type PlayerState } from './sim-types.ts';
 import type { World } from './world.ts';
@@ -22,7 +23,7 @@ const lootFor = (night: number): number => 20 + 5 * night;
 export function drawStrikes(world: World, night: number, sides: readonly Side[], last: readonly Strike[]): Strike[] {
   const out: Strike[] = [];
   let pool = STRIKES.filter(s => s.from <= night && !last.some(l => l.id === s.id));
-  for (let n = strikesFor(night, world.difficulty); n > 0 && pool.length > 0; n--) {
+  for (let n = strikesFor(night, world.difficulty, world.players.length); n > 0 && pool.length > 0; n--) {
     const pick = pool[Math.floor(world.rng() * pool.length)];
     out.push({ id: pick.id, side: sides[Math.floor(world.rng() * sides.length)] ?? 0 });
     pool = pool.filter(s => s.answer !== pick.answer && s.id !== pick.id);
@@ -40,7 +41,7 @@ export function buyPrep(world: World, p: PlayerState, id: StrikeId): string | nu
   if (p.gold < cost) return `Không đủ vàng, cần ${cost}.`;
   p.gold -= cost;
   p.visit.freePrep = false;
-  world.preps.add(id);
+  world.preps.set(id, p.id);
   world.emit(['a', `${p.name} chuẩn bị ${strikeDef(id).prep.name}.`]);
   return null;
 }
@@ -53,7 +54,9 @@ export function marks(world: World, e: Entity, id: StrikeId): void {
 
 /** Whether a bomber sets itself off on the stakes instead of reaching the wall. */
 export function caughtOnStakes(world: World, e: Entity): boolean {
-  return world.preps.has('sappers') && e.id % 3 !== 0 && outwardOf(sideFacing(e.x, e.z), e.x, e.z) < STAKES_OUT;
+  const caught = world.preps.has('sappers') && e.id % 3 !== 0 && outwardOf(sideFacing(e.x, e.z), e.x, e.z) < STAKES_OUT;
+  if (caught) notePrep(world, 'sappers', 1, e);
+  return caught;
 }
 
 /** Called for whoever has just come over an intact wall. */
@@ -61,14 +64,14 @@ export function scald(world: World, e: Entity): void {
   if (!world.preps.has('leapers') || isBossKind(e.def)) return;
   world.emit(['s', 'fireExplosion', round1(e.x), round1(e.z), 2]);
   applyStatus(e, 'slow', 6, 0.5);
-  dealDamage(world, e, e.maxHp * OIL_SHARE, 'phys', null, { ignoreBlock: true });
+  notePrep(world, 'leapers', Math.min(e.hp, dealDamage(world, e, e.maxHp * OIL_SHARE, 'phys', null, { ignoreBlock: true })));
 }
 
 /** The drums tell where a worm will come up. */
 export function drumsAwait(world: World, e: Entity): void {
   if (!world.preps.has('moles')) return;
   applyStatus(e, 'stun', DRUM_SECONDS);
-  dealDamage(world, e, e.maxHp * DRUM_SHARE, 'phys', null, { ignoreBlock: true });
+  notePrep(world, 'moles', Math.min(e.hp, dealDamage(world, e, e.maxHp * DRUM_SHARE, 'phys', null, { ignoreBlock: true })));
 }
 
 /** Measures that work all night long; called once a second. */
@@ -77,6 +80,7 @@ export function tickPreps(world: World): void {
   if (world.preps.has('ironclads')) {
     for (const e of world.entities) {
       if (e.team !== 1 || !e.alive || e.lair || isBossKind(e.def) || outwardOf(sideFacing(e.x, e.z), e.x, e.z) > VAT_OUT) continue;
+      if (e.block > 0 || e.statusTime[ST.guard] > 0) notePrep(world, 'ironclads', 1, e);
       e.block = 0;
       e.statusTime[ST.guard] = 0;
     }
@@ -87,7 +91,8 @@ export function tickPreps(world: World): void {
     world.nextCounter = world.time + COUNTER_EVERY;
     world.emit(['t', 0, 0, round1(foe.x), round1(foe.z), 2]);
     world.emit(['s', 'fireExplosion', round1(foe.x), round1(foe.z), 4]);
-    dealDamage(world, foe, (foe.maxHp * COUNTER_SHARE) / (1 - foe.physRes), 'phys', null, { ignoreBlock: true });
+    const had = foe.hp;
+    notePrep(world, 'shellers', Math.min(had, dealDamage(world, foe, (foe.maxHp * COUNTER_SHARE) / (1 - foe.physRes), 'phys', null, { ignoreBlock: true })));
   }
 }
 
@@ -107,6 +112,7 @@ export function flyIn(world: World, e: Entity): void {
   if (e.trickUsed || !isInsideCastle(e.x, e.z)) return;
   e.trickUsed = true;
   if (e.strike !== 'firebats' || !world.preps.has('firebats')) return;
+  notePrep(world, 'firebats', 1, e);
   applyStatus(e, 'grounded', NET_SECONDS);
   applyStatus(e, 'stun', NET_SECONDS);
 }
@@ -135,10 +141,10 @@ export function actThief(world: World, e: Entity, dt: number): boolean {
 }
 
 function rob(world: World, e: Entity, owner: number): void {
-  if (world.preps.has('thieves')) return;
   // An empty purse sends the thief to the fullest one.
   const own = world.players[owner], p = own && own.gold >= 1 ? own : [...world.players].sort((a, b) => b.gold - a.gold)[0];
   if (!p || p.gold < 1) return;
+  if (world.preps.has('thieves')) { notePrep(world, 'thieves', Math.min(p.gold, lootFor(world.night)), e); return; }
   e.loot = Math.min(p.gold, lootFor(world.night));
   e.lootOf = p.id;
   p.gold -= e.loot;

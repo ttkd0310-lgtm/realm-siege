@@ -4,20 +4,23 @@ import { test } from 'node:test';
 import { findActor } from '../shared/actor-catalog.ts';
 import type { FactionId } from '../shared/actor-types.ts';
 import { SCHOOLS } from '../shared/job-schools.ts';
-import { cardsFor, readyBranches, squadRules, type SquadRef } from '../shared/squad-build.ts';
+import { cardsFor, cardsTaken, newBuild, RISE_CARDS, risesFor, squadRules, type SquadRef } from '../shared/squad-build.ts';
 
-test('whatever cards are taken, a full main skill opens an advanced job', () => {
+test('whatever three cards are taken, both advanced jobs are open', () => {
   for (const school of SCHOOLS) {
     const unit = findActor(school.id)!;
     for (let round = 0; round < 40; round++) {
-      const s: SquadRef = { id: 1, unit, level: 3, rules: squadRules(unit.faction as FactionId, []), build: { tier: 1, slots: [{ source: unit.id, sigils: [] }] } as never };
-      for (;;) {
-        const cards = cardsFor(s).filter(c => c.t === 'sigil' && c.slot === 0);
-        if (cards.length === 0) break;
-        const c = cards[(round * 7 + s.build.slots[0].sigils.length * 3) % cards.length];
-        if (c.t === 'sigil') s.build.slots[0].sigils.push(c.sigil);
+      const s: SquadRef = { id: 1, unit, level: 3, rules: squadRules(unit.faction as FactionId, []), build: { ...newBuild(unit.id), tier: 1 } };
+      while (cardsTaken(s.build) < RISE_CARDS) {
+        assert.deepEqual(risesFor(s, [s], 9), [], 'not before');
+        const cards = cardsFor(s), c = cards[(round * 7 + cardsTaken(s.build) * 3) % cards.length];
+        assert.ok(c, school.id);
+        if (c.t === 'sigil') s.build.sigils.push(c.sigil);
+        else if (c.t === 'skill') s.build.slots.push({ source: c.source });
       }
-      assert.ok(readyBranches(s).length > 0, `${school.id}: ${s.build.slots[0].sigils}`);
+      assert.deepEqual(risesFor(s, [s], 1).map(r => r.t === 'rise' && r.use), ['branch0', 'branch1'], school.id);
+      s.build.tier = 0;
+      assert.deepEqual(risesFor(s, [s], 9), [], 'a school comes first');
     }
   }
 });

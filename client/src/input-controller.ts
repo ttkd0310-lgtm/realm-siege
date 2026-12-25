@@ -38,7 +38,7 @@ export interface InputHooks {
   learn(slot: number): void;
   /** Number keys: a card while the table is open, otherwise an aimed skill. */
   digit(index: number): void;
-  toggleCards(which: 'cards' | 'chest'): void;
+  toggleCards(): void;
 }
 
 export class InputController {
@@ -99,7 +99,11 @@ export class InputController {
       else if (ev.button === 2) this.rightClick(ev.shiftKey);
     });
     addEventListener('pointerup', ev => { if (ev.button === 2) this.leading = false; });
-    dom.addEventListener('contextmenu', ev => ev.preventDefault());
+    // The right button belongs to the game, over the panels too; a text field keeps its menu for pasting.
+    addEventListener('contextmenu', ev => {
+      const el = ev.target;
+      if (!(el instanceof HTMLTextAreaElement) && !(el instanceof HTMLInputElement && (el.type === 'text' || el.type === 'number'))) ev.preventDefault();
+    });
     addEventListener('keydown', ev => { if (!(ev.target instanceof HTMLInputElement)) this.held.add(ev.code); this.key(ev); });
     addEventListener('keyup', ev => { this.held.delete(ev.code); this.letGo(ev.code); });
     addEventListener('blur', () => { this.held.clear(); this.leading = false; state.drawing = null; });
@@ -315,8 +319,7 @@ export class InputController {
       case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6':
         this.hooks.digit(Number(ev.code.slice(5)) - 1);
         break;
-      case 'KeyC': this.hooks.toggleCards('cards'); break;
-      case 'KeyV': this.hooks.toggleCards('chest'); break;
+      case 'KeyC': this.hooks.toggleCards(); break;
       case 'KeyT': this.hooks.toggleTech(); break;
       case 'KeyH': this.hooks.toggleHero?.(); break;
       case 'KeyG': state.followHero = !state.followHero; break;

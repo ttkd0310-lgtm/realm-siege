@@ -17,12 +17,12 @@ const MARGIN = { left: 350, top: 125, right: 115, bottom: 290 };
 
 const spot = new Vector3();
 /** Where at the edge of the free middle of the screen a sign for a place belongs; null while the place is in sight. */
-export function edgeSpot(x: number, z: number, camera: PerspectiveCamera): { x: number; y: number } | null {
+export function edgeSpot(x: number, z: number, camera: PerspectiveCamera, margin = MARGIN): { x: number; y: number } | null {
   const p = spot.set(x, 5, z).project(camera);
   // Behind the camera the projection is mirrored.
   const flip = p.z > 1 ? -1 : 1;
-  const midX = (MARGIN.left + innerWidth - MARGIN.right) / 2, midY = (MARGIN.top + innerHeight - MARGIN.bottom) / 2;
-  const halfX = Math.max(40, innerWidth - MARGIN.right - midX), halfY = Math.max(40, innerHeight - MARGIN.bottom - midY);
+  const midX = (margin.left + innerWidth - margin.right) / 2, midY = (margin.top + innerHeight - margin.bottom) / 2;
+  const halfX = Math.max(40, innerWidth - margin.right - midX), halfY = Math.max(40, innerHeight - margin.bottom - midY);
   const dx = ((p.x * flip + 1) / 2) * innerWidth - midX, dy = ((1 - p.y * flip) / 2) * innerHeight - midY;
   const over = Math.max(Math.abs(dx) / halfX, Math.abs(dy) / halfY, 0.01);
   return flip < 0 || over > 1 ? { x: Math.round(midX + dx / over), y: Math.round(midY + dy / over) } : null;

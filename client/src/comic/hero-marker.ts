@@ -1,6 +1,6 @@
 // Keeps heroes findable: a compass ring on the ground and a crest above the head, both drawn over
 // walls and roofs, and a sunburst standing behind the body so its outline lifts off the crowd.
-// Each of the three is one draw call for all heroes together. The player's own chests stand in the
+// Each of the three is one draw call for all heroes together. The player's rewards still to be chosen stand in the
 // same kind of light, for the same reason.
 import {
   AdditiveBlending, BufferAttribute, Color, CylinderGeometry, MeshBasicMaterial, PlaneGeometry, Quaternion, RingGeometry, ShaderMaterial, Vector3,
@@ -96,7 +96,7 @@ export class HeroMarkers {
       this.bursts.add(this.p.set(t.x, t.y + 1.5 * def.scale, t.z), LEVEL, this.s.setScalar((mine ? 7.4 : 6) * def.scale), color, mine ? 0.75 : 0.55);
       this.crests.add(this.p.set(t.x, t.y + 4 * def.scale + Math.sin(time * 3.4) * 0.25, t.z), LEVEL, this.s.setScalar(mine ? 1.35 : 0.85), color, 1);
     }
-    const shine = this.chests.update(state.me?.chests ?? 0, time);
+    const shine = this.chests.update(state.me?.rewards ?? 0, time);
     if (shine > 0) this.bursts.add(this.p.set(CHEST_SPOT.x + 0.5, 1, CHEST_SPOT.z), LEVEL, this.s.setScalar(6.5), MINE, shine);
     for (const batch of [this.rings, this.crests, this.bursts]) batch.end();
   }

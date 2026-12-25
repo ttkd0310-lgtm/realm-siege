@@ -23,6 +23,8 @@ import { HILL_POWER, WET_BONUS } from '../../shared/terrain-sides.ts';
 import { onBossHurt } from './boss-moves.ts';
 import { onPlotDeath } from './plots.ts';
 import { matchUp, meansOf, type Means } from '../../shared/strikes.ts';
+import { cardsTaken } from '../../shared/squad-build.ts';
+import { during, noteFall, noteHarm, notePrep, noteWall } from './deeds.ts';
 import { findActor } from '../../shared/actor-catalog.ts';
 import { supportDef } from '../../shared/building-catalog.ts';
 import { raiseCost } from '../../shared/upgrade-facts.ts';
@@ -53,7 +55,7 @@ export function applyStatus(e: Entity, status: StatusId, seconds: number, power 
     e.statusPower[i] = power;
   }
   if (status === 'taunt') e.tauntBy = source;
-  if (status === 'dot') e.dotSource = source;
+  if (status === 'dot') { e.dotSource = source; e.dotDeed = null; }
 }
 
 export function isAirborne(e: Entity): boolean {
@@ -100,6 +102,12 @@ export function dealDamage(world: World, target: Entity, amount: number, dtype: 
     amount = Math.max(1, amount - target.block * (1 - sunder));
   }
   amount *= 1 - (dtype === 'phys' ? target.physRes : target.magRes);
+  if (target.team === 1 && world.nightLog) {
+    const felt = Math.min(target.hp, amount);
+    noteHarm(world, source, amount, target.hp);
+    // Its measure makes them take twice the harm: half of it is the measure's.
+    if (target.strike === 'zealots' && target.statusTime[ST.vuln] > 100) notePrep(world, 'zealots', felt / 2);
+  }
   target.hp -= amount;
   if (target.team === 1 && source?.team === 0 && !opts.ignoreBlock) { target.hurtBy = source; target.hurtAt = world.time; }
   const told = source?.def.cls === 'hero' && target.team === 1 && !opts.ignoreBlock;
@@ -124,8 +132,12 @@ function attackerRules(world: World, source: Entity, target: Entity): number {
   return k;
 }
 
-export function heal(target: Entity, amount: number): void {
-  if (target.alive) target.hp = Math.min(target.maxHp, target.hp + amount);
+/** Returns what was really mended. */
+export function heal(target: Entity, amount: number): number {
+  if (!target.alive) return 0;
+  const had = target.hp;
+  target.hp = Math.min(target.maxHp, had + amount);
+  return target.hp - had;
 }
 
 export function kill(world: World, e: Entity, source: Entity | null, dtype: DamageType = 'phys'): void {
@@ -133,7 +145,7 @@ export function kill(world: World, e: Entity, source: Entity | null, dtype: Dama
   if (e.def.cls === 'hero' && relicSavesHero(world, e)) return;
   e.alive = false;
   e.hp = 0;
-  if (e.team === 1) onHeroKill(world, source);
+  if (e.team === 1) { onHeroKill(world, source); if (!e.lair) noteFall(world, e, source); }
   if (e.lair) { onLairDeath(world, e); return; }
   if (e.team === 1) {
     // What a gang has built was never counted.
@@ -148,6 +160,8 @@ export function kill(world: World, e: Entity, source: Entity | null, dtype: Dama
     return;
   }
   if (e.home) {
+    const fallen = world.nightLog?.fallen;
+    fallen?.set(e.home.id, (fallen.get(e.home.id) ?? 0) + 1);
     const i = e.home.members.indexOf(e);
     if (i >= 0) e.home.members.splice(i, 1);
     const secondWind = e.def.cls === 'giant' ? 0 : perkOf(world.players, e, 'secondWind');
@@ -167,9 +181,11 @@ export function kill(world: World, e: Entity, source: Entity | null, dtype: Dama
   if (e.def.cls === 'giant' || e.def.cls === 'hero') world.emit(['d', round1(e.x), round1(e.z), e.def.scale]);
 }
 
-export function damageStructure(world: World, id: number, amount: number, attacker: Entity | null): void {
+/** `by`: who is to blame when no attacker is given, as in BreachDeed. */
+export function damageStructure(world: World, id: number, amount: number, attacker: Entity | null, by = attacker?.def.id ?? ''): void {
   const s = world.structures[id];
   if (s.hp <= 0) return;
+  noteWall(world, id, by, Math.min(s.hp, amount));
   s.hp -= amount;
   const spot = STRUCTURE_SPOTS[id];
   if (attacker && attacker.range <= 6 && world.wallLevel[spot.side] >= 3) {
@@ -188,7 +204,7 @@ export function damageStructure(world: World, id: number, amount: number, attack
         dealDamage(world, o, blast, 'phys', null);
       });
     }
-    if (world.nightLog) world.nightLog.breaches++;
+    world.nightLog?.broken.add(id);
     world.emit(['w', id]);
     world.emit(['s', 'wallCrater', spot.x, spot.z, spot.isGate ? 5 : 6]);
   }
@@ -218,7 +234,11 @@ export function damageBuilding(world: World, b: Building, amount: number, spread
   } else {
     b.hp = 0;
     b.alive = false;
-    world.emit(['a', `Mất nhà ${name}!`]);
+    if (b.unit) world.nightLog?.lostHouses.push(b);
+    // Cards are few, so they are not lost with the house: the player chooses again.
+    const p = world.players[b.owner], back = b.build ? cardsTaken(b.build) + (b.build.tier >= 2 ? 1 : 0) : 0;
+    if (p) p.cardsDue += back;
+    world.emit(['a', `Mất nhà ${name}!${back > 0 && p ? ` ${p.name} được chọn lại ${back} thẻ của đội đó.` : ''}`]);
   }
   world.emit(['s', 'wallCrater', b.x, b.z, 4]);
 }
@@ -236,7 +256,7 @@ export function damageKeep(world: World, amount: number, by: string): void {
 export function tickStatuses(world: World, e: Entity, dt: number): void {
   const t = e.statusTime;
   if (t[ST.dot] > 0) {
-    dealDamage(world, e, e.statusPower[ST.dot] * dt, 'magic', e.dotSource, { ignoreBlock: true });
+    during(world, e.dotDeed, () => dealDamage(world, e, e.statusPower[ST.dot] * dt, 'magic', e.dotSource, { ignoreBlock: true }));
     if (!e.alive) return;
   }
   if (e.team === 0 && e.def.cls === 'melee' && t[ST.guard] > 0 && t[ST.guard] <= dt) {

@@ -7,15 +7,14 @@ import { techBarred, techNode, techPrerequisiteMet } from '../../shared/tech-cat
 import { learnTech, moveBuilding, placeBuilding, placeTower, sellBuilding, upgradeBuilding, upgradeWall } from './buildings.ts';
 import { canAfford, evolveSkill, learnSkill, takePath } from './hero-kit.ts';
 import { canTarget } from './combat.ts';
-import { takeRelic } from './hero-relics.ts';
-import { dashHero, engraveHero, raiseTrait, steerHero, takeElement } from './hero-control.ts';
+import { dashHero, raiseTrait, steerHero, takeElement } from './hero-control.ts';
 import { HANDS_ON_SECONDS, OWN_SKILLS_SECONDS } from '../../shared/hero-growth.ts';
 import { buyPrep } from './strike-forces.ts';
 import { layTrap, pullTrap, setAmbush } from './plots.ts';
 import { scout } from './scouting.ts';
 import { castWrath } from './wrath.ts';
 import { castManual } from './skill-casting.ts';
-import { chooseSchool, moveSigil, openChest, rerollCards, takeCard } from './squad-growth.ts';
+import { chooseSchool, rerollCards, takeReward } from './squad-growth.ts';
 import type { Building, PlayerState } from './sim-types.ts';
 import { assignSquad, callSquad, march, postSquad } from './squad-orders.ts';
 import { modOf } from './stat-modifiers.ts';
@@ -91,9 +90,7 @@ export function handleCommand(world: World, p: PlayerState, cmd: Command): strin
     case 'steer': steerHero(world, p, cmd.x, cmd.z); return null;
     case 'dash': return dashHero(world, p, cmd.x, cmd.z);
     case 'trait': return raiseTrait(world, p, cmd.trait);
-    case 'engrave': return engraveHero(world, p, cmd.slot, cmd.sigil);
     case 'element': return takeElement(world, p, cmd.element);
-    case 'relic': return takeRelic(world, p, cmd.index);
     case 'cast': {
       const caster = cmd.id === -1
         ? p.hero
@@ -105,14 +102,12 @@ export function handleCommand(world: World, p: PlayerState, cmd: Command): strin
       if (!canAfford(world, caster, caster.skills[cmd.slot].def)) { p.growth.gatherSlot = -1; return 'Chưa đủ năng lượng. Đánh thường để hồi nhanh hơn.'; }
       return castManual(world, caster, cmd.slot, cmd.x, cmd.z) ? null : 'Chiêu chưa hồi xong.';
     }
-    case 'card': return takeCard(world, p, cmd.index);
+    case 'card': return takeReward(world, p, cmd.index);
     case 'reroll': return rerollCards(world, p);
     case 'pin':
       p.pinned = p.pinned === cmd.id ? -1 : cmd.id;
       return null;
     case 'school': return chooseSchool(world, p, cmd.id, cmd.unit);
-    case 'chest': return openChest(world, p, cmd.id, cmd.use, cmd.partner);
-    case 'sigil': return moveSigil(world, p, cmd);
     case 'path': return takePath(world, p, cmd.index);
     case 'pause':
       // Only someone playing alone may stop the clock.

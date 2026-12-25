@@ -9,7 +9,7 @@ import { techSum } from '../../../shared/tech-catalog.ts';
 import { slotSkill } from '../../../shared/squad-build.ts';
 import { housePic, pips, unitPic } from './art.ts';
 import { icon } from './icon-set.ts';
-import { squadBuildHtml, type HeldSigil } from './squad-build-view.ts';
+import { squadBuildHtml } from './squad-build-view.ts';
 import { raiseCost, raiseGains, raiseProblem, waitsForForge, type Gain } from '../../../shared/upgrade-facts.ts';
 import { buildingName, unitTooltip, type UiContext } from './ui-context.ts';
 
@@ -20,7 +20,6 @@ const gainRows = (gains: Gain[]): string => gains.map(g => `<div class="gain-row
 export class OrdersSelection {
   readonly root = h('div', {});
   private ctx: UiContext;
-  private held: HeldSigil | null = null;
   /** The upgrade just asked for, shown as done once the level has really changed. */
   private raised: { id: number; level: number; gains: Gain[]; until: number } | null = null;
   /** Lives in the dock at the bottom left, under the skill bar. */
@@ -85,17 +84,6 @@ export class OrdersSelection {
         break;
       }
       case 'sell': if (sel) { send({ t: 'sell', id: sel.id }); state.select(-1); } break;
-      case 'sigilFrom': {
-        const [slot, index] = arg.split(':').map(Number);
-        const same = this.held?.from === sel?.id && this.held?.slot === slot && this.held.index === index;
-        this.held = sel && !same ? { from: sel.id, slot, index } : null;
-        this.update();
-        break;
-      }
-      case 'sigilTo':
-        if (sel && this.held) send({ t: 'sigil', ...this.held, to: sel.id, toSlot: Number(arg) });
-        this.held = null;
-        break;
       case 'cast': if (sel) this.beginCast(sel.id, Number(arg) || 0); break;
       case 'school': if (sel) send({ t: 'school', id: sel.id, unit: arg }); break;
       default:
@@ -139,7 +127,7 @@ export class OrdersSelection {
     const cast = wait >= 0
       ? `<div class="row"><button class="primary" data-act="cast" ${wait > 0 || selected.alive === 0 ? 'disabled' : ''}>${
         esc(unit?.skill?.name ?? 'Chiêu')}${wait > 0 ? ` (${wait}s)` : ''}</button></div>` : '';
-    const build = squadBuildHtml(selected, view, me, mine, this.held);
+    const build = squadBuildHtml(selected, view, me, mine);
     const moving = this.ctx.state.place.type === 'move';
     const fixed = view.phase === 'night' && techSum(me.tech, 'nightMove') <= 0;
     const spent = !fixed && !selected.loose && me.houseMoves <= 0;

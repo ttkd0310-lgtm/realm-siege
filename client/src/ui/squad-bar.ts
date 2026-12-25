@@ -31,6 +31,11 @@ export class SquadBar {
       // A second press on the same card gives the button back to the hero.
       else ctx.state.command(id === ctx.state.commanding ? -1 : id);
     });
+    // A right press meant for the ground lands here easily, so the card says where it belongs.
+    this.root.addEventListener('pointerdown', ev => {
+      const card = ev.button === 2 ? (ev.target as HTMLElement).closest<HTMLElement>('.squad[data-arg]') : null;
+      if (card) ctx.toast(card.dataset.arg === '-1' || Number(card.dataset.arg) === ctx.state.commanding ? 'Bấm chuột phải xuống đất, không phải vào ô này.' : 'Bấm chuột trái để chọn đội, rồi chuột phải xuống đất.');
+    });
   }
 
   update(): void {
@@ -54,6 +59,6 @@ export class SquadBar {
     }).join('');
     const unit = findActor(commanded?.unit ?? ''), onWall = !!unit && standsOnWall(unit);
     const hint = commanded ? `<div class="hint panel"><b>Đang điều ${esc(buildingName(commanded))}.</b> Bấm <b>chuột phải</b> vào ${onWall ? 'đoạn tường muốn đội tới' : 'chỗ muốn đội tới, ngoài tường là xông ra'}. <span class="dim">Esc: về tướng</span></div>` : '';
-    setHtml(this.root, `${hint}<div class="line">${card(-1, !commanded, me.heroAlive ? '' : 'is-dead', 'Chuột phải đang điều tướng. Phím Tab để đổi.', `${unitPic(hero.id)}<div class="life hero"><i style="width:${life}%"></i></div><b>Tướng</b><small>${me.heroAlive ? commanded ? 'Chờ lệnh' : 'Chuột phải' : `Còn ${me.heroCooldowns[0] ?? 0}s`}</small>`)}${cards}</div>`);
+    setHtml(this.root, `${hint}<div class="line">${card(-1, !commanded, me.heroAlive ? '' : 'is-dead', commanded ? 'Bấm để điều tướng.' : 'Đang điều tướng: bấm chuột phải xuống đất để tướng đi tới. Phím Tab để đổi sang đội quân.', `${unitPic(hero.id)}<div class="life hero"><i style="width:${life}%"></i></div><b>Tướng</b><small>${me.heroAlive ? commanded ? 'Chờ lệnh' : 'Đang điều' : `Còn ${me.heroCooldowns[0] ?? 0}s`}</small>`)}${cards}</div>`);
   }
 }

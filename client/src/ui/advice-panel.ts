@@ -50,7 +50,7 @@ export class AdvicePanel {
   private signOf(v: MatchView): string {
     const me = this.ctx.state.me!;
     return JSON.stringify([v.phase, v.night, v.wallLevel, v.attackSides, v.forecast.hidden, v.preps, v.plots.map(p => [p.id, p.stage, p.trap, p.ambush, p.trap && p.there > 0 ? [p.there, p.left, p.progress > 0.6] : 0]), me.visit.freePrep, me.visit.destination, me.wrathBlocked, me.wrathMax > 0 && me.wrath >= me.wrathMax, v.phase === 'day' ? me.gold : 0, me.techPoints, me.tech.length, me.heroPoints, me.heroLevel, me.heroSkills, me.heroPath,
-      me.heroMastery, me.heroRanks, me.heroEvolutions, me.heroElements, me.relicOffer.length,
-      me.chests, me.offer.length, me.pendingCards, v.buildings.map(b => [b.id, b.level, b.x, b.z, b.unit, b.build?.tier, b.build?.slots[0]?.sigils.length])]);
+      me.heroMastery, me.heroRanks, me.heroEvolutions, me.heroElements,
+      me.offer, me.rewards, v.buildings.map(b => [b.id, b.level, b.x, b.z, b.unit, b.build?.tier])]);
   }
 }
