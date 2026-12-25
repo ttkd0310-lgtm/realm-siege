@@ -51,6 +51,8 @@ function pickTarget(world: World, e: Entity): Entity | null {
     return world.hash.nearest(e.x, e.z, HOLD_SEARCH, o =>
       canTarget(e, o) && (isInsideCastle(o.x, o.z, -0.5) || Math.hypot(o.x - e.x, o.z - e.z) <= e.range + 2.5));
   }
+  // Graveyard guards stay at their own gate even when enemies break in elsewhere.
+  if (world.players[e.owner]?.ghosts.includes(e)) return nearestToSelf(world, e, e.postX, e.postZ, 10, () => true);
   // Out on a sortie; if nothing is near the post, fall back to defend the courtyard.
   return nearestToSelf(world, e, e.postX, e.postZ, SORTIE_LEASH, () => true)
     ?? world.hash.nearest(e.x, e.z, HOLD_SEARCH + 30, o => canTarget(e, o) && isInsideCastle(o.x, o.z, -0.5));

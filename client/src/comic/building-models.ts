@@ -6,6 +6,7 @@ import type { FactionId } from '../../../shared/actor-types.ts';
 import type { BuildingKind } from '../../../shared/building-catalog.ts';
 import { Figure, STILL } from './figure.ts';
 import { block, bone, cloth, egg, loft, plate, strand, thorn, turned } from './sculpt.ts';
+import { wrathHouse } from './wrath-houses.ts';
 
 const WOOD = 0x8a5a34, BEAM = 0x5e3c24, STONE = 0xaaa39a, PALE = 0xcfc8bc, IRON = 0x565d6e, GOLD = 0xe8b93c, BONE = 0xf0e6cc, HAY = 0xe0bd62, LIT = 0xffd27a, PLASTER = 0xf3e6cc;
 export const ROOF: Record<FactionId, number> = { holy: 0xe3ab2f, ivory: 0x5f78e8, fury: 0xcf4430, wild: 0x4fa04a };
@@ -379,6 +380,7 @@ export function supportBuilding(kind: BuildingKind, faction: FactionId, level: n
       for (const [x, c] of [[-1.5, 0xe2553c], [-1.2, 0x4f8fe0], [-0.95, 0xe8b93c]] as const) fig.add(loft([[0, 0.1], [0.2, 0.13], [0.3, 0.05], [0.4, 0.06]], 7).translate(x, 0.3, 1.95), c, STILL, 0.4);
       break;
     }
+    case 'holy_tomb': case 'ivory_orrery': case 'fury_idol': case 'wild_circle': return wrathHouse(faction, level, 2);
     case 'holy_chapel': {
       footing(fig, 5.8, 5.8, level);
       fig.add(block(2.9, 2.8, 4.2, 0.05).translate(0, 1.7, -0.6), 0xfaf4e6);

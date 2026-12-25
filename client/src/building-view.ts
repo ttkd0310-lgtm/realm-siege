@@ -7,12 +7,18 @@ import { WALL_HEIGHT } from '../../shared/game-constants.ts';
 import type { BuildingView, MatchView } from '../../shared/protocol.ts';
 import { beastDen, squadHouse, supportBuilding } from './comic/building-models.ts';
 import type { Part } from './comic/figure.ts';
+import { WRATH_STAGES, wrathHouse } from './comic/wrath-houses.ts';
+import { WRATHS } from '../../shared/wrath.ts';
 import { StaticBatch } from './static-batch.ts';
 import type { Placed } from './static-batch.ts';
 
 /** The model of a building, the same for every building that looks the same. */
-function modelOf(b: BuildingView, faction: FactionId): { key: string; make: () => Part[] } {
+function modelOf(b: BuildingView, faction: FactionId, wrath: number): { key: string; make: () => Part[] } {
   const unit = b.unit ? findActor(b.unit) : undefined, level = Math.max(1, Math.min(3, b.level));
+  if (b.kind === WRATHS[faction].kind) {
+    const stage = Math.floor(Math.min(1, wrath) * WRATH_STAGES);
+    return { key: `${b.kind}:${level}:${stage}`, make: () => wrathHouse(faction, level, stage).parts };
+  }
   if (!unit) return { key: `${b.kind}:${faction}:${level}`, make: () => supportBuilding(b.kind, faction, level).parts };
   const calling = unit.cls === 'ranged' || unit.cls === 'mage' ? unit.cls : 'melee';
   return {
@@ -48,7 +54,8 @@ export class BuildingViewLayer {
     const houses: Placed[] = [], towers: Placed[] = [];
     for (const b of view.buildings) {
       const [x, , z] = this.positionOf(b);
-      (b.slot >= 0 ? towers : houses).push({ ...modelOf(b, view.players[b.owner]?.faction ?? 'holy'), x, y: 0, z, turn: -b.rot * Math.PI / 2 });
+      const owner = view.players[b.owner];
+      (b.slot >= 0 ? towers : houses).push({ ...modelOf(b, owner?.faction ?? 'holy', owner && owner.wrathMax > 0 ? owner.wrath / owner.wrathMax : 0), x, y: 0, z, turn: -b.rot * Math.PI / 2 });
     }
     this.houses.show(houses);
     this.towers.show(towers);

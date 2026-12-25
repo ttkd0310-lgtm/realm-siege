@@ -18,6 +18,7 @@ void main() {
 const fragmentShader = `
 uniform vec4 hot, chosen;
 uniform float corner;
+uniform bool unknown;
 varying vec2 at;
 void main() {
   vec2 a = abs(at);
@@ -31,6 +32,11 @@ void main() {
   float stripe = both ? smoothstep(0.42, 0.5, abs(fract((at.x + at.y) / 3.0) - 0.5) * 2.0) : 1.0;
   vec3 color = mix(vec3(0.85, 0.9, 1.0), vec3(1.0, 0.09, 0.05), danger);
   float alpha = mix(0.07, 0.3, danger) * mix(0.35, 1.0, stripe);
+  // Before scouting, every sector is uncertain. Keep the gold house sector visible.
+  if (unknown) {
+    color = vec3(0.37, 0.30, 0.75);
+    alpha = 0.15 * mix(0.45, 1.0, stripe);
+  }
   color = mix(color, vec3(1.0, 0.72, 0.12), same * 0.75);
   alpha += same * 0.3;
   float edge = abs(slant - corner) * max(a.x, a.y);
@@ -45,6 +51,7 @@ void main() {
 export class YardFronts {
   private ground: Mesh;
   private walls: Mesh[] = [];
+  private unknown = { value: false };
   private hot = new Vector4();
   private chosen = new Vector4();
 
@@ -52,7 +59,7 @@ export class YardFronts {
     const size = CASTLE_HALF * 2 - 2;
     this.ground = new Mesh(new PlaneGeometry(size, size), new ShaderMaterial({
       vertexShader, fragmentShader, transparent: true, depthWrite: false,
-      uniforms: { hot: { value: this.hot }, chosen: { value: this.chosen }, corner: { value: CORNER_SLANT } },
+      uniforms: { unknown: this.unknown, hot: { value: this.hot }, chosen: { value: this.chosen }, corner: { value: CORNER_SLANT } },
     }));
     this.ground.rotation.x = -Math.PI / 2;
     this.ground.position.y = 0.12;
@@ -70,6 +77,7 @@ export class YardFronts {
 
   show(x: number, z: number, tonight: ReadonlyArray<number>): void {
     const { sides } = frontOf(x, z), has = (list: ReadonlyArray<number>, s: number): number => Number(list.includes(s));
+    this.unknown.value = tonight.length === 0;
     this.hot.set(has(tonight, 0), has(tonight, 1), has(tonight, 2), has(tonight, 3));
     this.chosen.set(has(sides, 0), has(sides, 1), has(sides, 2), has(sides, 3));
     this.ground.visible = true;

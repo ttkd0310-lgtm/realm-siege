@@ -8,10 +8,12 @@ import type { Rotation } from './placement-rules.ts';
 import { HERO_ELEMENTS, type HeroElement } from './hero-elements.ts';
 import { HERO_SLOTS } from './hero-kits.ts';
 import type { RelicId } from './hero-relics.ts';
+import type { VisitView } from './expeditions.ts';
 import type { LairView } from './wilds.ts';
 import { HERO_TRAITS, type HeroRanks, type HeroTrait } from './hero-growth.ts';
 import { SIGILS, type CommonSigil } from './sigil-catalog.ts';
 import type { Card, SquadBuild } from './squad-build.ts';
+import type { ScoutWhat } from './scouting.ts';
 import { isStrikeId, type StrikeId } from './strikes.ts';
 import type { HordeId, NightEventId } from './wave-table.ts';
 
@@ -37,6 +39,10 @@ export type Command =
   | { t: 'wall'; side: Side }
   /** Pays for tonight's measure against one strike force. */
   | { t: 'prep'; id: StrikeId }
+  /** Pays scouts to find out more about tonight. */
+  | { t: 'scout'; what: ScoutWhat }
+  /** Lets the full rage house loose on the ground before one side. */
+  | { t: 'wrath'; side: Side }
   /** Sends the hero to a place; with `attack` it fights whatever it meets on the way. */
   | { t: 'hero'; x: number; z: number; attack?: boolean }
   /** The enemy the hero should go after. */
@@ -80,6 +86,7 @@ const CHEST_USES: ReadonlyArray<ChestUse> = ['cards', 'branch0', 'branch1', 'pur
 
 const BUILDING_KINDS: ReadonlyArray<string> = [
   'squad', 'forge', 'academy', 'catapult', 'tower', 'library', 'drill_yard', 'infirmary', 'sigil_forge', 'holy_chapel', 'ivory_spire', 'fury_arena', 'wild_grove',
+  'holy_tomb', 'ivory_orrery', 'fury_idol', 'wild_circle',
 ];
 
 const isInt = (v: unknown, min: number, max: number): v is number =>
@@ -120,6 +127,8 @@ export function parseCommand(raw: unknown): Command | null {
     case 'call': return isInt(c.side, 0, 3) ? { t: 'call', side: c.side as Side } : null;
     case 'wall': return isInt(c.side, 0, 3) ? { t: 'wall', side: c.side as Side } : null;
     case 'prep': return isStrikeId(c.id) ? { t: 'prep', id: c.id } : null;
+    case 'scout': return c.what === 'horde' || c.what === 'strike' ? { t: 'scout', what: c.what } : null;
+    case 'wrath': return isInt(c.side, 0, 3) ? { t: 'wrath', side: c.side as Side } : null;
     case 'hero': return isCoord(c.x) && isCoord(c.z) ? { t: 'hero', x: c.x, z: c.z, attack: c.attack === true } : null;
     case 'focus': return isInt(c.id, 0, 65535) ? { t: 'focus', id: c.id } : null;
     case 'halt': return { t: 'halt' };
@@ -205,6 +214,11 @@ export interface PlayerView {
   sigilMoves: number;
   /** Settled houses that can still be moved today. */
   houseMoves: number;
+  /** Rage stored for the great spell and how much a full store holds; 0 without the house. */
+  wrath: number;
+  wrathMax: number;
+  wrathBlocked: boolean;
+  visit: VisitView;
 }
 
 export interface BuildingView {
@@ -251,7 +265,11 @@ export interface ForecastView {
   kinds: Array<[unit: string, count: number]>;
   bosses: string[];
   elites: number;
-  /** Packs of one kind that come beside the horde, in order of arrival. */
+  /** Whether the sides under attack, the kinds and the elites are known; until then those are empty. */
+  scouted: boolean;
+  /** Strike forces that nobody has found out about yet. */
+  hidden: number;
+  /** Known packs of one kind that come beside the horde, in order of arrival. */
   strikes: Array<{ id: StrikeId; side: Side; count: number }>;
 }
 
@@ -283,7 +301,7 @@ export interface MatchView {
   structureHp: number[];
   structureMax: number[];
   wallLevel: number[];
-  /** Sides the next (or current) wave comes from. */
+  /** Sides the next (or current) wave comes from; empty by day until scouts have been out. */
   attackSides: number[];
   /** Main and second army of this match. */
   hordes: [HordeId, HordeId];
@@ -323,6 +341,10 @@ export type FxEvent =
   /** A hero's own blow landed: whose hero, on whom, where, how much, and 0 plain, 1 heavy, 2 deadly. */
   | ['h', owner: number, targetId: number, x: number, z: number, amount: number, kind: number]
   | ['d', x: number, z: number, scale: number]
+  /** A rage house lets loose: whose kind, on which side; see wrath.ts. */
+  | ['u', faction: FactionId, side: Side, owner: number]
+  | ['quip', cue: 'unguarded' | 'miss', entity: number]
+  | ['arrival', side: Side]
   | ['w', structureId: number]
   | ['a', text: string];
 
@@ -333,4 +355,4 @@ export type ServerMessage =
   | { t: 'replaced' }   // the same browser opened the game in a newer tab
   | { t: 'error'; msg: string };
 
-export const PROTOCOL_VERSION = '25';
+export const PROTOCOL_VERSION = '27';

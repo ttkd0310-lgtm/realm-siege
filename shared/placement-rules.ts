@@ -21,7 +21,8 @@ export interface Rect { x: number; z: number; w: number; d: number }
 export function footprintOf(kind: BuildingKind, unit: ActorDef | null | undefined): [number, number] {
   switch (kind) {
     case 'squad': return unit?.cls === 'giant' ? [8, 8] : [4, 6];
-    case 'holy_chapel': case 'ivory_spire': case 'fury_arena': case 'wild_grove': return [6, 6];
+    case 'holy_chapel': case 'ivory_spire': case 'fury_arena': case 'wild_grove':
+    case 'holy_tomb': case 'ivory_orrery': case 'fury_idol': case 'wild_circle': return [6, 6];
     case 'drill_yard': return [6, 6];
     case 'library': case 'infirmary': return [4, 5];
     default: return [5, 5];

@@ -36,7 +36,7 @@ for (const faction of ['holy', 'ivory', 'fury', 'wild'] as FactionId[]) {
         for (const id of provenSteps(m.view(0), 0)) seen.add(id);
         const left = tutorialStep(m.view(0), 0, seen);
         // Gold may run out before a house can be raised; the call for the night is always open.
-        assert.ok(!left || ['night', 'forge', 'raise'].includes(left.id), `night ${m.world.night}: stuck at ${left?.id}`);
+        assert.ok(!left || ['night', 'forge', 'raise', 'scout', 'rage'].includes(left.id), `night ${m.world.night}: stuck at ${left?.id}`);
         m.command(0, { t: 'skipDay' });
       } else if (m.world.phase !== 'night') break;
       m.step();

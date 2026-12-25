@@ -72,8 +72,16 @@ test('skills are learned with points, gated by level, and the path is free', () 
   assert.ok(m.command(0, { t: 'evolve', slot: 0, index: 2 }), 'only once');
 });
 
+test('only a bolt that misses gives its caster a warning-shot line', () => {
+  const { m, hero, learn, cast, run } = field('ivory');
+  learn(0);
+  assert.equal(cast(0, 80), null);
+  run(1.2);
+  assert.deepEqual(m.drainFx().filter(e => e[0] === 'quip'), [['quip', 'miss', hero.id]]);
+});
+
 test('a bolt stops at the first body and can miss', () => {
-  const { run, foe, learn, cast, lost } = field('ivory');
+  const { m, run, foe, learn, cast, lost } = field('ivory');
   learn(0);
   const near = foe(68), far = foe(80), aside = foe(68, 12);
   assert.equal(cast(0, 80), null);
@@ -81,6 +89,7 @@ test('a bolt stops at the first body and can miss', () => {
   assert.ok(lost(near) > 0);
   assert.equal(lost(far), 0, 'shielded by the first');
   assert.equal(lost(aside), 0, 'not on the line');
+  assert.ok(!m.drainFx().some(e => e[0] === 'quip'));
 });
 
 test('the axe goes through everyone and strikes again on its way back', () => {

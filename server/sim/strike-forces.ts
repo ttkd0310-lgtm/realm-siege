@@ -33,11 +33,13 @@ export function drawStrikes(world: World, night: number, sides: readonly Side[],
 
 export function buyPrep(world: World, p: PlayerState, id: StrikeId): string | null {
   if (world.phase !== 'day') return 'Chỉ chuẩn bị được vào ban ngày.';
-  if (!world.strikes.some(s => s.id === id)) return 'Đêm nay không có mũi đánh này.';
+  if (!world.strikes.some(s => s.id === id)) return 'Chưa dò ra mũi đánh này.';
+  if (!world.intel.strikes.has(id)) return 'Chưa dò ra mũi đánh này.';
   if (world.preps.has(id)) return 'Đã chuẩn bị rồi.';
-  const cost = prepCost(world.night, world.players.length);
+  const cost = p.visit.freePrep ? 0 : prepCost(world.night, world.players.length);
   if (p.gold < cost) return `Không đủ vàng, cần ${cost}.`;
   p.gold -= cost;
+  p.visit.freePrep = false;
   world.preps.add(id);
   world.emit(['a', `${p.name} chuẩn bị ${strikeDef(id).prep.name}.`]);
   return null;

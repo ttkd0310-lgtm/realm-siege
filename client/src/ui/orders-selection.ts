@@ -128,8 +128,8 @@ export class OrdersSelection {
     const sideButtons = ([0, 1, 2, 3] as const).map(s =>
       `<button class="${selected.side === s && (selected.pinned || !onWall) ? 'on' : ''} ${view.attackSides.includes(s) ? 'hot' : ''}" data-act="side" data-arg="${s}">${SIDE_NAMES[s]}${''}</button>`).join('');
     const sides = unit ? `<div class="stat">Giữ mặt:</div><div class="row">${sideButtons}</div>
-      <div class="row"><button class="${selected.pinned ? '' : 'on'}" data-act="side" data-arg="-1" title="${onWall ? 'Ban ngày dàn quanh tường, ban đêm tự chạy tới chỗ có quái' : 'Mỗi sáng đội tự sang mặt sắp bị đánh'}">${selected.pinned ? 'Cho đội tự chọn mặt' : onWall ? 'Tự chạy tới chỗ có quái' : 'Tự sang mặt sắp bị đánh'}</button></div>
-      ${view.attackSides.includes(selected.side) || onWall && !selected.pinned ? '' : '<div class="dim">Đêm này quái không đánh mặt đội đang giữ.</div>'}` : '';
+      <div class="row"><button class="${selected.pinned ? '' : 'on'}" data-act="side" data-arg="-1" title="${onWall ? 'Ban ngày dàn quanh tường, ban đêm tự chạy tới chỗ có quái' : 'Dò ra mặt nào bị đánh thì đội tự sang mặt đó. Chưa dò thì giữ mặt của nhà mình, trời tối mới chạy sang.'}">${selected.pinned ? 'Cho đội tự chọn mặt' : onWall ? 'Tự chạy tới chỗ có quái' : 'Tự sang mặt sắp bị đánh'}</button></div>
+      ${view.attackSides.length === 0 || view.attackSides.includes(selected.side) || onWall && !selected.pinned ? '' : '<div class="dim">Đêm này quái không đánh mặt đội đang giữ.</div>'}` : '';
     // Wall-top squads never leave the wall, so they get no sortie toggle.
     const leavesCastle = !!unit && (unit.flying || unit.range <= 6);
     const stance = leavesCastle

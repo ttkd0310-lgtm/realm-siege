@@ -11,6 +11,7 @@ import { logGold, logKill } from './night-report.ts';
 import { isElite } from './monster-tricks.ts';
 import { ELITE_VALUE } from './wave-director.ts';
 import type { World } from './world.ts';
+import { feedWrath } from './wrath.ts';
 
 export function awardKill(world: World, monster: Entity, killer: Entity | null, dtype: DamageType): void {
   // Raised skeletons pay nothing, otherwise necromancers would be a gold mine.
@@ -19,6 +20,7 @@ export function awardKill(world: World, monster: Entity, killer: Entity | null, 
   const elite = isElite(monster), boss = isBossKind(monster.def);
   const value = monster.def.gold * (elite && !boss ? ELITE_VALUE : 1);
   const base = value * world.goldPerValue;
+  feedWrath(world, value);
   gainXp(world, value * world.xpPerValue);
   heroLearns(world, value / world.nightValue, monster.x, monster.z, killer);
   if (elite || boss) dropChest(world);

@@ -53,7 +53,7 @@ export function placeNotes(house: PlacedHouse, own: ReadonlyArray<PlacedHouse>, 
   if (unit) {
     const f = frontOf(house.x, house.z), hot = f.sides.some(s => tonight.includes(s)), pct = Math.round(f.power * 100);
     out.push({ about: 'front', tone: hot ? 'good' : 'plain',
-      text: `${f.sides.length > 1 ? 'Góc' : 'Mặt'} ${f.sides.map(s => SIDE_NAMES[s]).join(' và ')}: đội đánh mạnh hơn ${pct}% và bù lính nhanh gấp ${f.sides.length > 1 ? 'rưỡi' : 'đôi'} khi giữ ${f.sides.length > 1 ? 'hai mặt này' : 'mặt này'}.${hot ? ' Đêm nay quái đánh tới đây.' : ' Đêm nay quái không đánh tới đây.'}` });
+      text: `${f.sides.length > 1 ? 'Góc' : 'Mặt'} ${f.sides.map(s => SIDE_NAMES[s]).join(' và ')}: đội đánh mạnh hơn ${pct}% và bù lính nhanh gấp ${f.sides.length > 1 ? 'rưỡi' : 'đôi'} khi giữ ${f.sides.length > 1 ? 'hai mặt này' : 'mặt này'}.${tonight.length === 0 ? ' Chưa dò ra đêm nay quái đánh mặt nào.' : hot ? ' Đêm nay quái đánh tới đây.' : ' Đêm nay quái không đánh tới đây.'}` });
     const def = formationFor(unit), on = formationsOf(house, others).length > 0;
     if (def) out.push({ about: 'formation', tone: on ? 'good' : 'plain', text: on ? `Thế ${def.name}: ${def.effect}` : `Chưa thành thế ${def.name}, cần ${def.how}.` });
     for (const kind of INFLUENCE_KINDS) {

@@ -2,7 +2,8 @@
 import { DataTexture, DataUtils, HalfFloatType, LinearFilter, RedFormat, type MeshBasicMaterial, type Ray, type Vector3 } from 'three';
 import { LAIR_SPOTS, STONE_DISTANCE } from '../../../shared/wilds.ts';
 
-export const REGIONS = [[-56, -50], [56, -50], [-55, 47], [56, 47]] as const;
+import { REGIONS } from '../../../shared/expeditions.ts';
+export { REGIONS };
 export const PONDS = [[88, -70, 13], [-90, 66, 14], [-86, -84, 9], [84, 82, 10]] as const;
 export const HALF = 150, STEP = 1.5, CELLS = 2 * HALF / STEP;
 export const WATER = -0.85, CROSSING = 85.5, SPAN = 7.5, WIDTH = 4.5;

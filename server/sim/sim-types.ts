@@ -1,6 +1,7 @@
 // Runtime state of the simulation. Plain objects: a couple of thousand of them
 // at 20 Hz is comfortable for V8 and keeps the AI code readable.
 import type { ActorDef, DamageType, FactionId, StatusId } from '../../shared/actor-types.ts';
+import type { VisitView } from '../../shared/expeditions.ts';
 import type { BuildingKind } from '../../shared/building-catalog.ts';
 import type { ActiveFormation } from '../../shared/formations.ts';
 import type { Side } from '../../shared/game-constants.ts';
@@ -189,6 +190,13 @@ export interface PlayerState {
   sigilMoves: number;
   /** Settled houses that can still be moved today. */
   houseMoves: number;
+  /** Rage in store, 0 to WRATH_MAX. */
+  wrath: number;
+  visit: VisitView;
+  visitTicks: number;
+  visitX: number;
+  visitZ: number;
+  ghosts: Entity[];
 }
 
 /** A place where the horde can get over an intact wall. */

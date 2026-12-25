@@ -123,6 +123,9 @@ export class PlacementPreview {
       m.visible = !!b && !problem;
       if (b) { m.position.x = b.x; m.position.z = b.z; m.scale.set(b.w + 0.6, b.d + 0.6, 1); }
     });
+    if (held.unit && !state.view!.forecast.scouted) {
+      lines.splice(1, 0, '<div class="unknown">Dò bầy quái ở bảng Đêm tới để thấy vùng bị đánh.</div>');
+    }
     this.hint.innerHTML = (problem ? `<div class="bad">${esc(problem)}</div>` : lines.slice(0, 7).join(''))
       + '<div class="dim">R: xoay nhà · Chuột phải: thôi</div>';
   }

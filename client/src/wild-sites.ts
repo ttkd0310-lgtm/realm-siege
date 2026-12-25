@@ -1,7 +1,8 @@
 // The lair and the singing stones outside the castle, with signs at the edge of the screen
 // that lead the player to them by day.
-import { type Group, type PerspectiveCamera, type Scene, Vector3 } from 'three';
+import { Mesh, MeshBasicMaterial, RingGeometry, type Group, type PerspectiveCamera, type Scene, Vector3 } from 'three';
 import { actorById } from '../../shared/actor-catalog.ts';
+import { REGIONS, SITES, unavailable, VISIT_RADIUS, type VisitView } from '../../shared/expeditions.ts';
 import type { MatchView } from '../../shared/protocol.ts';
 import { makeLair, makeSongStone } from './comic/wild-models.ts';
 import { h, setHtml } from './ui/dom-helpers.ts';
@@ -30,14 +31,42 @@ export class WildSites {
   private lair: ReturnType<typeof makeLair> | null = null;
   private stones: Group[] = [];
   private pool: HTMLElement[] = [];
+  private circles: Mesh<RingGeometry, MeshBasicMaterial>[] = [];
+  private labels: HTMLElement[] = [];
 
   constructor(scene: Scene) {
     this.scene = scene;
+    const ring = new RingGeometry(VISIT_RADIUS - 0.33, VISIT_RADIUS, 64).rotateX(-Math.PI / 2);
+    SITES.forEach((s, i) => {
+      const [x, z] = REGIONS[i];
+      const circle = new Mesh(ring, new MeshBasicMaterial({ color: s.color, transparent: true, opacity: 0.72, depthWrite: false }));
+      circle.position.set(x, 0.2, z);
+      circle.visible = false;
+      scene.add(circle);
+      this.circles.push(circle);
+      const label = h('div', { class: 'panel site-label', hidden: true });
+      this.signs.append(label);
+      this.labels.push(label);
+    });
     this.signs.style.cssText = 'position:absolute;inset:0;pointer-events:none;overflow:hidden';
   }
 
-  update(view: MatchView | null, camera: PerspectiveCamera, hero: { x: number; z: number } | null, time: number): void {
+  update(view: MatchView | null, camera: PerspectiveCamera, hero: { x: number; z: number } | null, time: number, visit?: VisitView): void {
     const playing = !!view && (view.phase === 'day' || view.phase === 'night');
+    SITES.forEach((s, i) => {
+      const circle = this.circles[i], label = this.labels[i];
+      const available = !!visit && view?.phase === 'day' && !unavailable(s.id, visit, view.forecast.hidden + view.forecast.strikes.length - view.preps.length);
+      const aimed = visit?.destination === s.id;
+      circle.visible = available;
+      label.hidden = true;
+      if (!available) return;
+      circle.material.opacity = aimed ? 0.8 + 0.2 * Math.sin(time * 5) : 0.45;
+      const [x, z] = REGIONS[i], at = spot.set(x, 4, z - VISIT_RADIUS).project(camera);
+      if (at.z > 1 || Math.abs(at.x) > 0.87 || at.y > 0.75 || at.y < -0.48) return;
+      label.hidden = false;
+      label.style.transform = `translate(${(at.x + 1) * 50}vw, ${(1 - at.y) * 50}vh) translate(-50%,-50%)`;
+      setHtml(label, `${icon(s.icon)}${s.name}${aimed && visit.progress ? ' · ' + visit.progress + '%' : ''}`);
+    });
     const lair = playing ? view.lair : null, stones = playing ? view.stones : [];
     if (lair && !this.lair) this.scene.add((this.lair = makeLair()).root);
     if (this.lair) {
@@ -79,6 +108,8 @@ export class WildSites {
     el.hidden = !at;
     el.style.display = at ? 'flex' : 'none';
     if (!at) return;
+    // Leave the top-right travel controls and the return button clear.
+    if (at.x > innerWidth - 355 && at.y < 212) at.y = 212;
     el.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -50%)`;
     const metres = hero ? ` · ${Math.round(Math.hypot(x - hero.x, z - hero.z))} m` : '';
     setHtml(el, `${icon(art)}<span><b>${name}</b>${metres}</span>`);

@@ -297,3 +297,17 @@ button[data-why] .ico { filter: saturate(.3) brightness(.8); }
 .chest-squad h4 span:not(.pic) { flex: 1; }
 .chest-squad h4 small { display: block; color: var(--dim); font-size: 12px; font-weight: 500; }
 .chest-squad h4 button { font-size: 12.5px; }
+
+/* Unknown fronts match the violet yard overlay. Gold still marks the selected sector. */
+#sides.unknown b, #place-hint .unknown, #forecast .unknown, #buildbar .unknown { color: #dac7ff; }
+#sides.unknown path { fill: #9880cd; }
+#sides.unknown circle { fill: #e6d8ff; }
+#forecast .unknown { line-height: 1.35; margin: 4px 0; }
+#forecast .fold-head .unknown { font-size: 12px; white-space: nowrap; }
+#forecast .scout { display: flex; justify-content: space-between; align-items: center; gap: 5px; width: 100%; padding: 5px 9px; margin: 4px 0 8px; background: #56408a; color: #fff; font-size: 13px; }
+#forecast .scout em { display: inline-flex; align-items: center; gap: 3px; color: var(--gold); font-style: normal; }
+#forecast .scout .ico { width: 18px; height: 18px; margin: 0; }
+#forecast .scout[aria-disabled] { opacity: .66; }
+#forecast .scout:not([aria-disabled]):hover { background: #775ab6; }
+#buildbar .card.unknown { border-color: #ad96dc; }
+#buildbar .cards > div.unknown:not(.card) { align-self: center; max-width: 148px; line-height: 1.35; font-size: 13px; }

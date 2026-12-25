@@ -6,6 +6,7 @@ import { WALL_SPIKE_DAMAGE } from '../../shared/building-catalog.ts';
 import { HERO_RESPAWN_SECONDS } from '../../shared/game-constants.ts';
 import type { TechStat } from '../../shared/tech-catalog.ts';
 import { awardKill } from './gold-rewards.ts';
+import { VILLAGE_DAMAGE } from '../../shared/expeditions.ts';
 import { isBossKind } from '../../shared/actor-catalog.ts';
 import { cheatsDeath, onMonsterDeath } from './monster-tricks.ts';
 import { isPerched, reachesWall } from './combat.ts';
@@ -190,6 +191,8 @@ export function damageBuilding(world: World, b: Building, amount: number, spread
   if (spread && b.slot < 0) {
     for (const o of world.buildings) if (o !== b && o.slot < 0 && burnsWith(o, b)) damageBuilding(world, o, amount * BURN_SHARE, false);
   }
+  // Apply after spreading so each house uses its own owner's protection exactly once.
+  if (world.phase === 'night' && b.slot < 0 && world.players[b.owner]?.visit.site === 'village') amount *= VILLAGE_DAMAGE;
   b.hp -= amount;
   if (b.hp > 0) return;
   for (const m of [...b.members]) kill(world, m, null);
@@ -226,6 +229,9 @@ export function tickStatuses(world: World, e: Entity, dt: number): void {
   if (t[ST.dot] > 0) {
     dealDamage(world, e, e.statusPower[ST.dot] * dt, 'magic', e.dotSource, { ignoreBlock: true });
     if (!e.alive) return;
+  }
+  if (e.team === 0 && e.def.cls === 'melee' && t[ST.guard] > 0 && t[ST.guard] <= dt) {
+    world.emit(['quip', 'unguarded', e.id]);
   }
   for (let i = 0; i < t.length; i++) {
     if (t[i] > 0) t[i] = Math.max(0, t[i] - dt);

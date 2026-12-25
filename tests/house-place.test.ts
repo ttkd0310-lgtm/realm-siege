@@ -132,6 +132,7 @@ test('advice puts a new house where it faces the attack and moves a stray one th
   w.night = 2;
   m.director.attackSides = [((frontOf(b.x, b.z).sides[0] + 2) % 4) as 0 | 1 | 2 | 3];
   if (faces()) m.director.attackSides = [((m.director.attackSides[0] + 1) % 4) as 0 | 1 | 2 | 3];
+  w.attackSides = m.director.attackSides; // As if scouts had told.
   const move = nextSteps(m.view(0), 0).find(a => a.id === 'moveHouse');
   assert.ok(move);
   assert.equal(m.command(0, move.run!), null);

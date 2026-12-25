@@ -8,6 +8,7 @@ test('only real orders to the hero count as a lesson', () => {
   assert.equal(lessonOf({ t: 'steer', x: 0, z: 0 }), null);
   assert.equal(lessonOf({ t: 'steer', x: 1, z: 0 }), 'move');
   assert.equal(lessonOf({ t: 'hero', x: 1, z: 1, attack: false }), 'move');
+  assert.equal(lessonOf({ t: 'wrath', side: 2 }), 'wrath');
   assert.equal(lessonOf({ t: 'focus', id: 3 }), 'fight');
   assert.equal(lessonOf({ t: 'cast', id: 7, slot: 0, x: 0, z: 0 }), null);
   assert.equal(lessonOf({ t: 'cast', id: -1, slot: 0, x: 0, z: 0 }), 'skill');

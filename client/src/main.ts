@@ -28,6 +28,7 @@ import { HitFeedback } from './hit-feedback.ts';
 import { motion, setMotion } from './motion.ts';
 import { ConstructionBar } from './ui/construction-bar.ts';
 import { h, onRefuse } from './ui/dom-helpers.ts';
+import { ExpeditionPanel } from './ui/expedition-panel.ts';
 import { ForecastPanel } from './ui/forecast-panel.ts';
 import { HeroPanel } from './ui/hero-panel.ts';
 import { HudTop } from './ui/hud-top.ts';
@@ -38,6 +39,8 @@ import { OrdersSelection } from './ui/orders-selection.ts';
 import { SquadBar } from './ui/squad-bar.ts';
 import { SquadMarks } from './comic/squad-marks.ts';
 import { SkillBar } from './ui/skill-bar.ts';
+import { Banter } from './ui/banter.ts';
+import { farewellWords } from './comic/farewells.ts';
 import { TechPanel } from './ui/tech-panel.ts';
 import type { UiContext } from './ui/ui-context.ts';
 import { UnitRenderer } from './unit-renderer.ts';
@@ -47,6 +50,8 @@ import { ThreatSigns } from './threat-signs.ts';
 import { HeroCoach } from './ui/hero-coach.ts';
 import { WildSites } from './wild-sites.ts';
 import { VfxManager } from './vfx-manager.ts';
+import { WrathShow } from './comic/wrath-show.ts';
+import { WrathBar, WrathVeil } from './ui/wrath-bar.ts';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const uiRoot = document.getElementById('ui') as HTMLElement;
@@ -69,6 +74,18 @@ const vfx = new VfxManager(setup.scene, setup.renderer, camera.camera);
 const synth = new SoundSynth();
 const sounds = new GameSounds(synth);
 const music = new BattleMusic(synth);
+const banter = new Banter(state);
+farewellWords.say = (mood, x, y, z) => banter.lastWord(mood, x, y, z);
+const veil = new WrathVeil();
+const wrath = new WrathShow(setup.scene, setup.renderer, camera.camera, {
+  rise: (faction, side) => {
+    banter.gasp([0, 28, 0, -28][side], [-28, 0, 28, 0][side]);
+    sounds.horn(faction === 'fury' ? 82 : 110);
+    camera.addShake(faction === 'fury' ? 0.9 : 0.4);
+  },
+  strike: (_x, _z, radius, strong) => { camera.addShake(strong ? 1.1 : 0.45); if (strong) { sounds.boom(radius); impact(); } },
+  end: () => veil.end(),
+});
 
 // --- UI -------------------------------------------------------------------
 const tooltip = h('div', { id: 'tooltip', class: 'panel' });
@@ -100,6 +117,11 @@ leave.addEventListener('click', () => {
 const again = h('button', { text: 'Xem lại hướng dẫn' });
 again.addEventListener('click', () => { coach.restart(); settings.hidden = true; });
 settings.append(controlSelect, qualitySelect, h('label', { class: 'volume', text: 'Âm lượng ' }, volume), h('label', { class: 'volume', text: 'Rung và chớp màn hình ' }, shakeBox), h('label', { class: 'volume', text: 'Số sát thương của tướng ' }, numberBox), again, perfText, leave);
+
+const banterBox = h('input', { type: 'checkbox' });
+banterBox.checked = banter.on;
+banterBox.addEventListener('change', () => banter.setOn(banterBox.checked));
+settings.insertBefore(h('label', { class: 'volume', text: 'Bong bóng cà khịa ' }, banterBox), again);
 
 const coach = new HeroCoach();
 let hud: HudTop;
@@ -149,14 +171,20 @@ const cards = new CardPanel(ctx);
 cards.reward.onShow = grand => sounds.reward(grand);
 const skills = new SkillBar(ctx);
 const squadBar = new SquadBar(ctx);
+const wrathBar = new WrathBar(ctx);
+wrathBar.onAim = side => wrath.aim(side, state.me?.faction ?? 'holy');
+wrathBar.onReady = () => sounds.ultimateReady();
 const hero = new HeroPanel(ctx);
 skills.openSheet = focus => hero.open(focus);
 onRefuse(why => ctx.toast(why, true));
 skills.onUltimate = () => sounds.ultimateReady();
 const forecast = new ForecastPanel(ctx);
+const expedition = new ExpeditionPanel(ctx);
+forecast.onExpedition = () => expedition.toggle();
 const lobby = new LobbyScreen(ctx, name => net.connect(name));
 const advice = new AdvicePanel(ctx, step => {
-  if (step.open === 'cards' || step.open === 'chest') cards.toggle(step.open);
+  if (step.id === 'wrath') wrathBar.press();
+  else if (step.open === 'cards' || step.open === 'chest') cards.toggle(step.open);
   else if (step.open === 'tech') tech.toggle();
   else if (step.open === 'hero') hero.open(step.id);
   else if (step.squad !== undefined) { state.selectedBuilding = step.squad; state.notify(); }
@@ -168,8 +196,8 @@ const dawn = new DawnReport(ctx);
 const threats = new ThreatSigns(cmd => ctx.send(cmd));
 const left = h('div', { id: 'left' }, hud.players, coach.root, advice.root, forecast.root, hud.toasts);
 const dock = h('div', { id: 'dock' }, hero.plate, orders.orders);
-const deck = h('div', { id: 'deck' }, hud.errors, h('div', { class: 'command' }, squadBar.root, skills.root), bar.root);
-uiRoot.append(wilds.signs, threats.root, left, dock, deck, dawn.root, hud.root, perf, orders.root, hero.sheet, cards.root, tech.root, notebook.root, tooltip, lobby.root);
+const deck = h('div', { id: 'deck' }, hud.errors, h('div', { class: 'command' }, squadBar.root, skills.root, wrathBar.root), bar.root);
+uiRoot.append(veil.root, banter.root, wilds.signs, threats.root, left, dock, deck, expedition.root, dawn.root, hud.root, perf, orders.root, hero.sheet, cards.root, tech.root, notebook.root, tooltip, lobby.root);
 
 function setQuality(q: Quality, save = true): void {
   setup.setQuality(q);
@@ -183,7 +211,7 @@ qualitySelect.addEventListener('change', () => setQuality(qualitySelect.value as
 function refreshUi(): void {
   if (tipOwner && !tipOwner.root.contains(document.elementFromPoint(tipOwner.x, tipOwner.y))) ctx.tooltip(null);
   // One panel that fails must not freeze all the others.
-  for (const panel of [lobby, hud, bar, orders, squadBar, skills, hero, forecast, advice, dawn, cards, tech]) {
+  for (const panel of [lobby, hud, bar, orders, squadBar, skills, wrathBar, hero, forecast, expedition, advice, dawn, cards, tech]) {
     try { panel.update(); } catch (err) { console.error('ui.panel_failed', panel.constructor.name, err); }
   }
   techButton.classList.toggle('ready', (state.me?.techPoints ?? 0) > 0);
@@ -227,6 +255,7 @@ const net: Net = new Net({
         state.clearEntities();
         buildings.clear();
         vfx.clear();
+        wrath.clear();
         state.selectedBuilding = -1;
         state.commanding = -1;
         state.place = { type: 'none' };
@@ -240,9 +269,16 @@ const net: Net = new Net({
     }
     state.notify();
   },
-  fx: events => playFxEvents(events, {
-    state, vfx, projectiles, warnings, camera, sounds, hits, toast: text => hud.toast(text), banner: text => hud.showBanner(text), impact,
-  }),
+  fx: events => {
+    banter.hear(events);
+    for (const ev of events) if (ev[0] === 'u') {
+      veil.show(ev[1], state.view?.players[ev[3]]?.name ?? '');
+      wrath.play(ev[1], ev[2], ev[3]);
+    }
+    playFxEvents(events, {
+      state, vfx, projectiles, warnings, camera, sounds, hits, toast: text => hud.toast(text), banner: text => hud.showBanner(text), impact,
+    });
+  },
   snapshot: (tick, entities) => state.applySnapshot(tick, entities),
   error: msg => ctx.toast(msg, true),
   replaced: () => {
@@ -261,8 +297,9 @@ const input = new InputController(setup.scene, canvas, camera.camera, state, {
   send: cmd => ctx.send(cmd),
   toggleTech: () => tech.toggle(),
   toggleHero: () => hero.toggle(),
+  toggleExpedition: () => expedition.toggle(),
   toggleNotebook: () => notebook.toggle(state.me?.faction),
-  closeOverlay: () => cards.close() || hero.close() || notebook.close() || tech.close(),
+  closeOverlay: () => expedition.close() || cards.close() || hero.close() || notebook.close() || tech.close(),
   digit: i => { if (!cards.key(i)) skills.key(i); },
   toggleCards: which => cards.toggle(which),
   learn: slot => skills.learn(slot),
@@ -270,7 +307,7 @@ const input = new InputController(setup.scene, canvas, camera.camera, state, {
 uiRoot.append(input.preview.hint);
 
 projectiles.watch(state);
-vfx.marks = projectiles.marks;
+vfx.marks = wrath.marks = projectiles.marks;
 projectiles.onImpact = (x, z) => {
   vfx.play('boulder', x, z, 4.5);
   sounds.boom(5);
@@ -338,13 +375,16 @@ function frame(now: number): void {
   units.update(state, shown);
   heroMarkers.update(state, time);
   squadMarks.update(state, time);
-  wilds.update(view, camera.camera, state.me ? state.tracks.get(state.me.heroId) ?? null : null, time);
+  wilds.update(view, camera.camera, state.me ? state.tracks.get(state.me.heroId) ?? null : null, time, state.me?.visit);
   threats.update(dt, night, state.tracks, camera.camera);
   coach.update(view, state.myId);
   projectiles.update(shown);
   warnings.update(dt);
   vfx.update(shown);
+  if (view) for (const p of view.players) if (p.wrathMax > 0) wrath.prepare(p.faction, p.id);
+  wrath.update(shown, time);
   hits.update(dt, camera.camera);
+  banter.update(dt, camera.camera);
   input.update(dt);
   updateAudio(dt);
 
@@ -372,4 +412,4 @@ function frame(now: number): void {
 requestAnimationFrame(frame);
 
 // Handy when chasing a visual bug from the browser console.
-Object.assign(window, { realmSiege: { state, vfx, setup, camera, net, actors: ACTORS } });
+Object.assign(window, { realmSiege: { state, vfx, setup, camera, net, wrath, banter, buildings, actors: ACTORS } });

@@ -28,6 +28,11 @@ import { tickMoat } from './tech-rules.ts';
 import { closeLair, openWilds, postAlly, tickStones } from './wilds.ts';
 import { LAIR_DAY_SECONDS, LAIR_NIGHTS } from '../../shared/wilds.ts';
 import { tickPreps } from './strike-forces.ts';
+import { hideNight, shownForecast } from './scouting.ts';
+import { newVisit } from '../../shared/expeditions.ts';
+import { resetVisits, startPatrols, tickVisits } from './expeditions.ts';
+import { tickWrath, wrathHouse } from './wrath.ts';
+import { WRATH_MAX } from '../../shared/wrath.ts';
 import { tickZones } from './zones.ts';
 import { doingOf, endNightOrders } from './squad-orders.ts';
 import { followAttacks, updatePosts } from './squad-posts.ts';
@@ -69,7 +74,7 @@ export class Match {
     const p: PlayerState = {
       id: this.world.players.length, name, faction, ready: false, connected: true, gold: START_GOLD, techPoints: TECH_START_POINTS,
       tech: new Set(), kills: 0, stars: 0, autocast: true, mods: emptyMods(), hero: null, heroRespawn: 0, heroPath: -1, growth: newHeroGrowth(),
-      xp: 0, cardLevel: 0, pendingCards: 0, offer: [], rerolls: 0, pinned: -1, chests: 0, sigilMoves: 0, houseMoves: HOUSE_MOVES,
+      xp: 0, cardLevel: 0, pendingCards: 0, offer: [], rerolls: 0, pinned: -1, chests: 0, sigilMoves: 0, houseMoves: HOUSE_MOVES, wrath: 0, visit: newVisit(), visitTicks: 0, visitX: 0, visitZ: 0, ghosts: [],
     };
     this.world.players.push(p);
     return p;
@@ -108,6 +113,7 @@ export class Match {
   private beginDay(night: number, again = false): void {
     const w = this.world, keepAtDawn = w.keepHp;
     w.phase = 'day';
+    resetVisits(w, again);
     w.night = night;
     w.retryEase = again ? w.retryEase * RETRY_EASE : 1;
     this.dayTimer = daySeconds(w.difficulty, night) + (LAIR_NIGHTS.includes(night) ? LAIR_DAY_SECONDS : 0);
@@ -139,9 +145,12 @@ export class Match {
     w.zones = [];
     w.bolts = [];
     w.climbs = [];
+    w.wraths = [];
     w.preps.clear();
     this.director.plan(w, night, again);
-    w.attackSides = this.director.attackSides;
+    hideNight(w, again);
+    w.plannedSides = this.director.attackSides;
+    w.attackSides = w.intel.horde ? w.plannedSides : [];
     endNightOrders(w);
     followAttacks(w);
     closeLair(w);
@@ -157,6 +166,10 @@ export class Match {
     closeLair(this.world);
     postAlly(this.world, this.director.attackSides[0]);
     this.world.phase = 'night';
+    // Whoever did not pay for scouts sees now where they come from, and the squads set out.
+    this.world.attackSides = this.director.attackSides;
+    followAttacks(this.world);
+    startPatrols(this.world);
     this.world.nightLog = openLog(this.world);
     this.nightSeconds = 0;
     this.stragglerSeconds = 0;
@@ -231,6 +244,8 @@ export class Match {
     tickBolts(w, dt);
     for (const p of w.players) restHero(p, dt);
     tickStones(w);
+    tickVisits(w);
+    tickWrath(w);
     tickWall(w);
     if (w.phase === 'night' && this.tick % 20 === 0) { tickMoat(w); tickPreps(w); }
     const count = w.entities.length;
@@ -327,20 +342,24 @@ export class Match {
       phase: w.phase, night: w.night, timer: w.phase !== 'day' ? 0 : this.dayTimer === Infinity ? -1 : Math.max(0, Math.ceil(this.dayTimer)),
       enemiesLeft: w.monstersAlive + this.director.remaining, keepHp: Math.round(w.keepHp), keepMax: w.keepMax,
       structureHp: w.structures.map(s => Math.round(s.hp)), structureMax: w.structures.map(s => s.maxHp),
-      wallLevel: [...w.wallLevel], attackSides: [...this.director.attackSides],
-      hordes: w.hordes, forecast: this.director.forecast, preps: [...w.preps],
-      players: w.players.map(p => ({
-        id: p.id, name: p.name, faction: p.faction, ready: p.ready, connected: p.connected, gold: Math.floor(p.gold),
-        techPoints: p.techPoints, tech: [...p.tech], kills: p.kills, stars: p.stars, autocast: p.autocast, heroAlive: !!p.hero,
-        heroPath: p.heroPath, heroId: p.hero?.id ?? -1, heroHp: Math.ceil(p.hero?.hp ?? 0), heroMaxHp: p.hero?.maxHp ?? 0,
-        heroLevel: p.growth.level, heroXp: Math.round(p.growth.xp * 100) / 100, heroPoints: p.growth.points, heroMastery: p.growth.mastery,
-        heroSkills: p.growth.skills, heroEvolutions: p.growth.evolutions, heroEnergy: Math.floor(p.growth.energy), heroRanks: p.growth.ranks,
-        heroSigils: p.growth.sigils, dashIn: Math.max(0, Math.ceil(p.growth.dashReadyAt - w.time)),
-        heroElements: p.growth.elements, relics: p.growth.relics, relicOffer: p.growth.relicOffer,
-        heroCooldowns: p.hero ? p.hero.skills.map((_, i) => Math.max(0, Math.ceil(p.hero!.skillTimers[i] ?? 0))) : [Math.max(0, Math.ceil(p.heroRespawn))],
-        xp: Math.round(p.xp * 100) / 100, cardLevel: p.cardLevel, pendingCards: p.pendingCards, offer: p.offer, rerolls: p.rerolls,
-        pinned: p.pinned, chests: p.chests, sigilMoves: p.sigilMoves, houseMoves: canShift(p) ? 99 : p.houseMoves,
-      })),
+      wallLevel: [...w.wallLevel], attackSides: [...w.attackSides],
+      hordes: w.hordes, forecast: shownForecast(w, this.director.forecast), preps: [...w.preps],
+      players: w.players.map(p => {
+        const house = wrathHouse(w, p);
+        return {
+          id: p.id, name: p.name, faction: p.faction, ready: p.ready, connected: p.connected, gold: Math.floor(p.gold),
+          techPoints: p.techPoints, tech: [...p.tech], kills: p.kills, stars: p.stars, autocast: p.autocast, heroAlive: !!p.hero,
+          heroPath: p.heroPath, heroId: p.hero?.id ?? -1, heroHp: Math.ceil(p.hero?.hp ?? 0), heroMaxHp: p.hero?.maxHp ?? 0,
+          heroLevel: p.growth.level, heroXp: Math.round(p.growth.xp * 100) / 100, heroPoints: p.growth.points, heroMastery: p.growth.mastery,
+          heroSkills: p.growth.skills, heroEvolutions: p.growth.evolutions, heroEnergy: Math.floor(p.growth.energy), heroRanks: p.growth.ranks,
+          heroSigils: p.growth.sigils, dashIn: Math.max(0, Math.ceil(p.growth.dashReadyAt - w.time)),
+          heroElements: p.growth.elements, relics: p.growth.relics, relicOffer: p.growth.relicOffer,
+          heroCooldowns: p.hero ? p.hero.skills.map((_, i) => Math.max(0, Math.ceil(p.hero!.skillTimers[i] ?? 0))) : [Math.max(0, Math.ceil(p.heroRespawn))],
+          xp: Math.round(p.xp * 100) / 100, cardLevel: p.cardLevel, pendingCards: p.pendingCards, offer: p.offer, rerolls: p.rerolls,
+          pinned: p.pinned, chests: p.chests, sigilMoves: p.sigilMoves, houseMoves: canShift(p) ? 99 : p.houseMoves, wrath: Math.floor(p.wrath), wrathMax: house ? WRATH_MAX : 0,
+          wrathBlocked: house?.razedOn === w.night, visit: { ...p.visit },
+        };
+      }),
       buildings, lair: w.lair && { x: w.lair.x, z: w.lair.z, unit: w.lair.unit, cleared: w.lair.cleared }, stones: w.stones, hostId, difficulty: w.difficulty, retries: this.retriesLeft, report: w.report, breakers: w.phase === 'lost' ? keepBreakers(w) : [], paused: w.paused,
     };
   }

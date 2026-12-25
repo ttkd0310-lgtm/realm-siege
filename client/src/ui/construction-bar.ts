@@ -110,9 +110,12 @@ export class ConstructionBar {
     } else {
       cards = ([0, 1, 2, 3] as const).map(side => {
         const level = view.wallLevel[side] ?? 1, cost = WALL_UPGRADE_COST[level], full = level >= 3;
-        return `<div class="card ${full ? 'done' : gold < cost ? 'poor' : ''} ${view.attackSides.includes(side) ? 'hot' : ''}" ${full ? '' : `data-act="wall" data-arg="${side}"`} data-tip="wall">
+        return `<div class="card ${full ? 'done' : gold < cost ? 'poor' : ''} ${!view.forecast.scouted ? 'unknown' : view.attackSides.includes(side) ? 'hot' : ''}" ${full ? '' : `data-act="wall" data-arg="${side}"`} data-tip="wall">
           ${icon('wall')}<span class="name">Mặt ${SIDE_NAMES[side]}</span>${pips(level, 3)}<span class="cost">${full ? 'Tối đa' : `${icon('gold')}${cost}`}</span></div>`;
       }).join('');
+    }
+    if (this.tab === 'wall' && !view.forecast.scouted) {
+      cards += '<div class="unknown">Chưa rõ mặt bị đánh.<br>Dò bầy quái ở bảng Đêm tới.</div>';
     }
     const tab = (id: Tab, art: string, name: string, count = '') =>
       `<button class="tab ${this.tab === id ? 'on' : ''}" data-act="tab" data-arg="${id}">${icon(art)}${name}${count ? ` <b>${count}</b>` : ''}</button>`;

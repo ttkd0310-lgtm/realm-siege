@@ -29,6 +29,7 @@ const GREEN = 0x7dff9a, RED = 0xff5a4a, BLUE = 0x6fd0ff;
 export interface InputHooks {
   send(cmd: Command): void;
   toggleTech(): void;
+  toggleExpedition(): void;
   toggleNotebook(): void;
   toggleHero?(): void;
   /** Closes any open overlay; returns true when something was closed. */
@@ -320,6 +321,9 @@ export class InputController {
       case 'KeyH': this.hooks.toggleHero?.(); break;
       case 'KeyG': state.followHero = !state.followHero; break;
       case 'ShiftLeft': case 'ShiftRight': this.dash(); break;
+      case 'KeyM':
+        if (!ev.ctrlKey && !ev.metaKey && !ev.altKey) this.hooks.toggleExpedition();
+        break;
       case 'KeyN': this.hooks.toggleNotebook(); break;
       case 'KeyR': state.rot = ((state.rot + 1) % 4) as Rotation; break;
       case 'Space': {

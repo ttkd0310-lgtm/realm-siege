@@ -15,10 +15,12 @@ const AT_HOME = 0.7, STAY = 0.1;
 
 /** The attacked side with the fewest ground squads, rather the one its house faces. */
 function neediestSide(world: World, b: Building, placed: readonly Building[]): Side {
+  // Nobody knows yet where the horde will come from: guard the side of one's own house.
+  if (world.attackSides.length === 0) return frontOf(b.x, b.z).sides[0];
   const count = (s: Side): number => placed.filter(o => o !== b && o.side === s && !isWallSquad(o)).length;
   const home = frontOf(b.x, b.z).sides;
   const cost = (s: Side): number => count(s) - (home.includes(s) ? AT_HOME : 0) - (s === b.side ? STAY : 0);
-  return world.attackSides.reduce((best, s) => (cost(s) < cost(best) ? s : best), world.attackSides[0] ?? b.side);
+  return world.attackSides.reduce((best, s) => (cost(s) < cost(best) ? s : best), world.attackSides[0]);
 }
 
 /** Sends one ground squad to where it is needed, unless its player chose a side. */

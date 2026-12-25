@@ -15,7 +15,9 @@ import { baseJobsOf, isBaseJob, readyBranches, schoolsFor, squadRules } from './
 import { isUnlocked, TECH_NODES, techBarred, techHint, techPrerequisiteMet, techReason, techSum, techTitle, unlockNodeOf } from './tech-catalog.ts';
 import type { ActorDef } from './actor-types.ts';
 import { ANSWERS, meansOf, prepCost, strikeDef, strikeGuard } from './strikes.ts';
+import { scoutCost, type ScoutWhat } from './scouting.ts';
 import { raiseCost } from './upgrade-facts.ts';
+import { WRATHS } from './wrath.ts';
 
 /** `run` does it at once; `open` leads to the panel where the player has a choice to make. */
 export interface Advice {
@@ -73,6 +75,20 @@ export function nextSteps(view: MatchView, playerId: number): Advice[] {
   const danger = view.forecast.strikes.filter(s => !view.preps.includes(s.id)).map(s => ({ s, g: strikeGuard(s.id, view) }))
     .filter(x => x.g.have < x.g.need).sort((a, b) => a.g.have / a.g.need - b.g.have / b.g.need)[0]?.s;
 
+  const known = view.forecast.scouted;
+  const preparation = me.visit.freePrep ? 0 : prepCost(view.night, view.players.length);
+  if (!day && !me.wrathBlocked && me.wrathMax > 0 && me.wrath >= me.wrathMax) {
+    out.push({ id: 'wrath', icon: 'swords', title: `Tung ${WRATHS[me.faction].spell}`, why: 'Nộ đã đầy. Nhấn B rồi chọn mặt đông quái nhất, chúng phải còn ở ngoài tường.' });
+  }
+  const scout = (what: ScoutWhat, title: string, why: string, spare: number): void => {
+    if (scoutCost(what, view.night, view.players.length) + spare <= me.gold) out.push({ id: `scout-${what}`, icon: 'move', title, why, run: { t: 'scout', what } });
+  };
+  // Knowing the sides comes before anything is built towards one of them.
+  if (day && !known && !me.visit.destination) scout('horde', 'Cử trinh sát dò bầy quái', `Tốn ${scoutCost('horde', view.night, view.players.length)} vàng để cả đội biết hướng đánh và loại quái.`, 0);
+  if (day && known && !me.visit.destination && view.forecast.hidden > 0) {
+    scout('strike', 'Dò một mũi đánh', `Còn ${view.forecast.hidden} mũi chưa rõ. Dò một mũi tốn ${scoutCost('strike', view.night, view.players.length)} vàng.`, preparation);
+  }
+
   if (day && squads.length < age.squads) {
     const fighters = squads.filter(b => findActor(b.unit!)?.cls === 'melee').length;
     const jobs = baseJobsOf(me.faction), melee = jobs.filter(j => j.cls === 'melee'), back = jobs.filter(j => j.cls !== 'melee');
@@ -121,14 +137,14 @@ export function nextSteps(view: MatchView, playerId: number): Advice[] {
   if (student) out.push({ id: 'school', icon: 'book', title: `Chọn nghề cho đội ${findActor(student.unit!)!.name}`, why: 'Nhà đã cấp 2, học nghề không tốn vàng.', open: 'squad', squad: student.id });
 
   // Only squads the player placed can stand on the wrong side: the others move by themselves each morning.
-  const stray = mine.find(b => b.unit && b.pinned && !view.attackSides.includes(b.side));
+  const stray = known && mine.find(b => b.unit && b.pinned && !view.attackSides.includes(b.side));
   if (stray) {
     out.push({ id: 'stray', icon: 'move', title: `Đưa đội ${findActor(stray.unit!)!.name} về mặt ${view.attackSides.map(x => SIDE_NAMES[x]).join(' hoặc ')}`,
       why: `Đội đang giữ mặt ${SIDE_NAMES[stray.side]}, đêm nay quái không đánh mặt đó. Bấm để đội tự chọn chỗ.`, run: { t: 'assign', id: stray.id, side: -1 } });
   }
 
   // One settled house may move each day; the one facing a quiet side has the most to gain.
-  const idle = me.houseMoves > 0 ? mine.find(b => b.unit && !b.loose && !frontOf(b.x, b.z).sides.some(s => view.attackSides.includes(s))) : undefined;
+  const idle = known && me.houseMoves > 0 ? mine.find(b => b.unit && !b.loose && !frontOf(b.x, b.z).sides.some(s => view.attackSides.includes(s))) : undefined;
   if (idle) {
     const all = view.buildings.filter(b => b.slot < 0), unit = findActor(idle.unit!)!, spot = freeSpot(view, playerId, 'squad', unit, idle.id);
     if (spot && spot.worth - placeWorth(placed(idle), mine.filter(b => b.slot < 0).map(placed), all.map(placed), view.attackSides) >= MOVE_WORTH) {
@@ -138,9 +154,9 @@ export function nextSteps(view: MatchView, playerId: number): Advice[] {
     }
   }
 
-  if (danger && prepCost(view.night, view.players.length) <= me.gold && squads.length >= 2) {
+  if (day && danger && preparation <= me.gold && (me.visit.freePrep || squads.length >= 2)) {
     const d = strikeDef(danger.id);
-    out.push({ id: 'prep', icon: 'shield', title: `Chuẩn bị ${d.prep.name}`, why: `${d.name} đánh mặt ${SIDE_NAMES[danger.side]} đêm nay. ${d.prep.desc}`, run: { t: 'prep', id: d.id } });
+    out.push({ id: 'prep', icon: 'shield', title: `Chuẩn bị ${d.prep.name}${me.visit.freePrep ? ' miễn phí' : ''}`, why: `${d.name} đánh mặt ${SIDE_NAMES[danger.side]} đêm nay. ${d.prep.desc}`, run: { t: 'prep', id: d.id } });
   }
 
   const forge = mine.find(b => b.kind === 'forge');
@@ -149,6 +165,8 @@ export function nextSteps(view: MatchView, playerId: number): Advice[] {
     if (spot) out.push({ id: kind, icon: 'keep', title: `Dựng ${def.name}`, why, run: { t: 'build', kind, ...at(spot) } });
   };
   if (!forge) build('forge', 'Có Lò rèn thì mới nâng được nhà quân lên cấp 2.');
+  const rage = WRATHS[me.faction];
+  if (forge && view.night >= 3 && squads.length >= SOLID_SQUADS && !mine.some(b => b.kind === rage.kind)) build(rage.kind, `Quái chết thì tích nộ, đầy nộ thì tung ${rage.spell} quét sạch một mặt thành.`);
   // A beast is the greatest thing gold can buy, and it needs nights to grow, so it comes before the last upgrades.
   const beasts = mine.filter(b => b.unit && findActor(b.unit)?.cls === 'giant');
   const cap = techSum(owned, 'soleBeast') > 0 ? 1 : beastCap(view.players.length);

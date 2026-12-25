@@ -72,7 +72,7 @@ export function waveFor(night: number, main: HordeId, second: HordeId): WaveSpec
 // ---- How dangerous every night is, on all difficulties alike ----
 // More bodies, each a little tougher and hitting harder: together about twice the force the pay was
 // first measured against, and one more strike force a night (strikes.ts). The gold does not grow with it.
-const MORE_BODIES = 1.2, TOUGHER = 1.25, HARDER_BLOWS = 1.2;
+const MORE_BODIES = 1.2, TOUGHER = 1.15, HARDER_BLOWS = 1.1;
 
 /** Horde size multiplier for the number of players. */
 export function hordeScale(players: number): number {

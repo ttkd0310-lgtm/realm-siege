@@ -1,10 +1,11 @@
 // Everything a player can place: squad buildings come from the actor catalog,
 // the rest are support buildings, towers and wall upgrades.
 import type { FactionId } from './actor-types.ts';
+import { WRATHS, type WrathKind } from './wrath.ts';
 
 export type BuildingKind =
   | 'squad' | 'forge' | 'academy' | 'catapult' | 'tower' | 'library' | 'drill_yard' | 'infirmary' | 'sigil_forge'
-  | 'holy_chapel' | 'ivory_spire' | 'fury_arena' | 'wild_grove';
+  | 'holy_chapel' | 'ivory_spire' | 'fury_arena' | 'wild_grove' | WrathKind;
 
 export interface SupportBuildingDef {
   kind: Exclude<BuildingKind, 'squad'>;
@@ -16,6 +17,7 @@ export interface SupportBuildingDef {
   color: number;
 }
 
+const WRATH_COLOR: Record<FactionId, number> = { holy: 0xf2e2a0, ivory: 0x7f8cff, fury: 0xe0562f, wild: 0x4f9a5a };
 export const SUPPORT_BUILDINGS: ReadonlyArray<SupportBuildingDef> = [
   { kind: 'forge', name: 'Lò rèn', cost: 180, hp: 700, color: 0x8d6e63,
     desc: 'Cho phép nâng nhà quân: lò rèn cấp 1 mở cấp 2, cấp 2 mở cấp 3. Đội của bạn trong vòng 10 m xuyên 25% chặn đòn mỗi cấp.' },
@@ -41,6 +43,10 @@ export const SUPPORT_BUILDINGS: ReadonlyArray<SupportBuildingDef> = [
     desc: 'Quân cận chiến của bạn mạnh thêm 10% mỗi cấp.' },
   { kind: 'wild_grove', name: 'Cây Mẹ', cost: 260, hp: 900, faction: 'wild', color: 0x66bb6a,
     desc: 'Quái lọt vào sân bị làm chậm 40% và mất máu dần.' },
+  ...(Object.entries(WRATHS) as Array<[FactionId, (typeof WRATHS)[FactionId]]>).map(([faction, w]) => ({
+    kind: w.kind, name: w.name, cost: 300, hp: 800, faction, color: WRATH_COLOR[faction],
+    desc: `Quái chết ban đêm thì tích nộ. Đầy nộ, bạn chọn một mặt thành và tung phép "${w.spell}". ${w.desc}`,
+  })),
 ];
 
 const byKind = new Map(SUPPORT_BUILDINGS.map(b => [b.kind, b]));

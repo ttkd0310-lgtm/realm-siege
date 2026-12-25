@@ -1,4 +1,5 @@
 // Container for everything alive in a match plus the helpers every system shares.
+import { FARM_HP } from '../../shared/expeditions.ts';
 import type { Side } from '../../shared/game-constants.ts';
 import type { ActorDef } from '../../shared/actor-types.ts';
 import { standsOnWall } from '../../shared/actor-catalog.ts';
@@ -15,6 +16,8 @@ import { readySkill, type ReadySkill } from '../../shared/sigil-catalog.ts';
 import { difficultyDmg, difficultyHp, monsterDmgScale, monsterHpScale, teamHpScale, type HordeId, type NightEventId } from '../../shared/wave-table.ts';
 import type { StrikeId } from '../../shared/strikes.ts';
 import type { Strike } from './strike-forces.ts';
+import { newIntel, type Intel } from './scouting.ts';
+import type { Wrath } from './wrath.ts';
 import type { Lair } from './wilds.ts';
 import type { Bolt } from './bolts.ts';
 import { modOf, unitStats, type PlayerMods } from './stat-modifiers.ts';
@@ -121,8 +124,14 @@ export class World {
   get levelHp(): number { return difficultyHp(this.difficulty, this.night) * this.retryEase; }
   get levelDmg(): number { return difficultyDmg(this.difficulty, this.night) * this.retryEase; }
   /** Fog shortens the reach of everyone on the walls, but only while the night lasts. */
-  /** Sides the coming (or current) night attacks. */
+  /** Sides the coming (or current) night attacks, as far as the players know. */
   attackSides: readonly Side[] = [];
+  /** The same, whether known or not. */
+  plannedSides: readonly Side[] = [];
+  intel: Intel = newIntel();
+  /** Rage spells under way, and whether one is dealing its harm at this moment. */
+  wraths: Wrath[] = [];
+  wrathStriking = false;
   readonly wallWatch = newWallWatch();
   /** Counts of the running night, and the outcome of the last one. */
   nightLog: NightLog | null = null;
@@ -209,8 +218,9 @@ export class World {
     e.mods = mods;
     const ratio = e.hp / e.maxHp;
     e.level = level;
-    e.maxHp = stats.maxHp;
-    e.hp = Math.max(1, Math.round(stats.maxHp * ratio));
+    const fed = this.phase === 'night' && e.home && this.players[e.owner]?.visit.site === 'farm';
+    e.maxHp = fed ? Math.round(stats.maxHp * FARM_HP) : stats.maxHp;
+    e.hp = Math.max(1, Math.round(e.maxHp * ratio));
     e.dmg = stats.dmg;
     e.range = e.onWall ? stats.range * this.wallSight : stats.range;
     e.interval = stats.interval;

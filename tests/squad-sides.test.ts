@@ -47,7 +47,8 @@ test('squads follow the attack each morning, but a chosen side is kept until rel
   const away = [0, 1, 2, 3].find(s => !m.director.attackSides.includes(s as 0))! as 0 | 1 | 2 | 3;
   assert.equal(m.command(0, { t: 'assign', id: held.id, side: away }), null);
   for (let night = 2; night <= 9; night++) {
-    m.cheat(0, 0, night);
+    m.cheat(0, 1000, night);
+    assert.equal(m.command(0, { t: 'scout', what: 'horde' }), null);
     assert.ok(m.director.attackSides.includes(free.side), `night ${night}`);
     assert.equal(held.side, away, `night ${night} keeps the choice`);
   }
@@ -125,6 +126,7 @@ test('a gap in the wall is walked round, and those on it come down', () => {
 test('several fighter squads spread over the attacked sides', () => {
   const m = solo(2);
   m.cheat(0, 9000, 9);
+  m.command(0, { t: 'scout', what: 'horde' });
   build(m, 'holy_militia', -10, 10);
   build(m, 'holy_militia', -10, -8);
   const sides = m.director.attackSides;

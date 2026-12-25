@@ -7,9 +7,10 @@ import { frontOf } from './house-place.ts';
 import type { BuildingView, MatchView, PlayerView } from './protocol.ts';
 import { isBaseJob, readyBranches, schoolsFor, squadRules } from './squad-build.ts';
 import { isUnlocked } from './tech-catalog.ts';
+import { WRATHS } from './wrath.ts';
 
 /** Things only the player's hands can prove; the client reports them. */
-export type Practice = 'move' | 'fight' | 'skill' | 'post';
+export type Practice = 'move' | 'fight' | 'skill' | 'post' | 'wrath';
 
 export interface TutorialStep {
   id: string;
@@ -61,6 +62,8 @@ export const TUTORIAL: ReadonlyArray<TutorialStep> = [
   { id: 'forge', title: 'Dựng Lò rèn', text: 'Mở mục Công trình và dựng Lò rèn.', why: 'Phải có Lò rèn thì mới nâng được nhà quân. Đặt gần nhà quân thì đội đó đánh xuyên giáp.',
     target: ['#buildbar .card[data-arg="forge"]', '#buildbar [data-arg="house"]', '#buildbar [data-act="fold"]'], when: v => day(v) && v.night >= 2,
     done: (v, me) => v.buildings.some(b => b.owner === me.id && b.kind === 'forge') },
+  { id: 'scout', title: 'Cử trinh sát', text: 'Bấm M và cử tướng ghé một nơi ngoài thành, hoặc trả vàng ở bảng Đêm tới.', why: 'Tướng đứng yên 2 giây sẽ báo hướng, loại quái và một mũi đánh cho cả đội. Dò thêm bằng vàng để chuẩn bị sớm.',
+    target: ['#expedition [data-act="map"]', '#forecast [data-act="scout"]', '#forecast [data-act="fold"]'], when: v => day(v) && v.night >= 2 && (!v.forecast.scouted || v.forecast.hidden > 0), done: v => day(v) && v.night >= 2 && v.forecast.scouted },
   { id: 'raise', title: 'Nâng nhà quân', text: 'Bấm vào một nhà quân trong sân, rồi bấm "Lên cấp 2".', why: 'Lính nhiều máu hơn, đánh đau hơn, và đội được chọn nghề.',
     target: ['#selection [data-act="upgrade"]'], when: (v, me) => day(v) && v.buildings.some(b => b.owner === me.id && b.kind === 'forge'), done: (v, me) => squadsOf(v, me).some(b => b.level >= 2) },
   { id: 'job', title: 'Chọn nghề cho đội', text: 'Trong bảng của nhà cấp 2, chọn một nghề.', why: 'Lần đầu miễn phí. Nghề quyết định chiêu chính và cách đánh của cả đội.',
@@ -72,6 +75,11 @@ export const TUTORIAL: ReadonlyArray<TutorialStep> = [
     target: ['#xpbar [data-act="chest"]'],
     when: (v, me) => squadsOf(v, me).some(b => b.build!.tier >= 2) || (me.chests > 0 && squadsOf(v, me).some(b => readyBranches({ id: b.id, unit: findActor(b.unit!)!, level: b.level, build: b.build!, rules: squadRules(me.faction, me.tech) }).length > 0)),
     done: (v, me) => squadsOf(v, me).some(b => b.build!.tier >= 2) },
+  { id: 'rage', title: 'Dựng nhà tích nộ', text: 'Mở mục Công trình và dựng ngôi nhà tích nộ của phe bạn.', why: 'Quái chết ban đêm làm nộ đầy dần. Nộ chưa dùng thì để dành được sang đêm sau.',
+    target: Object.values(WRATHS).map(w => `#buildbar .card[data-arg="${w.kind}"]`).concat('#buildbar [data-arg="house"]', '#buildbar [data-act="fold"]'),
+    when: (v, me) => day(v) && v.night >= 3 && me.gold >= 300 && v.buildings.some(b => b.owner === me.id && b.kind === 'forge'), done: (_, me) => me.wrathMax > 0 },
+  { id: 'unleash', practice: 'wrath', title: 'Tung phép nộ', text: 'Nộ đã đầy. Nhấn B hoặc bấm nút phép nộ, rồi chọn một mặt thành.', why: 'Quái thường ở ngoài mặt đó chết sạch, tinh anh và mũi đánh mất nửa máu. Quái đã lọt vào sân thì không trúng. Đây không phải chiêu R của tướng.',
+    target: ['#wrath-bar'], when: (v, me) => v.phase === 'night' && !me.wrathBlocked && me.wrathMax > 0 && me.wrath >= me.wrathMax },
 ];
 
 /** Steps the match proves right now. Whoever has done one keeps it, even if the house it was about burns down later. */

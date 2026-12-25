@@ -27,28 +27,62 @@ Sau khi sửa mã: tắt cửa sổ máy chủ, chạy lại `play.cmd`, rồi b
 ## Cách chơi
 
 - **Mục tiêu:** Chính điện ở giữa thành còn máu sau đêm thứ 10. Chính điện được vá 1000 máu mỗi sáng.
-- **Ban ngày** (75 giây ngày đầu, 60 giây các ngày sau, bấm *Sẵn sàng đón đêm* để bỏ qua): chọn quân ở thanh dưới rồi đặt nhà ở bất kỳ chỗ nào còn trống trong sân, phím R để xoay. Bấm vào nhà rồi chọn *Dời nhà* để chuyển chỗ miễn phí. Vòng vàng 10 m và dòng chữ cạnh chuột cho biết thế nhà nào sẽ thành hoặc mất. Mỗi công trình nuôi một đội quân và tự bổ sung lính chết. Giữ Shift để đặt liên tiếp.
+- **Ban ngày** bạn xây và dời nhà, học công nghệ và sắp quân. Mức Tập sự không đếm ngược trước khi có người sẵn sàng. Bấm *Đón đêm* để gọi quái sớm. Khi đặt nhà, nhấn R để xoay hoặc chuột phải để hủy.
 - **Ban đêm:** quân tự đánh và tự dùng kỹ năng. Xạ thủ và pháp sư đứng trên tường của mặt được giao. Quân cận chiến chờ sau cổng; bấm **Xông ra** hoặc **Thu quân** (phím Space) để ra lệnh cho tất cả, hoặc chọn từng công trình để ra lệnh riêng.
-- **Giao mặt tường:** bấm vào công trình, chọn Bắc, Đông, Nam hoặc Tây. Thanh trên cùng báo trước quái sẽ đánh mặt nào.
+- **Giao mặt tường** bằng cách chọn công trình rồi chọn Bắc, Đông, Nam hoặc Tây. Khi đặt nhà quân, màu vàng đánh dấu khu vực đội đó giữ tốt nhất, màu đỏ báo hướng quái tới. Nền tím nghĩa là chưa có tin.
 - **Vàng** chỉ đến từ hạ quái (chia đều cho mọi người, cộng thưởng riêng của từng phe) và một khoản nhỏ mỗi sáng. Không có kinh tế.
 - **Ít mà tinh:** mỗi người tối đa 8 đội quân và 3 thánh thú. Muốn mạnh hơn thì nâng cấp đội (cần Lò rèn cấp tương ứng), học công nghệ, xây tháp và nâng tường.
 - **Cây công nghệ** (phím T): mỗi phe 3 nhánh, mỗi nhánh 6 bậc học từ trên xuống. Bậc 2 mở một loại quân tinh nhuệ, bậc 5 mở một thánh thú, bậc 3 và bậc 6 là "chọn 1 trong 2" đổi cách đánh (hút máu hay chém quét, tên xuyên hay chí mạng...), chọn hướng này thì hướng kia đóng đến hết trận. Khởi đầu có 3 điểm, mỗi sáng thêm 2 điểm và 1 điểm cho mỗi cấp Học viện. Một nhánh trọn vẹn tốn 11 điểm. Bảng cây nằm trong `shared/tech-trees.ts`.
 - **Thánh thú** phải mở bằng cây công nghệ. Chiêu của thánh thú và anh hùng có thể để tự dùng, hoặc tắt tự dùng và bấm tay để thả đúng chỗ.
 - **Anh hùng:** chuột phải để điều đi, phím Q thả chiêu vào chỗ con trỏ. Chết thì 25 giây sau hồi sinh.
 - **Quái chỉ có ba chỉ số thủ:** kháng vật lý, kháng phép, chặn. Chặn trừ thẳng vào mỗi đòn, nên đòn nhỏ bắn nhanh gần như vô dụng trước quái khiên; sát thương theo thời gian bỏ qua chặn.
-- **Trùm:** Cốt Long (đêm 5), Chúa Tể Vực Thẳm (đêm 8), cả ba trùm cùng Vua Lich (đêm 10). Trùm không dừng lại đánh quân mà đi thẳng vào Chính điện.
+- **Trùm** xuất hiện vào các đêm 5, 8 và 10 tùy theo hai bầy quái của trận. Bảng Đêm tới luôn báo trước tên trùm.
 - Đêm kéo dài quá 5 phút thì bầy quái nổi điên, bỏ qua quân và lao vào Chính điện.
+
+### Ngoại thành trong bản 27
+
+Ban ngày, bấm **M** hoặc **Ngoại thành** ở góc trên bên phải. Chọn một trong bốn địa điểm để tướng tự đi qua cổng. Bạn cũng có thể tự điều khiển tướng đến vòng màu trên đất. Đứng yên **2 giây** trong vòng để hoàn tất chuyến đi trước khi trời tối. Nếu tướng di chuyển, thời gian sẽ tính lại. Bấm **Về thành** để tướng đi về sân.
+
+Mỗi tướng được ghé một nơi mỗi ngày và phải đổi nơi so với hôm qua. Khi đánh lại một đêm, mỗi người được chọn lại cho ngày đó. Phần thưởng hết hiệu lực lúc bình minh.
+
+| Hướng | Địa điểm | Phần thưởng |
+| --- | --- | --- |
+| Tây Bắc | Nghĩa địa | 5 lính ma xuất hiện khi trời tối, gác trước một cổng bị tấn công |
+| Đông Bắc | Làng cháy | Nhà trong sân của bạn giảm 40% sát thương nhận vào, kể cả cháy lan |
+| Tây Nam | Chiến trường cũ | Miễn phí món chuẩn bị tiếp theo bạn mua ở bảng Đêm tới. Cả thành được hưởng món đó. Không thể chọn nơi này nếu không còn mũi đánh cần chuẩn bị |
+| Đông Nam | Nông trại | Các đội quân của bạn, kể cả quân bổ sung, thêm 25% máu tối đa trong đêm. Tướng và lính triệu hồi không nhận thưởng |
+
+**Tin miễn phí cho cả đội** đến ngay khi tướng hoàn tất chuyến đi. Mỗi chuyến cho biết hướng đánh, loại quái, tinh anh và thêm một mũi đánh chưa rõ nếu còn. Bạn bè có thể đi cùng lúc để dò nhiều mũi. Nút dùng vàng vẫn hoạt động nếu cần tin ngay. Đêm đầu và đêm đánh lại đã biết sẵn tin.
+
+### Dò tin bằng vàng và phép nộ
+
+Từ ngày thứ hai, vào **Đêm tới** và chọn **Dò bầy quái** để biết hướng đánh, loại quái và số tinh anh. **Dò một mũi đánh** mở từng toán đặc biệt để cả đội chọn cách chống. Giá vàng ghi ngay trên nút. Một người trả tiền, cả đội nhận tin. Nếu chưa có tin, hướng đánh lộ lúc trời tối và từng mũi đánh lộ khi xuất phát. Đêm đầu và đêm đánh lại đã có sẵn tin.
+
+Mở **Công trình** và dành 300 vàng xây nhà tích nộ của phe mình. Quái bị hạ ban đêm giúp tích nộ khi nhà còn hoạt động. Nộ được giữ qua đêm. Khi đủ 100, nhấn **B** hoặc bấm thanh nộ, rồi chọn một mặt thành. Nhấn **B** lần nữa để đánh mặt đang sáng. Nhấn **Esc** để hủy.
+
+| Phe | Nhà tích nộ | Phép |
+| --- | --- | --- |
+| Thánh Quang | Lăng Tiên Vương | Quân đoàn Tiên Vương |
+| Tháp Ngà | Đài Thiên Văn | Trời sao sụp đổ |
+| Chiến Cuồng | Bệ Thần Chiến Tranh | Thần chiến giáng thế |
+| Rừng Thẳm | Vòng Đá Cổ | Rừng xanh nổi giận |
+
+Phép quét ra đến 45 m ngoài tường và không cứu được khu vực sâu trong sân. Quái thường trúng phép chết ngay. Ở cấp nhà 1, 2 và 3, tinh anh và quái mũi đánh mất 50%, 65% và 80% máu tối đa. Trùm mất 10%, 14% và 18%. Quái do phép nộ hạ không tích thêm nộ. Chiêu cuối của tướng vẫn dùng **R** và tiêu hao năng lượng riêng.
+
+Trong **Đồ hoạ và âm lượng**, bỏ chọn **Bong bóng cà khịa** để tắt lời thoại trên đầu quân và quái.
 
 ### Phím
 
 | Phím | Việc |
 | --- | --- |
-| W A S D hoặc mũi tên | Di chuyển góc nhìn |
+| W A S D | Di chuyển tướng khi chọn kiểu điều khiển WASD |
 | Lăn chuột | Thu phóng |
 | Giữ chuột giữa và kéo | Kéo góc nhìn |
 | Chuột trái | Chọn công trình, đặt công trình, thả chiêu |
 | Chuột phải | Điều anh hùng, hoặc huỷ thao tác đang làm |
-| Q | Chiêu anh hùng tại con trỏ |
+| Q W E R hoặc Q E X R | Chiêu tướng theo kiểu điều khiển đã chọn |
+| B | Chọn hướng tung phép nộ |
+| M | Mở hoặc đóng bảng Ngoại thành vào ban ngày |
 | Space | Tất cả quân cận chiến xông ra hoặc thu về |
 | T | Cây công nghệ |
 | Esc | Huỷ hoặc đóng |
@@ -69,7 +103,7 @@ Không bật biến này thì máy chủ bỏ qua lệnh đó.
 
 ## Hiện trạng
 
-Đã có: 4 phe (Thánh Quang, Tháp Ngà, Chiến Cuồng, Rừng Thẳm), mỗi phe 7 đến 8 loại quân có kỹ năng hồi chiêu, 3 thánh thú và 1 anh hùng; 13 loại quái và 3 trùm; công trình hỗ trợ, tháp, nâng tường; cây công nghệ 3 nhánh mỗi phe; 10 đêm; hiệu ứng chiêu bằng Eteru; chơi mạng 1 đến 4 người; vào lại trận bằng cùng tên khi rớt mạng.
+Bốn phe Thánh Quang, Tháp Ngà, Chiến Cuồng và Rừng Thẳm cùng giữ một thành qua 10 đêm. Khi mất kết nối, vào lại bằng cùng tên để nhận lại đội của mình.
 
 Hình ảnh:
 

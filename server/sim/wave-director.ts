@@ -38,7 +38,7 @@ export function drawHordes(world: World): [HordeId, HordeId] {
 
 export class WaveDirector {
   attackSides: Side[] = [];
-  forecast: ForecastView = { event: null, kinds: [], bosses: [], elites: 0, strikes: [] };
+  forecast: ForecastView = { event: null, kinds: [], bosses: [], elites: 0, strikes: [], scouted: true, hidden: 0 };
   /** Gold value of the whole horde, which pay and experience are measured against. */
   goldValue = 0;
   private queue: Recruit[] = [];
@@ -98,6 +98,7 @@ export class WaveDirector {
     this.timer = this.interval * Math.min(this.total, PACK_BASE + night * 2);
     this.bossTimer = 0;
     this.forecast = {
+      scouted: true, hidden: 0,
       event, elites, strikes: this.forces.map(f => ({ id: f.id, side: f.side, count: f.units.length })), bosses: this.bosses.map(d => d.id),
       kinds: [...counts].map(([def, count]): [string, number] => [def.id, count]),
     };
@@ -149,12 +150,14 @@ export class WaveDirector {
       const young = firstBossScale(world.night, boss);
       this.place(world, boss, side, (world.rng() - 0.5) * 30, bossHpScale(world.night, world.players.length) * world.levelHp * young.hp).dmg *= world.levelDmg * young.dmg;
       this.bossTimer = BOSS_GAP;
+      world.emit(['arrival', side]);
       world.emit(['a', `${boss.name} xuất hiện ở mặt ${SIDE_NAMES[side]}!`]);
     }
   }
 
   /** A whole force sets out together from one place. */
   private launch(world: World, f: Force): void {
+    world.intel.strikes.add(f.id);
     const centre = (world.rng() - 0.5) * 40;
     for (const def of f.units) {
       if (!world.canSpawn()) break;

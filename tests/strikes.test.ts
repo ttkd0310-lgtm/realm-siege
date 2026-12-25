@@ -50,7 +50,8 @@ test('the forecast names the forces by day, and more come later on', () => {
   m.start();
   assert.equal(m.view(0).forecast.strikes.length, 0, 'the first night is plain');
   for (const night of [2, 4, 9]) {
-    m.cheat(0, 0, night);
+    m.cheat(0, 1000, night);
+    while (m.command(0, { t: 'scout', what: 'strike' }) === null);
     const { strikes } = m.view(0).forecast;
     assert.equal(strikes.length, strikesFor(night, 0));
     assert.equal(new Set(strikes.map(s => s.id)).size, strikes.length);
@@ -65,6 +66,9 @@ test('one player pays for a measure, once, by day, and only against what is comi
   m.cheat(0, 0, 4);
   const id = w.strikes[0].id, other = STRIKES.find(s => !w.strikes.some(x => x.id === s.id))!.id;
   const cost = prepCost(4, 2);
+  w.players[0].gold = 1000;
+  assert.match(m.command(0, { t: 'prep', id })!, /Chưa dò ra/);
+  while (m.command(0, { t: 'scout', what: 'strike' }) === null);
   w.players[0].gold = cost - 1;
   assert.match(m.command(0, { t: 'prep', id })!, /Không đủ vàng/);
   w.players[0].gold = cost + 5;

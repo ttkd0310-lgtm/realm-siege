@@ -2,6 +2,7 @@
 // button shows, so a player never meets a lit button that does nothing.
 import { findActor } from './actor-catalog.ts';
 import { CATAPULT_STATS, CHAPEL_STATS, MAX_BUILDING_LEVEL, supportDef, TOWER_STATS, type BuildingKind } from './building-catalog.ts';
+import { WRATH_BOSS, WRATH_TOUGH } from './wrath.ts';
 import { TIER_COOLDOWN_MULT, TIER_DMG_MULT, TIER_HP_MULT, UPGRADE_COST_MULT } from './game-constants.ts';
 
 export interface Raisable { kind: BuildingKind; unit?: string; level: number }
@@ -52,6 +53,8 @@ export function raiseGains(b: Raisable): Gain[] {
     case 'ivory_spire': return [step('Kỹ năng hồi nhanh hơn', l => `${10 * l}%`)];
     case 'fury_arena': return [step('Quân cận chiến mạnh thêm', l => `${10 * l}%`)];
     case 'wild_grove': return [step('Sát thương lên quái trong sân', l => 14 * l)];
+    case 'holy_tomb': case 'ivory_orrery': case 'fury_idol': case 'wild_circle': return [
+      step('Tinh anh và mũi đánh mất', l => `${Math.round(WRATH_TOUGH[l - 1] * 100)}% máu`), step('Trùm mất', l => `${Math.round(WRATH_BOSS[l - 1] * 100)}% máu`)];
     default: return [step('Máu nhà', l => (supportDef(b.kind)?.hp ?? 0) * l)];
   }
 }

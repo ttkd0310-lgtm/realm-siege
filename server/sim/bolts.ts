@@ -65,6 +65,10 @@ export function tickBolts(world: World, dt: number): void {
     b.left -= step;
     if (b.left > 0.01) continue;
     b.left = 0;
+    // A returning shot can still hit on the way back. A previous hit clears land.
+    if (!b.back && b.land && b.seen.size === 0 && b.source.team === 0 && b.source.alive) {
+      world.emit(['quip', 'miss', b.source.id]);
+    }
     if (!b.pierce) b.land?.(b.x, b.z);
     else if (b.back) {
       // Flies home to where it was thrown and strikes everything a second time.

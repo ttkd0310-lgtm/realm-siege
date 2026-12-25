@@ -19,7 +19,8 @@ import { rankGear, troopGeometry } from './comic/troop-catalog.ts';
 import { CrowdPool, type Kind } from './crowd-pool.ts';
 import { CreatureRenderer } from './creatures/creature-renderer.ts';
 import { FLIGHT, footing, overYard, tickFooting } from './footing.ts';
-import type { GameState } from './game-state.ts';
+import type { GameState, EntityTrack } from './game-state.ts';
+import { EXIT_SECONDS, farewells, pose, sayFarewell } from './comic/farewells.ts';
 import { LOD_LEVELS, pickLod } from './geometry-lod.ts';
 import { tickVeil, unveil } from './wall-veil.ts';
 
@@ -127,6 +128,29 @@ export class UnitRenderer {
     if (kind.body.length !== LOD_LEVELS) console.warn('visual.lod_missing', { actor: def.id, levels: kind.body.length });
   }
 
+  /** Bodies seen in the last frame, to notice who has fallen. */
+  private seen = new Map<number, EntityTrack>();
+  /** Fallen bodies on their way out (see farewells.ts). */
+  private leave(state: GameState, dt: number): void {
+    const night = state.view?.phase === 'night';
+    if (night) for (const [id, t] of this.seen) {
+      const def = ACTORS[t.cur.def];
+      if (!state.tracks.has(id) && def && !this.creatures.handles(def)) sayFarewell(def, t.x, t.y, t.z, t.cur.facing, t.cur.owner === OWNER_NONE);
+    }
+    this.seen.clear();
+    if (night) for (const [id, t] of state.tracks) this.seen.set(id, t);
+    else farewells.length = 0;
+    for (let i = farewells.length - 1; i >= 0; i--) {
+      const f = farewells[i];
+      f.age += dt;
+      if (f.age >= EXIT_SECONDS[f.exit]) { farewells.splice(i, 1); continue; }
+      const p = pose(f), size = drawnScale(f.def);
+      this.c.copy(WHITE);
+      if (f.exit === 'soul') this.c.setRGB(1.9, 2.3, 2.9);
+      this.pool.place(this.kindOf(f.def).body, 0, p.x, p.y, p.z, p.facing, p.pitch, size * p.wide, size * p.tall, this.time * 9, f.exit === 'flat' ? 0 : 1, 0, this.c, f.foe);
+    }
+  }
+
   /** Bars face the camera; its orientation is fixed, so one quaternion serves them all. */
   setCameraQuaternion(q: Quaternion): void {
     this.barQ.copy(q);
@@ -214,6 +238,7 @@ export class UnitRenderer {
       }
     }
 
+    this.leave(state, dt);
     this.creatures.endFrame();
     this.pool.upload();
     for (const mesh of [this.barBacks, this.bars]) {

@@ -30,6 +30,8 @@ const { OrdersSelection } = await import('../client/src/ui/orders-selection.ts')
 const { SkillBar } = await import('../client/src/ui/skill-bar.ts');
 const { HeroPanel } = await import('../client/src/ui/hero-panel.ts');
 const { CardPanel } = await import('../client/src/ui/card-panel.ts');
+const { WrathBar } = await import('../client/src/ui/wrath-bar.ts');
+const { WRATHS } = await import('../shared/wrath.ts');
 const { ForecastPanel } = await import('../client/src/ui/forecast-panel.ts');
 
 for (const faction of Object.keys(FACTIONS) as FactionId[]) {
@@ -42,9 +44,18 @@ for (const faction of Object.keys(FACTIONS) as FactionId[]) {
       assert.equal(match.command(0, { t: 'build', kind: 'squad', unit: job.id, x: -8 + i * 6, z: 12, rot: 0 }), null);
     });
     assert.equal(match.command(0, { t: 'build', kind: 'forge', x: 12, z: 2, rot: 0 }), null);
+    assert.equal(match.command(0, { t: 'build', kind: WRATHS[faction].kind, x: -14, z: -14, rot: 0 }), null);
     const view = JSON.parse(JSON.stringify(match.view(0)));
     const state = { view, me: view.players[0], myId: 0, selected: undefined as unknown, place: { type: 'none' }, rot: 0, select() {}, setPlace() {} };
     const ctx = { state, send() {}, toast() {}, tooltip() {} } as never;
+    const wrath = new WrathBar(ctx);
+    wrath.update();
+    assert.equal(wrath.root.hidden, false);
+    assert.match(wrath.root.innerHTML, /class="key">B</);
+    const forecast = new ForecastPanel(ctx);
+    forecast.update();
+    assert.match(forecast.root.innerHTML, /data-arg="horde"/);
+    assert.match(forecast.root.innerHTML, /data-arg="strike"/);
     const orders = new OrdersSelection(ctx), others = [new SkillBar(ctx), new HeroPanel(ctx), new CardPanel(ctx), new ForecastPanel(ctx)];
     assert.ok(view.buildings.length >= 3);
     for (const b of view.buildings) {
