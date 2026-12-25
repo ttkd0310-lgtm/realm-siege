@@ -2,13 +2,15 @@
 // that lead the player to them by day.
 import { Mesh, MeshBasicMaterial, RingGeometry, type Group, type PerspectiveCamera, type Scene, Vector3 } from 'three';
 import { actorById } from '../../shared/actor-catalog.ts';
-import { REGIONS, SITES, unavailable, VISIT_RADIUS, type VisitView } from '../../shared/expeditions.ts';
+import { REGIONS, SITES, unavailable, unprepared, VISIT_RADIUS, type VisitView } from '../../shared/expeditions.ts';
 import type { MatchView } from '../../shared/protocol.ts';
-import { canTurn, TERRAIN } from '../../shared/terrain-sides.ts';
+import { FOIL_SECONDS, plotDef, plotSpot } from '../../shared/plots.ts';
+import { TERRAIN } from '../../shared/terrain-sides.ts';
 import { surfaceY } from './comic/terrain.ts';
 import { makeLair, makeSongStone } from './comic/wild-models.ts';
 import { h, setHtml } from './ui/dom-helpers.ts';
 import { icon } from './ui/icon-set.ts';
+import { plotIcon, plotName, plotWord } from './ui/plot-bar.ts';
 
 /** Room kept for the panels around the free middle of the screen, in pixels. */
 const MARGIN = { left: 350, top: 125, right: 115, bottom: 290 };
@@ -35,7 +37,7 @@ export class WildSites {
   private pool: HTMLElement[] = [];
   private circles: Mesh<RingGeometry, MeshBasicMaterial>[] = [];
   private labels: HTMLElement[] = [];
-  /** What a hero can do with the land, over the spot where it is done. */
+  /** What the horde is up to on the land, over the spot where it is done. */
   private lands = TERRAIN.map(() => h('div', { class: 'panel site-label land-label', hidden: true }));
 
   constructor(scene: Scene) {
@@ -60,7 +62,7 @@ export class WildSites {
     const playing = !!view && (view.phase === 'day' || view.phase === 'night');
     SITES.forEach((s, i) => {
       const circle = this.circles[i], label = this.labels[i];
-      const available = !!visit && view?.phase === 'day' && !unavailable(s.id, visit, view.forecast.hidden + view.forecast.strikes.length - view.preps.length);
+      const available = !!visit && view?.phase === 'day' && !unavailable(s.id, visit, unprepared(view));
       const aimed = visit?.destination === s.id;
       circle.visible = available;
       label.hidden = true;
@@ -73,18 +75,18 @@ export class WildSites {
       setHtml(label, `${icon(s.icon)}${s.name}${aimed && visit.progress ? ' · ' + visit.progress + '%' : ''}`);
     });
     TERRAIN.forEach((t, i) => {
-      const label = this.lands[i], land = playing ? view.terrain?.[t.side] : undefined, [x, z] = t.mark;
+      const label = this.lands[i], plot = playing ? view.plots.find(p => p.side === t.side) : undefined;
       label.hidden = true;
-      if (!land || !canTurn(t, land)) return;
-      const near = !!hero && Math.hypot(hero.x - x, hero.z - z) < 15, night = view!.phase === 'night';
-      // By day the words are only for whoever comes and looks.
-      if (!night && !near) return;
+      // Nothing to say once it is over; a tower on its way speaks for itself.
+      if (!plot || plot.stage === 'foiled' || plot.stage === 'broken' || plot.stage === 'done' && (plot.id === 'tower' || !plotDef(plot.id!).work)) return;
+      const [x, z] = plotSpot(plot), near = !!hero && Math.hypot(hero.x - x, hero.z - z) < 15, day = plot.stage === 'trace' && view!.phase === 'day';
       const at = spot.set(x, surfaceY(x, z) + 4.5, z).project(camera);
       if (at.z > 1 || Math.abs(at.x) > 0.87 || at.y > 0.75 || at.y < -0.48) return;
       label.hidden = false;
       label.style.transform = `translate(${(at.x + 1) * 50}vw, ${(1 - at.y) * 50}vh) translate(-50%,-50%)`;
-      const share = Math.round(land.progress * 100);
-      setHtml(label, `${icon(t.icon)}<span><b>${t.act}</b>${share ? ` · ${share}%` : near ? `<small>${night ? 'Đứng trong vòng 2 giây. ' : 'Khi đêm xuống, đứng đây 2 giây. '}${t.gain}</small>` : ''}</span>${share ? `<i style="width:${share}%"></i>` : ''}`);
+      const share = Math.round((day ? plot.hero : plot.progress) * 100), spent = !!visit && (visit.site !== null || visit.plot !== null);
+      const note = !day ? plotWord(plot) : !near ? '' : spent ? 'Hôm nay tướng đã đi một chuyến rồi.' : `Đứng yên ${FOIL_SECONDS} giây để phá tận gốc. Mất chuyến đi hôm nay.`;
+      setHtml(label, `${plotIcon(plot)}<span><b>${plotName(plot)}</b>${share ? ` · ${share}%` : ''}${note ? `<small>${note}</small>` : ''}</span>${share ? `<i style="width:${share}%"></i>` : ''}`);
     });
     const lair = playing ? view.lair : null, stones = playing ? view.stones : [];
     if (lair && !this.lair) this.scene.add((this.lair = makeLair()).root);

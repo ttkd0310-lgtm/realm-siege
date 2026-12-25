@@ -71,6 +71,7 @@ function nearestToSelf(world: World, e: Entity, px: number, pz: number, leash: n
 }
 
 export function thinkPlayerUnit(world: World, e: Entity): void {
+  if (e.hidden) { e.target = null; return; }
   e.target = pickTarget(world, e);
   tryAutoSkill(world, e);
   if (e.def.cls === 'hero') {

@@ -55,16 +55,33 @@ Mỗi tướng được ghé một nơi mỗi ngày và phải đổi nơi so v�
 
 **Tin miễn phí cho cả đội** đến ngay khi tướng hoàn tất chuyến đi. Mỗi chuyến cho biết hướng đánh, loại quái, tinh anh và thêm một mũi đánh chưa rõ nếu còn. Bạn bè có thể đi cùng lúc để dò nhiều mũi. Nút dùng vàng vẫn hoạt động nếu cần tin ngay. Đêm đầu và đêm đánh lại đã biết sẵn tin.
 
-### Địa hình và trùm trong bản 28
+### Âm mưu ngoài thành và trùm trong bản 29
 
-Đầu đêm, đất ngoài mỗi mặt thành đang giúp quái. Khi đêm xuống, bấm nút trong bảng **Địa hình** (hoặc tự đưa tướng ra vòng sáng ngoài thành) và đứng đó **2 giây** để lật đất về phía mình. Nên chờ lúc quái đông trên đất đó. Sáng ra đất trở lại như cũ.
+Bình thường đất ngoài thành không giúp ai. Từ đêm 2, vài toán quái thợ biết lợi dụng nó. Mỗi đêm có 0 đến 2 âm mưu, rút từ 8 kiểu và không lặp lại kiểu của đêm trước. Đêm có trùm chỉ có một.
 
-| Mặt | Đất | Lúc đầu | Việc của tướng | Được gì |
-| --- | --- | --- | --- | --- |
-| Bắc | Rừng rậm | Quái nấp trong rừng: cung, phép và tháp không ngắm được tới khi nó ra tay. | Đốt rừng | Rừng cháy 30 giây, con nào đi qua cũng bỏng nặng. Cả đêm quái hết chỗ nấp. |
-| Đông | Suối và cầu | Quái chạy qua cầu rất nhanh. | Phá cầu | Quái trên cầu rơi xuống. Cả bầy phải lội, chậm một nửa và ướt: trúng phép đau hơn 30%. |
-| Nam | Đồi cao | Cung thủ và máy bắn đá của quái leo lên đồi, bắn xa hơn 35%. | Chiếm đồi | Quân bắn xa ở mặt này bắn xa hơn và đau hơn 25%, tới khi quái chiếm lại. |
-| Tây | Hẻm đá | Vách đá che cho quái: tên và tháp gây ít hơn một nửa sát thương. | Lăn đá | Đá đè cả đám trong hẻm. Vách sập hết chỗ che, lối đi ngổn ngang nên quái chậm một nửa. |
+**Ban ngày** bạn thấy dấu vết lạ ở một mặt thành. Bấm vào nó trong bảng **Đêm tới** rồi chọn cách chặn:
+
+| Cách | Giá | Cần biết trước là gì? |
+| --- | --- | --- |
+| Tướng ra đứng ở đó 3 giây để phá tận gốc | Mất chuyến đi ngoại thành hôm đó | Không |
+| Cho một đội cận chiến mai phục: toán thợ choáng và ăn đòn đau hơn 60% | Vắng đội đó ở cổng tới khi xong việc | Có |
+| Đặt bẫy, rồi ban đêm tự bấm **Giật bẫy** lúc chúng đứng đông | Vàng, miễn phí nếu có quà Chiến trường cũ | Có |
+| Không làm gì, đêm xông ra đánh toán thợ | Nguy hiểm | Không |
+
+**Ban đêm** bảng **Âm mưu đêm nay** cho thấy chúng làm tới đâu. Toán thợ cần 33 đến 45 giây và phải dừng tay khi bị đánh. Diệt hết trước khi chúng xong thì mỗi người được thưởng vàng. Chúng làm xong thì mất bẫy.
+
+| Mặt | Âm mưu | Nếu chúng làm xong | Bẫy |
+| --- | --- | --- | --- |
+| Bắc | Tháp công thành | Quái đổ vào sân theo từng tốp, từ đêm 5 là quỷ khổng lồ. Cả bầy trèo theo. Đập đổ tháp thì hết. | Cháy rừng 30 giây |
+| Bắc | Ổ nấm độc | Quân ở tường Bắc mất máu và yếu đi 40%, nhà phía Bắc mục dần. Phá ổ thì hết. | Cháy rừng 30 giây |
+| Đông | Đắp đập xả lũ | Mất cổng Đông và nhà gần nhất (hai nhà từ đêm 5), cua tràn vào sân. | Sập cầu, quái lội suối chậm một nửa |
+| Đông | Vạc độc đầu nguồn | Quân mọi mặt mất máu dần, yếu đi 25%, lính chết không được bù. Đập vạc thì hết. | Sập cầu, quái lội suối chậm một nửa |
+| Nam | Pháo trên đồi | Cứ 5 giây một nhà mất 40% máu. Phá pháo thì hết. | Nổ đồi, quân mặt Nam bắn xa và đau hơn 25% |
+| Nam | Trống trận | Cả bầy chạy nhanh hơn 40%, đánh nhanh hơn 80%. Đập trống thì hết. | Nổ đồi, quân mặt Nam bắn xa và đau hơn 25% |
+| Tây | Đá lở | Thủng tường Tây hai bên cổng, bẹp nhà gần nhất (hai nhà từ đêm 5). | Lăn đá đè cả hẻm, lối đi chậm một nửa |
+| Tây | Tổ nhện | Cứ 8 giây nở một lứa nhện to trèo qua tường. Phá tổ thì hết. | Lăn đá đè cả hẻm, lối đi chậm một nửa |
+
+Bảng **Cần bạn quyết** chỉ nêu việc đang chờ và mở đúng bảng để bạn tự chọn. Nó không tự mua, xây hay học thứ gì.
 
 Tám trùm có chiêu riêng và báo trước bằng vệt đỏ trên đất. Đánh đúng điểm yếu thì trùm nằm choáng, mọi đòn đau hơn 50%. Bấm tên trùm trong bảng **Đêm tới** để xem đủ chiêu và cách tránh.
 

@@ -49,6 +49,8 @@ const STYLES: Record<string, AttackStyle> = {
   // Beasts of the special strikes, and the bosses of the last night.
   m_spore: blow('smash', VENOM), m_sporeling: blow('smash', VENOM), m_crab: blow('claw', FROST), m_moth: blow('claw', FROST), m_mothling: blow('bite', EARTH), m_mimic: blow('bite', BLOOD),
   m_drake: blow('bite', LEAF), m_drake2: blow('bite', LEAF), m_drake3: blow('bite', FIRE), m_drake4: blow('bite', FIRE),
+  m_foreman: blow('smash', EARTH), m_lampspore: blow('smash', VENOM), m_spikecrab: blow('claw', FROST), m_hexer: shot('venom', VENOM), m_gunner: shot('rock', FIRE, { heavy: true }),
+  m_drummer: blow('smash', BLOOD), m_rockgiant: blow('smash', EARTH), m_broodspider: blow('bite', VENOM),
   m_abyssking: blow('cleave', HEX), m_sporeking: blow('smash', VENOM), m_hellwyrm: blow('bite', FIRE),
   m_lair_ogre: blow('smash', GHOST), m_lair_spider: blow('bite', VENOM), m_lair_wraith: shot('skull', GHOST),
 };

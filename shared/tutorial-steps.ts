@@ -6,12 +6,11 @@ import { levelFor, ULTIMATE } from './hero-kits.ts';
 import { frontOf } from './house-place.ts';
 import type { BuildingView, MatchView, PlayerView } from './protocol.ts';
 import { isBaseJob, readyBranches, schoolsFor, squadRules } from './squad-build.ts';
-import { canTurn, TERRAIN } from './terrain-sides.ts';
 import { isUnlocked } from './tech-catalog.ts';
 import { WRATHS } from './wrath.ts';
 
 /** Things only the player's hands can prove; the client reports them. */
-export type Practice = 'move' | 'fight' | 'skill' | 'post' | 'wrath' | 'land';
+export type Practice = 'move' | 'fight' | 'skill' | 'post' | 'wrath' | 'pull';
 
 export interface TutorialStep {
   id: string;
@@ -56,8 +55,8 @@ export const TUTORIAL: ReadonlyArray<TutorialStep> = [
   { id: 'fight', title: 'Tướng đánh quái', text: 'Bấm vào một con quái để tướng xông vào đánh.', why: 'Quái do chính tay tướng hạ cho nhiều kinh nghiệm nhất.', target: [], when: (v, me) => v.phase === 'night' && me.heroAlive, practice: 'fight' },
   { id: 'skill', title: 'Tung chiêu', text: 'Chỉ con trỏ vào bầy quái rồi bấm phím của chiêu đã học.', why: 'Chiêu tốn năng lượng. Đánh thường giúp năng lượng hồi nhanh hơn.',
     target: ['#skillbar .heroic.ready'], when: (v, me) => v.phase === 'night' && me.heroAlive && me.heroSkills.some(r => r > 0), practice: 'skill' },
-  { id: 'land', title: 'Lật địa hình', text: 'Chờ quái đông trên vùng đất ngoài thành, rồi cho tướng ra đó đứng 2 giây.', why: 'Đầu đêm, rừng, cầu, đồi và hẻm đá đều giúp quái. Tướng lật được thì đất quay sang hại chúng tới sáng.',
-    target: ['#terrain-bar [data-act="go"]'], when: (v, me) => v.phase === 'night' && v.night >= 2 && me.heroAlive && v.attackSides.some(s => canTurn(TERRAIN[s], v.terrain[s])), practice: 'land' },
+  { id: 'pull', title: 'Giật bẫy', text: 'Toán quái thợ đã tới chỗ đặt bẫy. Đợi chúng đứng đông rồi bấm "Giật bẫy".', why: 'Giật sớm thì hụt, để chúng làm xong thì mất bẫy. Quái khác đang đi trên đất đó cũng dính.',
+    target: ['#plot-bar [data-act="pull"]'], when: v => v.phase === 'night' && v.plots.some(p => p.trap && p.there > 0), practice: 'pull' },
   { id: 'boss', title: 'Xem mặt trùm', text: 'Đêm nay có trùm. Bấm vào tên nó ở bảng Đêm tới để xem các chiêu và điểm yếu.', why: 'Vệt đỏ trên đất báo trước đòn của trùm: rời khỏi đó. Đánh trúng điểm yếu thì nó nằm choáng, mọi đòn đau hơn 50%.',
     target: ['#forecast .boss', '#forecast [data-act="fold"]'], when: v => day(v) && v.forecast.bosses.length > 0 },
   { id: 'card', title: 'Chọn thẻ', text: 'Mở bảng Thẻ và chọn một thẻ.', why: 'Mỗi thẻ đổi cách đánh của đúng đội ghi trên thẻ. Dồn thẻ cho một đội thì đội đó sớm lên nghề.',
@@ -69,6 +68,9 @@ export const TUTORIAL: ReadonlyArray<TutorialStep> = [
     done: (v, me) => v.buildings.some(b => b.owner === me.id && b.kind === 'forge') },
   { id: 'scout', title: 'Cử trinh sát', text: 'Bấm M và cử tướng ghé một nơi ngoài thành, hoặc trả vàng ở bảng Đêm tới.', why: 'Tướng đứng yên 2 giây sẽ báo hướng, loại quái và một mũi đánh cho cả đội. Dò thêm bằng vàng để chuẩn bị sớm.',
     target: ['#expedition [data-act="map"]', '#forecast [data-act="scout"]', '#forecast [data-act="fold"]'], when: v => day(v) && v.night >= 2 && (!v.forecast.scouted || v.forecast.hidden > 0), done: v => day(v) && v.night >= 2 && v.forecast.scouted },
+  { id: 'plot', title: 'Chặn âm mưu', text: 'Có dấu vết lạ ngoài thành. Bấm vào nó ở bảng Đêm tới, rồi chọn một cách: tướng ra phá, cho một đội mai phục, hoặc đặt bẫy.', why: 'Đêm xuống sẽ có một toán quái thợ tới làm cho xong. Để chúng xong thì hại rất lớn, và đêm nào cũng là trò khác.',
+    target: ['#forecast [data-arg^="plot:"]', '#forecast [data-act="fold"]'], when: v => day(v) && v.plots.some(p => p.stage === 'trace'),
+    done: v => v.plots.some(p => p.trap || p.ambush >= 0 || p.stage === 'foiled') },
   { id: 'raise', title: 'Nâng nhà quân', text: 'Bấm vào một nhà quân trong sân, rồi bấm "Lên cấp 2".', why: 'Lính nhiều máu hơn, đánh đau hơn, và đội được chọn nghề.',
     target: ['#selection [data-act="upgrade"]'], when: (v, me) => day(v) && v.buildings.some(b => b.owner === me.id && b.kind === 'forge'), done: (v, me) => squadsOf(v, me).some(b => b.level >= 2) },
   { id: 'job', title: 'Chọn nghề cho đội', text: 'Trong bảng của nhà cấp 2, chọn một nghề.', why: 'Lần đầu miễn phí. Nghề quyết định chiêu chính và cách đánh của cả đội.',

@@ -3,7 +3,6 @@
 import { findActor, standsOnWall } from '../../../shared/actor-catalog.ts';
 import type { ActorDef } from '../../../shared/actor-types.ts';
 import type { Command, MatchView, PlayerView } from '../../../shared/protocol.ts';
-import { MARK_RADIUS, TERRAIN } from '../../../shared/terrain-sides.ts';
 import { provenSteps, TUTORIAL, tutorialStep, type Practice, type TutorialStep } from '../../../shared/tutorial-steps.ts';
 import { controls, heroKeys } from '../controls.ts';
 import { esc, h, onAction, setHtml } from './dom-helpers.ts';
@@ -23,7 +22,7 @@ const INSIDE: Partial<Record<string, string[]>> = { tech: ['#tech .primary[data-
 /** The lesson a command proves, if any. */
 export function lessonOf(cmd: Command): Practice | null {
   if (cmd.t === 'steer') return cmd.x !== 0 || cmd.z !== 0 ? 'move' : null;
-  if (cmd.t === 'hero' && TERRAIN.some(t => Math.hypot(cmd.x - t.mark[0], cmd.z - t.mark[1]) <= MARK_RADIUS)) return 'land';
+  if (cmd.t === 'plot' && cmd.how === 'pull') return 'pull';
   if (cmd.t === 'hero') return cmd.attack ? 'fight' : 'move';
   if (cmd.t === 'focus') return 'fight';
   if (cmd.t === 'wrath') return 'wrath';
@@ -35,7 +34,7 @@ export function lessonOf(cmd: Command): Practice | null {
 function keysFor(practice: Practice, me: PlayerView): string {
   if (practice === 'wrath') return '<b>B</b> hai lần để đánh mặt đang sáng · <b>Esc</b> để hủy';
   if (practice === 'post') return '<b>Chuột trái</b> chọn đội, <b>chuột phải</b> chỉ chỗ. Phím <b>Tab</b> đổi đội';
-  if (practice === 'land') return 'Bấm <b>nút trong bảng Địa hình</b>, rồi để tướng đứng yên trong vòng sáng';
+  if (practice === 'pull') return 'Bấm <b>Giật bẫy</b> trong bảng Âm mưu đêm nay';
   if (practice === 'move') return controls() === 'moba' ? '<b>Chuột phải</b> xuống đất' : 'Phím <b>W A S D</b>';
   return practice === 'fight' ? 'Chuột <b>trái</b> hay <b>phải</b> đều được' : `Phím <b>${esc(heroKeys()[Math.max(0, me.heroSkills.findIndex(r => r > 0))].label)}</b>, chiêu bay về phía con trỏ`;
 }

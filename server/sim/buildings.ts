@@ -302,7 +302,7 @@ export function tickBuildings(world: World, dt: number): void {
         while (b.members.length < size && world.canSpawn()) { spawnMember(world, b); postsDirty = true; }
         b.reviveNow = false;
       } else if (b.members.length < size) {
-        b.refillTimer -= dt;
+        if (world.time >= world.poisonedUntil) b.refillTimer -= dt;
         if (b.refillTimer <= 0) {
           spawnMember(world, b);
           postsDirty = true;
@@ -344,8 +344,8 @@ const BIG_TARGET_HP = 600;
 
 function fireTower(world: World, b: Building, p: PlayerState): void {
   const ballista = modOf(p.mods, 'ballista', 'melee'), burst = modOf(p.mods, 'towerBurst', 'melee');
-  const target = (ballista > 0 ? world.hash.nearest(b.x, b.z, TOWER_STATS.range, o => o.team === 1 && !o.hidden && o.maxHp >= BIG_TARGET_HP) : null)
-    ?? world.hash.nearest(b.x, b.z, TOWER_STATS.range, o => o.team === 1 && !o.hidden);
+  const target = (ballista > 0 ? world.hash.nearest(b.x, b.z, TOWER_STATS.range, o => o.team === 1 && o.maxHp >= BIG_TARGET_HP) : null)
+    ?? world.hash.nearest(b.x, b.z, TOWER_STATS.range, o => o.team === 1);
   b.attackTimer = target ? TOWER_STATS.interval : 0.3;
   if (!target) return;
   world.emit(['t', b.x, b.z, round1(target.x), round1(target.z), 0]);
@@ -360,7 +360,7 @@ function fireCatapult(world: World, b: Building, p: PlayerState): void {
   let best = 0;
   // Aim where the crowd is thickest among a few sampled monsters in range.
   world.hash.forEachNear(b.x, b.z, CATAPULT_STATS.range, (o, d2) => {
-    if (o.team !== 1 || o.flying || o.hidden || d2 < CATAPULT_STATS.minRange ** 2 || world.rng() > 0.15) return;
+    if (o.team !== 1 || o.flying || d2 < CATAPULT_STATS.minRange ** 2 || world.rng() > 0.15) return;
     const crowd = world.hash.countNear(o.x, o.z, CATAPULT_STATS.splash, q => q.team === 1);
     if (crowd > best) { best = crowd; target = { x: o.x, z: o.z }; }
   });

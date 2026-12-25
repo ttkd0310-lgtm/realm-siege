@@ -15,6 +15,7 @@ import { actBoss } from './boss-moves.ts';
 import { tickBoss } from './boss-phases.ts';
 import { landRoute } from './terrain.ts';
 import { tickAuras, wallTrick } from './monster-tricks.ts';
+import { actCrew } from './plots.ts';
 import { actDenizen } from './wilds.ts';
 import { actBeast, thinkBeast } from './strike-beasts.ts';
 import { actThief, caughtOnStakes, flyIn, nearestHouse } from './strike-forces.ts';
@@ -78,6 +79,7 @@ export function actMonster(world: World, e: Entity, dt: number): void {
   if (e.def.behavior === 'thief' && !e.target && actThief(world, e, dt)) return;
   if (isBossKind(e.def) && actBoss(world, e, dt)) return;
   if (actBeast(world, e, dt)) return;
+  if (e.def.behavior === 'crew' && actCrew(world, e, dt)) { separate(world, e); return; }
   if (bomber && caughtOnStakes(world, e)) { explode(world, e); return; }
   let t = e.target;
   if (t && !canTarget(e, t)) t = e.target = null;
@@ -100,7 +102,7 @@ export function actMonster(world: World, e: Entity, dt: number): void {
       // Shooters keep closing in, so they end up inside the defenders' range
       // instead of trading shots from the edge of theirs forever.
       const close = t.onWall ? e.range * 0.7 : Math.min(e.range * 0.7, SHOOTER_CLOSE);
-      if (isRanged(e) && d > close && e.reachK <= 1) stepToward(e, t.x, t.z, dt, close);
+      if (isRanged(e) && d > close) stepToward(e, t.x, t.z, dt, close);
     } else {
       stepToward(e, t.x, t.z, dt, reach * 0.9);
     }

@@ -18,6 +18,8 @@ import type { StrikeId } from '../../shared/strikes.ts';
 import type { Strike } from './strike-forces.ts';
 import { freshTerrain, type TerrainView } from '../../shared/terrain-sides.ts';
 import { newIntel, type Intel } from './scouting.ts';
+import type { PlotId } from '../../shared/plots.ts';
+import type { Plot } from './plots.ts';
 import type { Wrath } from './wrath.ts';
 import type { Lair } from './wilds.ts';
 import type { Bolt } from './bolts.ts';
@@ -73,9 +75,15 @@ export class World {
   climbs: Climb[] = [];
   /** The land before each side; what changes it is in terrain.ts. */
   terrain: TerrainView[] = freshTerrain();
-  hillLost = 0;
   burning = 0;
   nextLook = 0;
+  /** What the horde is up to on that land tonight, and how often each has come before; see plots.ts. */
+  plots: Plot[] = [];
+  readonly plotsSeen = new Map<PlotId, number>();
+  /** The war drum is beating. */
+  drumming = false;
+  /** Until then nobody in the castle dares to drink, and no fallen soldier is replaced. */
+  poisonedUntil = 0;
   hordes: [HordeId, HordeId] = ['undead', 'abyss'];
   /** Step chosen in the lobby, 0 to 5. */
   difficulty = 0;
@@ -211,8 +219,8 @@ export class World {
       tauntBy: null, hurtBy: null, hurtAt: -99, waited: 0, dotSource: null, onWall: standsOnWall(def), home: null, postX: x, postZ: z,
       hasOrder: false, orderX: x, orderZ: z, lifetime: -1, radius: 0.45 * def.scale, casts: 0,
       block: def.block, physRes: def.physRes, magRes: def.magRes, siege: def.siege, flying: def.flying,
-      traits: [], prey: false, trickUsed: false, lifeUsed: false, phase: 0, trickAt: 0, trickUntil: 0, marchUntil: 0, downUntil: 0, kneeling: 0, steadyUntil: 0, lair: false, strike: null, loot: 0, lootOf: -1,
-      pace: 1, hidden: false, covered: false, wetUntil: 0, reachK: 1, boss: null,
+      traits: [], prey: false, trickUsed: false, lifeUsed: false, phase: 0, trickAt: 0, trickUntil: 0, marchUntil: 0, downUntil: 0, kneeling: 0, steadyUntil: 0, lair: false, strike: null, plot: null, loot: 0, lootOf: -1,
+      pace: 1, hidden: false, wetUntil: 0, reachK: 1, boss: null,
     };
     this.entities.push(e);
     if (e.team === 1) this.monstersAlive++;

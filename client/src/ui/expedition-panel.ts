@@ -1,4 +1,4 @@
-import { SITES, unavailable, visitPoint, VISIT_SECONDS } from '../../../shared/expeditions.ts';
+import { SITES, unavailable, unprepared, visitPoint, VISIT_SECONDS } from '../../../shared/expeditions.ts';
 import { CASTLE_HALF, SIDE_NAMES } from '../../../shared/game-constants.ts';
 import { h, hex, onAction, setHtml } from './dom-helpers.ts';
 import { icon } from './icon-set.ts';
@@ -63,7 +63,7 @@ export class ExpeditionPanel {
     if (!view || !me || !v || this.root.hidden) return;
     const stop = SITES.find(s => s.id === (v.site ?? v.destination));
     const home = (outside || v.destination) && me.heroAlive ? '<button data-act="home" title="Gọi tướng về sân thành">Về thành</button>' : '';
-    const name = v.site && stop ? '✓ ' + stop.name : v.progress ? `Đang ghé · ${v.progress}%` : stop ? 'Đi ' + stop.name : 'Ngoại thành';
+    const name = v.plot !== null ? '✓ Đã phá âm mưu' : v.site && stop ? '✓ ' + stop.name : v.progress ? `Đang ghé · ${v.progress}%` : stop ? 'Đi ' + stop.name : 'Ngoại thành';
     const benefit = v.site === 'battlefield' ? v.freePrep ? 'Miễn phí lượt chuẩn bị tiếp theo' : 'Đã dùng lượt chuẩn bị miễn phí'
       : v.gate !== null ? `Lính ma giữ cổng ${SIDE_NAMES[v.gate]}` : stop?.benefit;
     const note = v.site ? benefit : v.destination ? v.progress ? 'Đứng yên thêm ' + ((100 - v.progress) * VISIT_SECONDS / 100).toFixed(1) + ' giây' : 'Đang trên đường' : '';
@@ -71,7 +71,7 @@ export class ExpeditionPanel {
       ${note ? `<div class="trip-note">${note}${v.progress && !v.site ? `<i style="width:${v.progress}%"></i>` : ''}</div>` : ''}`;
     if (!this.open) { setHtml(this.root, summary); return; }
 
-    const remaining = view.forecast.strikes.length + view.forecast.hidden - view.preps.length;
+    const remaining = unprepared(view);
     const places = SITES.map((s, i) => {
       const won = v.site === s.id;
       const reason = unavailable(s.id, v, remaining) ?? (!me.heroAlive ? 'Tướng đang hồi sinh' : null);
@@ -80,12 +80,12 @@ export class ExpeditionPanel {
         <span>${icon(s.icon)}${status}</span><b>${s.name}</b><small>${s.benefit}</small></button>`;
     }).join('');
     const free = [!view.forecast.scouted ? 'hướng và loại quái' : '', view.forecast.hidden ? '1 mũi đánh' : ''].filter(Boolean).join(' và ');
-    const info = v.site && stop ? 'Hôm nay đã ghé ' + stop.name + '. Ngày mai hãy chọn nơi khác.'
+    const info = v.plot !== null ? 'Hôm nay tướng đã đi phá âm mưu. Ngày mai lại đi được.' : v.site && stop ? 'Hôm nay đã ghé ' + stop.name + '. Ngày mai hãy chọn nơi khác.'
       : `Chọn nơi để tướng đi tới. Đứng yên ${VISIT_SECONDS} giây để nhận thưởng cho đêm nay.`;
     setHtml(this.root, summary + `<div class="trip-map panel">
       <header><h4>Ngoại thành</h4><button data-act="map" aria-label="Đóng">×</button></header>
       <p>${info}</p><div class="places">${places}</div>
-      ${!v.site && free ? `<p class="trip-intel">Cả đội biết thêm ${free} miễn phí.</p>` : ''}
+      ${!v.site && v.plot === null && free ? `<p class="trip-intel">Cả đội biết thêm ${free} miễn phí.</p>` : ''}
       <small>Mỗi ngày một nơi · Không ghé hai ngày liên tiếp cùng một nơi</small></div>`);
   }
 }

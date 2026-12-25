@@ -9,10 +9,11 @@ import type { GameSounds } from './audio/game-sounds.ts';
 import type { CameraController } from './camera-controller.ts';
 import type { GameState } from './game-state.ts';
 import { bossFell, bossStage, startMove } from './boss-moves.ts';
-import type { GroundWarnings } from './ground-warnings.ts';
+import { LANE, type GroundWarnings } from './ground-warnings.ts';
 import type { HitFeedback } from './hit-feedback.ts';
 import type { ProjectileView } from './projectile-view.ts';
 import { attackStyle } from './comic/attack-styles.ts';
+import { FLOOD_WIDTH, plotStage, SLAB_WIDTH } from './comic/land-plots.ts';
 import type { VfxManager } from './vfx-manager.ts';
 
 export interface FxTargets {
@@ -107,6 +108,16 @@ export function playFxEvents(events: FxEvent[], t: FxTargets): void {
         if (scale >= 3) {
           t.vfx.play('fireExplosion', x, z, scale * 2.2);
           t.camera.addShake(1.3);
+        }
+        break;
+      }
+      case 'k': {
+        // The gun of a plot fires, or its harm sets out (comic/land-plots.ts).
+        const [, plot, side, x, z, x2, z2, seconds] = ev;
+        plotStage.land?.strike(plot, side, x, z, x2, z2, seconds);
+        if (plot === 'flood' || plot === 'rockfall') {
+          t.warnings.mark(-9, LANE, x, z, x2, z2, plot === 'flood' ? FLOOD_WIDTH : SLAB_WIDTH, seconds);
+          setTimeout(() => t.sounds.boom(8), seconds * 1000);
         }
         break;
       }

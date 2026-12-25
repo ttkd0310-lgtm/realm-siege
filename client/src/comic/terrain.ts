@@ -79,6 +79,9 @@ export function groundY(x: number, z: number): number {
 
 export function deckY(offset: number): number { return 1.05 - (offset / SPAN) ** 2; }
 
+/** How far the near stream has run dry behind a dam, and how foul it is; both 0 to 1. */
+export const streamState = { dry: { value: 0 }, taint: { value: 0 } };
+
 /** Whether the near bridge stands, and whether its stream is frozen over. */
 export const fordState = { bridge: true, ice: { value: 0 } };
 

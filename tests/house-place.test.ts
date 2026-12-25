@@ -1,7 +1,7 @@
 // Where a house stands must matter: the side it faces, who lives next door, and who burns with it.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { nextSteps } from '../shared/advice.ts';
+import { botSteps } from '../shared/advice.ts';
 import { findActor } from '../shared/actor-catalog.ts';
 import type { FactionId } from '../shared/actor-types.ts';
 import { sideFacing } from '../shared/castle-layout.ts';
@@ -125,17 +125,17 @@ test('advice puts a new house where it faces the attack and moves a stray one th
   const m = new Match(5), w = m.world;
   m.addPlayer('A', 'holy');
   m.start();
-  const step = nextSteps(m.view(0), 0).find(a => a.id === 'squad')!;
-  assert.equal(m.command(0, step.run!), null);
+  const step = botSteps(m.view(0), 0).find(a => a.id === 'squad')!;
+  assert.equal(m.command(0, step.bot!), null);
   const [b] = w.buildings, faces = () => frontOf(b.x, b.z).sides.some(s => m.director.attackSides.includes(s));
   assert.ok(faces());
   w.night = 2;
   m.director.attackSides = [((frontOf(b.x, b.z).sides[0] + 2) % 4) as 0 | 1 | 2 | 3];
   if (faces()) m.director.attackSides = [((m.director.attackSides[0] + 1) % 4) as 0 | 1 | 2 | 3];
   w.attackSides = m.director.attackSides; // As if scouts had told.
-  const move = nextSteps(m.view(0), 0).find(a => a.id === 'moveHouse');
+  const move = botSteps(m.view(0), 0).find(a => a.id === 'moveHouse');
   assert.ok(move);
-  assert.equal(m.command(0, move.run!), null);
+  assert.equal(m.command(0, move.bot!), null);
   assert.ok(faces());
-  assert.equal(nextSteps(m.view(0), 0).find(a => a.id === 'moveHouse'), undefined);
+  assert.equal(botSteps(m.view(0), 0).find(a => a.id === 'moveHouse'), undefined);
 });

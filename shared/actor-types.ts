@@ -102,7 +102,7 @@ export interface SkillDef {
  * breeders lay their young beside a house, and lures draw every shot.
  */
 export type Behavior = 'normal' | 'bomber' | 'leaper' | 'climber' | 'burrower' | 'ladder' | 'ram' | 'siege' | 'prop' | 'burner' | 'thief'
-  | 'rooter' | 'grabber' | 'breeder' | 'lure';
+  | 'rooter' | 'grabber' | 'breeder' | 'lure' | 'crew';
 
 export interface DeathEffect {
   spawn?: string;

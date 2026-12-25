@@ -17,6 +17,7 @@ import { drawnScale } from './body-size.ts';
 import { castPose } from './cast-poses.ts';
 import { comic } from './comic/comic-shading.ts';
 import { lighterCrowd } from './comic/figure.ts';
+import { workBeat } from './comic/land-plots.ts';
 import { rankGear, troopGeometry } from './comic/troop-catalog.ts';
 import { CrowdPool, type Kind } from './crowd-pool.ts';
 import { CreatureRenderer } from './creatures/creature-renderer.ts';
@@ -225,7 +226,9 @@ export class UnitRenderer {
       const near = giant && airborne ? 1 - (1 - YARD_SIZE) * overYard(t.x, t.z) : 1;
       unveil(t.x, y, t.z, this.eye);
       const scale = drawnScale(def) * near * rankScale(def.cls, packRank(e.level, e.rank));
-      const cast = castPose(e.id), blow = cast ? null : strikePose(e.id);
+      const cast = castPose(e.id), blow = cast ? null : strikePose(e.id), work = cast || blow || moving ? -1 : workBeat(def.id, e.id, t.x, t.z, this.time);
+      // Slowly up, then down hard.
+      const labour = work < 0 ? 0 : RAISED + (DOWN - RAISED) * (work < 0.65 ? 1 - work / 0.65 : (work - 0.65) / 0.35);
       if (cast) t.y = y += cast.lift * scale;
       const pixels = scale * this.pixelsAtOne / Math.max(1, Math.hypot(t.x - this.eye.x, y - this.eye.y, t.z - this.eye.z));
       const boss = giant ? bossBody(e.id, def, t.x, t.y, t.z, facing, e.rank, moving, airborne, blow, dt) : null;
@@ -252,7 +255,7 @@ export class UnitRenderer {
         top = gear?.top ?? kind.top;
         for (let layer = 0; layer < (gear ? 2 : 1); layer++) {
           this.pool.place(layer ? gear!.kind : kind.body, level, t.x + Math.sin(facing) * lunge, y, t.z + Math.cos(facing) * lunge, facing, pitch, cast ? scale * cast.wide : scale, cast ? scale * cast.tall : scale,
-            airborne ? this.time * 7 + e.id : cast ? cast.swing : blow ? blow.swing : phase, moving && !cast && !blow ? 1 : 0, cast ? 1.3 : blow ? 1.25 : 0, this.c, e.owner === OWNER_NONE);
+            airborne ? this.time * 7 + e.id : cast ? cast.swing : blow ? blow.swing : labour || phase, moving && !cast && !blow ? 1 : 0, cast ? 1.3 : blow || labour ? 1.25 : 0, this.c, e.owner === OWNER_NONE);
         }
       } else {
         top = this.creatures.place(e.id, def, t.x, y, t.z, facing, scale * (cast?.tall ?? 1), this.time, moving, attacking || !!cast, airborne, pixels, e.owner === OWNER_NONE, e.rank) + 0.2;

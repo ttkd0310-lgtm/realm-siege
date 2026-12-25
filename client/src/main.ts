@@ -21,6 +21,7 @@ import { isBossNight } from '../../shared/wave-table.ts';
 import { FLAG_ATTACKING } from '../../shared/snapshot-codec.ts';
 import type { MatchView } from '../../shared/protocol.ts';
 import { AdvicePanel } from './ui/advice-panel.ts';
+import { openPlace } from './ui/advice-places.ts';
 import { DawnReport } from './ui/dawn-report.ts';
 import { CardPanel } from './ui/card-panel.ts';
 import { HeroMarkers } from './comic/hero-marker.ts';
@@ -42,7 +43,7 @@ import { SkillBar } from './ui/skill-bar.ts';
 import { Banter } from './ui/banter.ts';
 import { farewellWords } from './comic/farewells.ts';
 import { TechPanel } from './ui/tech-panel.ts';
-import { TerrainBar } from './ui/terrain-bar.ts';
+import { PlotBar } from './ui/plot-bar.ts';
 import type { UiContext } from './ui/ui-context.ts';
 import { UnitRenderer } from './unit-renderer.ts';
 import { BossEntrance } from './boss-entrance.ts';
@@ -180,23 +181,17 @@ skills.openSheet = focus => hero.open(focus);
 onRefuse(why => ctx.toast(why, true));
 skills.onUltimate = () => sounds.ultimateReady();
 const forecast = new ForecastPanel(ctx);
-const land = new TerrainBar(ctx);
+const plots = new PlotBar(ctx);
 const expedition = new ExpeditionPanel(ctx);
 forecast.onExpedition = () => expedition.toggle();
 const lobby = new LobbyScreen(ctx, name => net.connect(name));
-const advice = new AdvicePanel(ctx, step => {
-  if (step.id === 'wrath') wrathBar.press();
-  else if (step.open === 'cards' || step.open === 'chest') cards.toggle(step.open);
-  else if (step.open === 'tech') tech.toggle();
-  else if (step.open === 'hero') hero.open(step.id);
-  else if (step.squad !== undefined) { state.selectedBuilding = step.squad; state.notify(); }
-});
+const advice = new AdvicePanel(ctx, place => openPlace(ctx, { camera, bar, tech, hero, cards, forecast }, place));
 // Sent past ctx, which would click. With friends in the match the server ignores it.
 // The key that ends the show may have opened the card table, which keeps the match waiting itself.
 entrance.onShow = on => { if (on || !cards.isOpen) net.send({ t: 'pause', on }); };
 const dawn = new DawnReport(ctx);
 const threats = new ThreatSigns(cmd => ctx.send(cmd));
-const left = h('div', { id: 'left' }, hud.players, coach.root, advice.root, land.root, forecast.root, hud.toasts);
+const left = h('div', { id: 'left' }, hud.players, coach.root, plots.root, advice.root, forecast.root, hud.toasts);
 const dock = h('div', { id: 'dock' }, hero.plate, orders.orders);
 const deck = h('div', { id: 'deck' }, hud.errors, h('div', { class: 'command' }, squadBar.root, skills.root, wrathBar.root), bar.root);
 uiRoot.append(veil.root, banter.root, wilds.signs, threats.root, left, dock, deck, expedition.root, dawn.root, hud.root, perf, orders.root, hero.sheet, cards.root, tech.root, notebook.root, tooltip, lobby.root);
@@ -213,7 +208,7 @@ qualitySelect.addEventListener('change', () => setQuality(qualitySelect.value as
 function refreshUi(): void {
   if (tipOwner && !tipOwner.root.contains(document.elementFromPoint(tipOwner.x, tipOwner.y))) ctx.tooltip(null);
   // One panel that fails must not freeze all the others.
-  for (const panel of [lobby, hud, bar, orders, squadBar, skills, wrathBar, hero, forecast, land, expedition, advice, dawn, cards, tech]) {
+  for (const panel of [lobby, hud, bar, orders, squadBar, skills, wrathBar, hero, forecast, plots, expedition, advice, dawn, cards, tech]) {
     try { panel.update(); } catch (err) { console.error('ui.panel_failed', panel.constructor.name, err); }
   }
   techButton.classList.toggle('ready', (state.me?.techPoints ?? 0) > 0);

@@ -9,6 +9,7 @@ import type { Rotation } from '../../shared/placement-rules.ts';
 import type { Stance } from '../../shared/protocol.ts';
 import type { ReadySkill } from '../../shared/sigil-catalog.ts';
 import type { Card, SquadBuild } from '../../shared/squad-build.ts';
+import type { PlotId } from '../../shared/plots.ts';
 import type { StrikeId } from '../../shared/strikes.ts';
 import type { EliteTrait } from '../../shared/wave-table.ts';
 import type { BossState } from './boss-moves.ts';
@@ -104,14 +105,16 @@ export interface Entity {
   lair: boolean;
   /** The strike force it came with. */
   strike: StrikeId | null;
+  /** The plot it works on, or was built for. */
+  plot: PlotId | null;
   /** Gold it carries off, and whose. */
   loot: number;
   lootOf: number;
   /** What the ground under it does, looked up a few times a second; see terrain.ts. */
   pace: number;
-  hidden: boolean;
-  covered: boolean;
   wetUntil: number;
+  /** Lies in wait: nobody can make it out, and it strikes nobody. */
+  hidden: boolean;
   /** Factor already worked into `range` by the hill. */
   reachK: number;
   /** The blows of a boss; null until its first one and for everything else. */

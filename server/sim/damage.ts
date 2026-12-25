@@ -19,8 +19,9 @@ import { onHeroKill, relicSavesHero } from './hero-relics.ts';
 import { onLairDeath } from './wilds.ts';
 import { castleRule } from './tech-rules.ts';
 import { dropLoot } from './strike-forces.ts';
-import { GORGE_COVER, HILL_POWER, WET_BONUS } from '../../shared/terrain-sides.ts';
+import { HILL_POWER, WET_BONUS } from '../../shared/terrain-sides.ts';
 import { onBossHurt } from './boss-moves.ts';
+import { onPlotDeath } from './plots.ts';
 import { matchUp, meansOf, type Means } from '../../shared/strikes.ts';
 import { findActor } from '../../shared/actor-catalog.ts';
 import { supportDef } from '../../shared/building-catalog.ts';
@@ -75,8 +76,6 @@ export function dealDamage(world: World, target: Entity, amount: number, dtype: 
     const means = opts.by ?? (source?.team === 0 && source.def.cls !== 'hero' ? meansOf(source.def) : null);
     if (means) amount *= matchUp(target.strike, means);
   }
-  // Rock walls stop what flies flat; a catapult throws over them.
-  if (target.covered && dtype === 'phys' && (opts.by === 'towers' || source?.team === 0 && source.range > 6)) amount *= GORGE_COVER;
   if (dtype === 'magic' && target.wetUntil > world.time) amount *= 1 + WET_BONUS;
   if (source && source.statusTime[ST.weak] > 0) amount *= 1 - source.statusPower[ST.weak];
   if (target.statusTime[ST.vuln] > 0) amount *= 1 + target.statusPower[ST.vuln];
@@ -137,7 +136,9 @@ export function kill(world: World, e: Entity, source: Entity | null, dtype: Dama
   if (e.team === 1) onHeroKill(world, source);
   if (e.lair) { onLairDeath(world, e); return; }
   if (e.team === 1) {
-    world.monstersAlive--;
+    // What a gang has built was never counted.
+    if (!e.plot || e.def.behavior !== 'prop') world.monstersAlive--;
+    if (e.plot) onPlotDeath(world, e);
     if (e.loot > 0) dropLoot(world, e);
     awardKill(world, e, source, dtype);
     onMonsterDeath(world, e);

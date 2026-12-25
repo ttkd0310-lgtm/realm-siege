@@ -5,7 +5,7 @@ import { BODY, INK } from './comic-shading.ts';
 import { Figure, fuse, STILL } from './figure.ts';
 import { hash } from './landscape.ts';
 import { block, bone, egg, loft, strand } from './sculpt.ts';
-import { CROSSING, deckY, elevation, FORD, fordState, groundY, heightShader, PONDS, SPAN, STEP, stream, surfaceY, WATER, WIDTH } from './terrain.ts';
+import { CROSSING, deckY, elevation, FORD, fordState, groundY, heightShader, PONDS, SPAN, STEP, stream, streamState, surfaceY, WATER, WIDTH } from './terrain.ts';
 
 function water(clock: { value: number }): MeshLambertMaterial {
   const mat = new MeshLambertMaterial();
@@ -13,11 +13,13 @@ function water(clock: { value: number }): MeshLambertMaterial {
     shader.uniforms.uElevation = { value: elevation };
     shader.uniforms.uRiverTime = clock;
     shader.uniforms.uIce = fordState.ice;
+    shader.uniforms.uDry = streamState.dry;
+    shader.uniforms.uTaint = streamState.taint;
     shader.vertexShader = 'varying vec2 vRiver;\n' + shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nvRiver = (modelMatrix * vec4(position, 1.)).xz;');
     shader.fragmentShader = heightShader + `
       varying vec2 vRiver;
-      uniform float uRiverTime, uIce;
+      uniform float uRiverTime, uIce, uDry, uTaint;
       float fleck(vec2 p) { return fract(sin(dot(p, vec2(37.2, 83.1))) * 4578.1); }
       ` + shader.fragmentShader.replace('#include <map_fragment>', `
       vec2 p = vRiver;
@@ -45,6 +47,15 @@ function water(clock: { value: number }): MeshLambertMaterial {
           float r = dot(c, c); if (r < near) { next = near; near = r; } else next = min(next, r);
         }
         col = mix(vec3(.24,.52,.7), mix(vec3(.62,.86,.96), vec3(.9,.98,1.), step(.5, fleck(cell))), smoothstep(.02, .06, sqrt(next) - sqrt(near)));
+      }
+      // A dam upstream leaves cracked mud with a trickle down the middle; what the hexers pour in turns it violet.
+      if (p.x > 45. && p.x < 70.) {
+        col = mix(col, mix(vec3(.36,.12,.55), vec3(.5,.85,.16), step(.62, fleck(floor(p * .55 + vec2(0., -t * .5))))), uTaint * .8);
+        if (uDry > .02 && p.y > -20.) {
+          vec2 c = abs(fract(p * .7 + .2 * sin(p.yx * 1.7)) - .5);
+          vec3 mud = mix(vec3(.40,.27,.17), vec3(.27,.17,.11), step(.44, max(c.x, c.y)));
+          col = mix(col, mud, smoothstep(1.02 - uDry, 1.12 - uDry, 1. - depth * .55));
+        }
       }
       diffuseColor.rgb = col;`);
   };

@@ -2,7 +2,7 @@
 // night order never leaves a squad forgotten on the wrong side the next day.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { nextSteps } from '../shared/advice.ts';
+import { botSteps } from '../shared/advice.ts';
 import { findActor } from '../shared/actor-catalog.ts';
 import { isInsideCastle, outwardOf, sideFacing, tangentOf } from '../shared/castle-layout.ts';
 import { parseCommand } from '../shared/protocol.ts';
@@ -111,10 +111,10 @@ test('what was ordered at night ends at dawn, what was planned by day stays', ()
 
 test('by day the advice points out a squad left on a quiet side, and following it frees the squad', () => {
   const s = stage('holy_militia'), [b] = s.squads, quiet = ([0, 1, 2, 3] as const).find(x => !s.w.attackSides.includes(x))!;
-  const stray = () => nextSteps(s.m.view(0), 0).find(a => a.id === 'stray');
+  const stray = () => botSteps(s.m.view(0), 0).find(a => a.id === 'stray');
   assert.equal(stray(), undefined);
   s.m.command(0, { t: 'assign', id: b.id, side: quiet });
-  assert.equal(s.m.command(0, stray()!.run!), null);
+  assert.equal(s.m.command(0, stray()!.bot!), null);
   assert.equal(stray(), undefined);
   assert.ok(s.w.attackSides.includes(b.side));
 });

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FACTION_IDS } from '../shared/actor-types.ts';
-import { nextSteps } from '../shared/advice.ts';
+import { botSteps } from '../shared/advice.ts';
 import { DOCTRINE_TIER, techHint, techReason } from '../shared/tech-catalog.ts';
 import { Match } from '../server/sim/match.ts';
 
@@ -23,12 +23,12 @@ test('nothing is suggested that cannot be paid for', () => {
   assert.equal(techHint('holy', new Set(), 0), undefined);
 });
 
-test('on the first day the advice learns one named node by itself', () => {
+test('on the first day the player made of code takes the hinted node', () => {
   const m = new Match(3);
   m.addPlayer('A', 'holy');
   m.start();
-  const step = nextSteps(m.view(0), 0).find(s => s.id === 'tech');
-  assert.ok(step?.run);
-  assert.equal(m.command(0, step.run), null);
+  const step = botSteps(m.view(0), 0).find(s => s.id === 'tech');
+  assert.ok(step?.bot);
+  assert.equal(m.command(0, step.bot), null);
   assert.equal(m.view(0).players[0].tech.length, 1);
 });

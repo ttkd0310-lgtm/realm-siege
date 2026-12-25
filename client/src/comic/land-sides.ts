@@ -1,21 +1,23 @@
-// The land before each wall (shared/terrain-sides.ts), drawn so that one look tells whom it serves.
-// It stands whole under the red pennant of the horde until a hero turns it; then the wood is black
-// stumps, the bridge lies in the stream, the hill flies our colours and the cliffs are rubble.
+// The land before each wall (shared/terrain-sides.ts). It serves nobody until a trap is sprung on it; then
+// the wood is black stumps, the bridge lies in the stream, the hill flies our colours and the cliffs are rubble.
+// What the gangs of the horde do to it is drawn in land-plots.ts.
 import {
-  BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Sphere, Vector3, type Material,
+  BufferGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, type MeshBasicMaterial, Quaternion, Sphere, Vector3, type Material,
 } from 'three';
 import { sidePoint } from '../../../shared/castle-layout.ts';
-import { BURN_SECONDS, canTurn, CLIFFS, FOREST, GORGE, HILL, MARK_RADIUS, STREAM, TERRAIN, type TerrainView } from '../../../shared/terrain-sides.ts';
+import { PLOTS } from '../../../shared/plots.ts';
+import { BURN_SECONDS, CLIFFS, FOREST, GORGE, HILL, STREAM, TERRAIN, type TerrainView } from '../../../shared/terrain-sides.ts';
 import { LAIR_SPOTS } from '../../../shared/wilds.ts';
 import { bossStage } from '../boss-moves.ts';
 import type { GameState } from '../game-state.ts';
 import { BODY, INK, SHADE } from './comic-shading.ts';
 import { Figure, fuse, STILL } from './figure.ts';
+import { flat } from './ground-discs.ts';
 import { hash } from './landscape.ts';
-import { block, bone, egg, loft, plate, thorn } from './sculpt.ts';
-import { followTerrain, FORD, FORD_SPAN, fordDeck, setFordBridge, surfaceY, WATER } from './terrain.ts';
+import { block, bone, egg, loft, plate } from './sculpt.ts';
+import { FORD, FORD_SPAN, fordDeck, setFordBridge, surfaceY, WATER } from './terrain.ts';
 
-const HORDE = 0xe0312b, OURS = 0x3f8cff, GOLD = 0xffcf4a;
+const OURS = 0x3f8cff, GOLD = 0xffcf4a;
 const ROCK = [0x93857b, 0x817878, 0xa69884], TURF = [0x739f49, 0x609045];
 /** Seconds a side takes to change its face once it is turned. */
 const TURN_SECONDS = 1.6;
@@ -29,6 +31,8 @@ function solid(f: Figure, passes: Material[] = [BODY, INK, SHADE]): Group {
 // ---- North: the wood ----
 interface Tree { x: number; z: number; size: number; turn: number }
 export function woodLayout(): Tree[] {
+  // The mushrooms grow in a glade that lies open to the wall, or nobody would ever see them.
+  const [gx, gz] = PLOTS.find(p => p.id === 'spores')!.mark;
   const trees: Tree[] = [];
   for (const side of [-1, 1]) for (let row = 0; row < 4; row++) for (let i = 0; i < 4; i++) {
     const id = row * 10 + i + (side > 0 ? 50 : 0);
@@ -36,6 +40,7 @@ export function woodLayout(): Tree[] {
     if (Math.abs(t) > FOREST.half) continue;
     const [x, z] = sidePoint(0, t, out);
     if (LAIR_SPOTS.some(([u, v]) => Math.hypot(x - u, z - v) < 11)) continue;
+    if (Math.abs(x - gx) < 6 && z > gz - 4.5) continue;
     trees.push({ x, z, size: 0.86 + hash(id, 7) * 0.34, turn: hash(id, 9) * 6.28 });
   }
   return trees;
@@ -93,12 +98,12 @@ function timber(broken: boolean): Figure {
 
 // ---- South: the hilltop ----
 function hilltop(): Figure {
-  const [x, z] = sidePoint(2, HILL.t, HILL.out), y = surfaceY(x, z), f = new Figure();
+  const [x, z] = sidePoint(2, HILL.t, HILL.out), f = new Figure();
   for (let i = 0; i < 9; i++) {
     const a = i * 0.7 + 0.3, r = HILL.top - 0.6, u = x + Math.cos(a) * r, v = z + Math.sin(a) * r, h = surfaceY(u, v);
     f.add(egg(0.7 + hash(i, 1) * 0.5, 0.5 + hash(i, 2) * 0.4, 0.7, 6, 3).rotateY(i).translate(u, h, v), ROCK[i % 3]);
   }
-  return f.add(egg(1, 0.6, 1, 7, 3).translate(x, y, z), ROCK[0]).add(egg(0.7, 0.5, 0.6, 6, 3).translate(x + 0.9, y, z + 0.4), ROCK[2]);
+  return f;
 }
 
 // ---- West: the gorge ----
@@ -132,36 +137,12 @@ function rolling(i: number, k: number, out: Vector3): number {
   return -s * late * 7;
 }
 
-/** A pole with a pennant; the cloth is one unit wide so that a joint can turn and dip it. */
-function flag(color: number, trim: number, horned: boolean): Mesh {
-  const f = new Figure().add(plate([[0, 0.9], [2.6, 0.62], [2.05, 0], [2.6, -0.62], [0, -0.9]], 0.08), color);
-  f.add(plate([[0, 0.98], [0.32, 0.95], [0.32, -0.95], [0, -0.98]], 0.12), trim);
-  if (horned) {
-    f.add(egg(0.36, 0.34, 0.1, 7, 4).translate(1.1, 0.02, 0), 0xf6ead2).add(plate([[0.92, -0.42], [1.28, -0.42], [1.24, -0.2], [0.96, -0.2]], 0.16), 0xf6ead2);
-    for (const s of [-1, 1]) f.add(egg(0.09, 0.1, 0.12, 5, 3).translate(1.1 + s * 0.14, 0.03, 0), 0x20121a).add(thorn(0.08, 0.4, 5).rotateZ(-s * 0.7).translate(1.1 + s * 0.26, 0.26, 0), 0xf6ead2);
-  } else {
-    f.add(plate([[0.8, 0.45], [1.5, 0.45], [1.5, 0], [1.15, -0.45], [0.8, 0]], 0.16), trim);
-  }
+/** Our pennant; the cloth is one unit wide so that a joint can turn and dip it. */
+function flag(): Mesh {
+  const f = new Figure().add(plate([[0, 0.9], [2.6, 0.62], [2.05, 0], [2.6, -0.62], [0, -0.9]], 0.08), OURS);
+  f.add(plate([[0, 0.98], [0.32, 0.95], [0.32, -0.95], [0, -0.98]], 0.12), GOLD).add(plate([[0.8, 0.45], [1.5, 0.45], [1.5, 0], [1.15, -0.45], [0.8, 0]], 0.16), GOLD);
   return new Mesh(fuse(f.parts, 'static'), BODY);
 }
-
-/** Flat ground marks: a disc of quads, drawn as far as the hero has come. */
-function disc(from: number, to: number): BufferGeometry {
-  const points: number[] = [], index: number[] = [], n = 48;
-  for (let i = 0; i <= n; i++) {
-    const a = -(i / n) * Math.PI * 2 + Math.PI;
-    for (const r of [from, (from + to) / 2, to]) points.push(Math.sin(a) * r, 0, Math.cos(a) * r);
-    if (i < n) for (const j of [0, 1]) { const k = i * 3 + j; index.push(k, k + 1, k + 3, k + 1, k + 4, k + 3); }
-  }
-  return new BufferGeometry().setAttribute('position', new Float32BufferAttribute(points, 3)).setIndex(index);
-}
-function flat(color: number, opacity: number): MeshBasicMaterial {
-  const mat = new MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: DoubleSide });
-  followTerrain(mat);
-  return mat;
-}
-
-interface Mark { ring: Mesh<BufferGeometry, MeshBasicMaterial>; fill: Mesh; theirs: Mesh; ours: Mesh; pole: Vector3; shown: number }
 
 export class LandSides {
   readonly root = new Group();
@@ -177,7 +158,9 @@ export class LandSides {
   private walls = solid(cliffs(false));
   private rubble = solid(cliffs(true));
   private boulders: InstancedMesh[] = [];
-  private marks: Mark[] = [];
+  private pole: Group;
+  private cloth = flag();
+  private rise = 0;
   /** 0 as the night found it, 1 fully turned, for every side. */
   private turned = [0, 0, 0, 0];
   private time = 0;
@@ -190,8 +173,6 @@ export class LandSides {
   private side = new Vector3(1, 0, 0);
 
   constructor() {
-    // The hilltop and the four poles never change, so they are one body.
-    const poles = hilltop();
     const [wx, wz] = sidePoint(0, 0, (FOREST.near + FOREST.far) / 2), wood = new Sphere(new Vector3(wx, 4, wz), FOREST.half + 12);
     const gorge = new Sphere(new Vector3((CLIFFS[0].x0 + CLIFFS[0].x1) / 2, 4, 0), 17);
     for (const [list, model, passes] of [[this.living, darkTree(), [BODY, INK]], [this.burnt, charredTree(), [BODY, INK]]] as const) {
@@ -207,22 +188,12 @@ export class LandSides {
     this.floor.renderOrder = 1;
     this.floor.geometry.boundingSphere = new Sphere(new Vector3(), w + 4);
     this.root.add(this.floor, this.bridge, this.wreck, this.walls, this.rubble);
-    TERRAIN.forEach((t, side) => {
-      const [x, z] = t.mark, hill = t.kind === 'hill', pole = new Vector3(x, 0, z);
-      // The pole stands beside the road, never in the way; the hill carries it on its top.
-      if (!hill) { const [u, v] = sidePoint(t.side, MARK_RADIUS + 1.2, 0), [a, b] = sidePoint(t.side, 0, 0); pole.x += u - a; pole.z += v - b; }
-      pole.y = surfaceY(pole.x, pole.z);
-      poles.add(bone([pole.x, pole.y - 0.3, pole.z], [pole.x, pole.y + 6.4, pole.z], 0.16, 0.11, 6), 0x5f4330).add(egg(0.26, 0.26, 0.26, 6, 4).translate(pole.x, pole.y + 6.5, pole.z), GOLD);
-      const ring = new Mesh(disc(MARK_RADIUS - 0.36, MARK_RADIUS), flat(GOLD, 0.9)), fill = new Mesh(disc(0, MARK_RADIUS - 0.36), flat(GOLD, 0.42));
-      for (const [mesh, y] of [[ring, 0.2], [fill, 0.17]] as const) { mesh.position.set(x, y, z); // The ground lifts it in the shader, as high as the hill.
-        mesh.geometry.boundingSphere = new Sphere(new Vector3(), MARK_RADIUS + 6); mesh.renderOrder = 2; }
-      const theirs = flag(HORDE, 0x4a1218, true), ours = flag(OURS, GOLD, false);
-      for (const cloth of [theirs, ours]) cloth.position.set(pole.x, pole.y + 5.2, pole.z);
-      this.root.add(ring, fill, theirs, ours);
-      this.marks.push({ ring, fill, theirs, ours, pole, shown: hill ? 0 : 2 });
-      this.pose(side);
-    });
-    this.root.add(solid(poles, [BODY, INK]));
+    const [hx, hz] = sidePoint(2, HILL.t, HILL.out), hy = surfaceY(hx, hz);
+    this.pole = solid(new Figure().add(bone([0, -0.3, 0], [0, 6.4, 0], 0.16, 0.11, 6), 0x5f4330).add(egg(0.26, 0.26, 0.26, 6, 4).translate(0, 6.5, 0), GOLD), [BODY, INK]);
+    this.pole.position.set(hx, hy, hz);
+    this.pole.add(this.cloth);
+    this.root.add(this.pole, solid(hilltop(), [BODY, INK]));
+    TERRAIN.forEach((_, side) => this.pose(side));
   }
 
   private many(list: InstancedMesh[], model: Figure, passes: ReadonlyArray<Material>, count: number, bounds: Sphere): void {
@@ -285,6 +256,11 @@ export class LandSides {
       vfx.play('boulder', FORD, 0, 5.5);
       vfx.burst(FORD, 0.6, 0, 2.6, 0xcd8749, 46);
       shake(0.7);
+    } else if (kind === 'hill') {
+      const [x, z] = sidePoint(2, HILL.t, HILL.out);
+      vfx.play('fireExplosion', x, z, 8);
+      vfx.burst(x, surfaceY(x, z) + 1, z, 3.4, 0x8a5a34, 60);
+      shake(1);
     } else if (kind === 'gorge') {
       const x = (CLIFFS[0].x0 + CLIFFS[0].x1) / 2;
       [-3, 3, 0].forEach((dx, i) => setTimeout(() => { vfx.play('groundSlam', x + dx, (i - 1) * 3, 7); vfx.burst(x + dx, 3, (i - 1) * 6, 3, 0x93857b, 34); shake(0.6); }, 260 + i * 260));
@@ -294,10 +270,9 @@ export class LandSides {
   update(dt: number, state?: GameState): void {
     this.time += dt;
     const view = state?.view, lands = (view as { terrain?: TerrainView[] } | null | undefined)?.terrain;
-    const night = view?.phase === 'night', playing = night || view?.phase === 'day';
     TERRAIN.forEach((t, side) => {
-      const land = lands?.[side], mark = this.marks[side], hill = t.kind === 'hill';
-      const want = land?.state === 1 && !hill ? 1 : 0, was = this.turned[side];
+      const land = lands?.[side];
+      const want = land?.state === 1 ? 1 : 0, was = this.turned[side];
       if (was !== want) {
         if (want && was === 0) this.strike(side);
         // A new day puts everything back at once.
@@ -305,17 +280,8 @@ export class LandSides {
         this.pose(side);
       }
       if (t.kind === 'stream') setFordBridge(this.turned[side] < 0.35, land?.state === 2);
-      const open = playing && !!land && canTurn(t, land), progress = land?.progress ?? 0;
-      mark.ring.visible = open;
-      mark.fill.visible = open && progress > 0;
-      if (open) {
-        // By day it only shows where to stand once night falls.
-        mark.ring.material.opacity = night ? 0.62 + 0.3 * Math.sin(this.time * (progress > 0 ? 11 : 3.4)) : 0.3;
-        mark.fill.geometry.setDrawRange(0, Math.round(progress * 48) * 12);
-      }
-      const holder = !land ? (hill ? 0 : 2) : hill ? land.holder : land.state === 1 ? 1 : 2;
-      this.wave(mark, holder, open ? progress : 0, dt);
     });
+    this.wave(dt);
     this.burn(dt);
     if (this.turned[0] === 1 && (this.smoke -= dt) < 0) {
       // The burnt wood smoulders on, a wisp at a time.
@@ -341,19 +307,14 @@ export class LandSides {
     mesh.instanceMatrix.needsUpdate = true;
   }
 
-  /** Lowers the colours of one side and raises the other's. */
-  private wave(mark: Mark, holder: number, progress: number, dt: number): void {
-    const { theirs, ours, pole } = mark;
-    const shown = holder === 1 ? ours : holder === 2 ? theirs : null;
-    for (const cloth of [theirs, ours]) {
-      const now = cloth.userData.rise ?? 0, want = cloth === shown ? 1 - progress * 0.55 : 0;
-      const rise = cloth.userData.rise = now + Math.max(-dt * 1.6, Math.min(dt * 1.6, want - now));
-      cloth.visible = rise > 0.03;
-      cloth.position.y = pole.y + 1.4 + 3.9 * rise;
-      cloth.scale.set(1.5 * Math.min(1, rise * 2), 1.5, 1);
-      cloth.rotation.y = -0.35 + Math.sin(this.time * 2.1 + pole.x) * 0.22;
-      cloth.rotation.z = Math.sin(this.time * 3.3 + pole.z) * 0.05;
-    }
+  /** Raises our colours over the hill once the charge under it has gone off. */
+  private wave(dt: number): void {
+    const rise = this.rise = Math.max(0, Math.min(1, this.rise + dt * (this.turned[2] === 1 ? 1 : -1.6)));
+    this.pole.visible = this.turned[2] === 1;
+    if (!this.pole.visible) return;
+    this.cloth.position.y = 1.4 + 3.9 * rise;
+    this.cloth.scale.set(1.5 * Math.min(1, rise * 2), 1.5, 1);
+    this.cloth.rotation.set(0, -0.35 + Math.sin(this.time * 2.1) * 0.22, Math.sin(this.time * 3.3) * 0.05);
   }
 }
 

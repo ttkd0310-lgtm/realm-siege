@@ -11,7 +11,7 @@ import { esc, h, hex, onAction, setHtml } from './dom-helpers.ts';
 import { icon } from './icon-set.ts';
 import { unitTooltip, type UiContext } from './ui-context.ts';
 
-type Tab = 'squad' | 'beast' | 'house' | 'wall';
+export type Tab = 'squad' | 'beast' | 'house' | 'wall';
 
 export class ConstructionBar {
   readonly root = h('div', { id: 'buildbar' });
@@ -72,6 +72,13 @@ export class ConstructionBar {
 
   private isFolded(): boolean {
     return this.folded ?? this.ctx.state.view?.phase === 'night';
+  }
+
+  /** Opens the bar at one of its tabs. */
+  show(tab: Tab): void {
+    this.folded = false;
+    this.tab = tab;
+    this.update();
   }
 
   update(): void {

@@ -14,6 +14,7 @@ import { crab, drake, mimic, moth, spore } from './reserve/beasts.ts';
 import { reaper } from './reserve/champions.ts';
 import { bone, egg } from './sculpt.ts';
 import { broodEgg } from './horde-props.ts';
+import { PLOT_MODELS } from './plot-models.ts';
 import { flytrap, totem, warEngine } from './summon-models.ts';
 import { banshee, batteringRam, bloater, burrower, headless, ladderBearer, leaper, pallbearer, phylactery, siegeLadder, spider, spitter, stoneThrower, twin } from './war-models.ts';
 import { trooper, type Recipe } from './trooper.ts';
@@ -180,7 +181,7 @@ Object.assign(MODELS, {
   m_sporeling: nodding(1), m_spore: nodding(3), m_sporeking: nodding(5),
   m_crab: () => crab(3), m_mothling: paleWings(1, 0xc79ad8), m_moth: paleWings(4, 0x9d8cff), m_mimic: () => mimic(3),
   m_drake: () => drake(1), m_drake2: () => drake(2), m_drake3: () => drake(3), m_drake4: () => drake(4), m_hellwyrm: () => drake(5),
-  m_abyssking: reaper,
+  m_abyssking: reaper, ...PLOT_MODELS,
 } satisfies Record<string, Maker>);
 
 export const TROOP_IDS = Object.keys(MODELS);

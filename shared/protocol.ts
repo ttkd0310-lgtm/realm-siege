@@ -13,7 +13,8 @@ import type { LairView } from './wilds.ts';
 import { HERO_TRAITS, type HeroRanks, type HeroTrait } from './hero-growth.ts';
 import { SIGILS, type CommonSigil } from './sigil-catalog.ts';
 import type { Card, SquadBuild } from './squad-build.ts';
-import type { ScoutWhat } from './scouting.ts';
+import { SCOUT_WHAT, type ScoutWhat } from './scouting.ts';
+import type { PlotId, PlotView } from './plots.ts';
 import { isStrikeId, type StrikeId } from './strikes.ts';
 import type { BossMove, MarkShape } from './boss-guide.ts';
 import type { TerrainView } from './terrain-sides.ts';
@@ -43,6 +44,8 @@ export type Command =
   | { t: 'prep'; id: StrikeId }
   /** Pays scouts to find out more about tonight. */
   | { t: 'scout'; what: ScoutWhat }
+  /** The plot before one side: lay a trap, pull it, or send squad `id` to lie in wait (-1 calls it back). */
+  | { t: 'plot'; side: Side; how: 'trap' | 'pull' | 'ambush'; id: number }
   /** Lets the full rage house loose on the ground before one side. */
   | { t: 'wrath'; side: Side }
   /** Sends the hero to a place; with `attack` it fights whatever it meets on the way. */
@@ -129,7 +132,9 @@ export function parseCommand(raw: unknown): Command | null {
     case 'call': return isInt(c.side, 0, 3) ? { t: 'call', side: c.side as Side } : null;
     case 'wall': return isInt(c.side, 0, 3) ? { t: 'wall', side: c.side as Side } : null;
     case 'prep': return isStrikeId(c.id) ? { t: 'prep', id: c.id } : null;
-    case 'scout': return c.what === 'horde' || c.what === 'strike' ? { t: 'scout', what: c.what } : null;
+    case 'scout': return SCOUT_WHAT.includes(c.what as ScoutWhat) ? { t: 'scout', what: c.what as ScoutWhat } : null;
+    case 'plot': return isInt(c.side, 0, 3) && isInt(c.id, -1, 65535) && (c.how === 'trap' || c.how === 'pull' || c.how === 'ambush')
+      ? { t: 'plot', side: c.side as Side, how: c.how, id: c.id } : null;
     case 'wrath': return isInt(c.side, 0, 3) ? { t: 'wrath', side: c.side as Side } : null;
     case 'hero': return isCoord(c.x) && isCoord(c.z) ? { t: 'hero', x: c.x, z: c.z, attack: c.attack === true } : null;
     case 'focus': return isInt(c.id, 0, 65535) ? { t: 'focus', id: c.id } : null;
@@ -318,6 +323,8 @@ export interface MatchView {
   stones: Array<[x: number, z: number]>;
   /** The land before each side, by side. */
   terrain: TerrainView[];
+  /** What the horde is up to out there tonight, one at most before each side. */
+  plots: PlotView[];
   hostId: number;
   difficulty: number;
   /** After a defeat: the monsters that brought the keep down and their share of the damage in percent. */
@@ -347,6 +354,8 @@ export type FxEvent =
   | ['d', x: number, z: number, scale: number]
   /** A rage house lets loose: whose kind, on which side; see wrath.ts. */
   | ['u', faction: FactionId, side: Side, owner: number]
+  /** A plot comes to its end, or its gun fires: which, its side, from where to where, and the seconds until it gets there. */
+  | ['k', plot: PlotId, side: Side, x: number, z: number, x2: number, z2: number, seconds: number]
   /** The land before that side has just been turned. */
   | ['e', side: Side]
   /** A boss winds up a blow: which, its mark (see boss-guide.ts), seconds until it lands and seconds it lasts. */
@@ -364,4 +373,4 @@ export type ServerMessage =
   | { t: 'replaced' }   // the same browser opened the game in a newer tab
   | { t: 'error'; msg: string };
 
-export const PROTOCOL_VERSION = '28';
+export const PROTOCOL_VERSION = '29';

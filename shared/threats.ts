@@ -87,6 +87,15 @@ export const THREATS: Readonly<Record<string, Threat>> = {
   m_drake3: t('grow', 'Thêm một lần ăn no là mọc cánh.', 'ranged', 'catapult', 'hero'),
   m_drake4: t('burn', 'Đã mọc cánh, bay vào sân đốt nhà.', 'ranged', 'catapult', 'hero'),
   m_mimic: t('lure', 'Quân bắn xa chỉ bắn vào nó. Vỡ thì rơi vàng cho cả thành.', 'tower', 'sortie', 'hero'),
+  // ---- Toán thợ của các âm mưu ----
+  m_foreman: t('breach', 'Dựng tháp cho cả bầy trèo qua tường Bắc.', 'sortie', 'hero', 'ranged'),
+  m_lampspore: t('weaken', 'Gieo ổ nấm, khói độc phủ tường Bắc.', 'sortie', 'hero', 'magic'),
+  m_spikecrab: t('breach', 'Đắp đập rồi xả lũ cuốn bay cổng Đông.', 'sortie', 'hero', 'heavy'),
+  m_hexer: t('weaken', 'Bỏ độc vào suối, quân cả thành mất máu dần.', 'sortie', 'hero', 'ranged'),
+  m_gunner: t('siege', 'Kéo pháo lên đồi Nam bắn vào nhà.', 'sortie', 'hero', 'catapult'),
+  m_drummer: t('support', 'Gõ trống trên đồi Nam, cả bầy hăng lên.', 'sortie', 'hero', 'catapult'),
+  m_rockgiant: t('breach', 'Làm đá lở, thủng hai đoạn tường Tây.', 'sortie', 'hero', 'magic'),
+  m_broodspider: t('climb', 'Dệt tổ nở ra nhện trèo tường Tây.', 'sortie', 'hero', 'area'),
   // ---- Vực sâu ----
   m_imp: t('swarm', 'Không kháng gì, chỉ đông.', 'area', 'inside'),
   m_bomber: t('blast', 'Chạy rất nhanh rồi tự nổ, mất một mảng máu tường.', 'ranged', 'control', 'wall'),

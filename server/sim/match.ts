@@ -33,6 +33,7 @@ import { newVisit } from '../../shared/expeditions.ts';
 import { resetVisits, startPatrols, tickVisits } from './expeditions.ts';
 import { tickWrath, wrathHouse } from './wrath.ts';
 import { WRATH_MAX } from '../../shared/wrath.ts';
+import { crewToCome, gangAtWork, layPlots, shownPlot, startPlots, tickPlots } from './plots.ts';
 import { resetTerrain, tickTerrain } from './terrain.ts';
 import { tickZones } from './zones.ts';
 import { doingOf, endNightOrders } from './squad-orders.ts';
@@ -153,6 +154,7 @@ export class Match {
     hideNight(w, again);
     w.plannedSides = this.director.attackSides;
     w.attackSides = w.intel.horde ? w.plannedSides : [];
+    layPlots(w, again);
     endNightOrders(w);
     followAttacks(w);
     closeLair(w);
@@ -172,6 +174,7 @@ export class Match {
     this.world.attackSides = this.director.attackSides;
     followAttacks(this.world);
     startPatrols(this.world);
+    startPlots(this.world);
     this.world.nightLog = openLog(this.world);
     this.nightSeconds = 0;
     this.stragglerSeconds = 0;
@@ -198,7 +201,7 @@ export class Match {
   /** Ends a night that is won already but for a few monsters nobody can reach. */
   private routStragglers(dt: number): void {
     const w = this.world;
-    if (!this.director.finished || w.monstersAlive <= 0 || w.monstersAlive > STRAGGLERS) { this.stragglerSeconds = 0; return; }
+    if (!this.director.finished || w.monstersAlive <= 0 || w.monstersAlive > STRAGGLERS || crewToCome(w) > 0 || gangAtWork(w)) { this.stragglerSeconds = 0; return; }
     this.stragglerSeconds += dt;
     if (this.stragglerSeconds < ROUT_SECONDS) return;
     const left = w.entities.filter(e => e.alive && e.team === 1);
@@ -250,6 +253,7 @@ export class Match {
     tickWrath(w);
     tickWall(w);
     tickTerrain(w);
+    tickPlots(w, this.director.finished);
     if (w.phase === 'night' && this.tick % 20 === 0) { tickMoat(w); tickPreps(w); }
     const count = w.entities.length;
     for (let i = 0; i < count; i++) {
@@ -291,7 +295,7 @@ export class Match {
     if (w.keepHp <= 0) {
       w.phase = 'lost';
       w.emit(['a', 'Chính điện đã sụp đổ. Thành thất thủ!']);
-    } else if (w.phase === 'night' && this.director.finished && w.monstersAlive <= 0) {
+    } else if (w.phase === 'night' && this.director.finished && crewToCome(w) === 0 && w.monstersAlive <= 0) {
       if (w.night >= TOTAL_NIGHTS) {
         w.phase = 'won';
         closeLog(w, w.keepHp);
@@ -343,7 +347,7 @@ export class Match {
     });
     return {
       phase: w.phase, night: w.night, timer: w.phase !== 'day' ? 0 : this.dayTimer === Infinity ? -1 : Math.max(0, Math.ceil(this.dayTimer)),
-      enemiesLeft: w.monstersAlive + this.director.remaining, keepHp: Math.round(w.keepHp), keepMax: w.keepMax,
+      enemiesLeft: w.monstersAlive + this.director.remaining + crewToCome(w), keepHp: Math.round(w.keepHp), keepMax: w.keepMax,
       structureHp: w.structures.map(s => Math.round(s.hp)), structureMax: w.structures.map(s => s.maxHp),
       wallLevel: [...w.wallLevel], attackSides: [...w.attackSides],
       hordes: w.hordes, forecast: shownForecast(w, this.director.forecast), preps: [...w.preps],
@@ -363,7 +367,7 @@ export class Match {
           wrathBlocked: house?.razedOn === w.night, visit: { ...p.visit },
         };
       }),
-      buildings, lair: w.lair && { x: w.lair.x, z: w.lair.z, unit: w.lair.unit, cleared: w.lair.cleared }, stones: w.stones, terrain: w.terrain.map(t => ({ ...t, progress: Math.round(t.progress * 20) / 20 })), hostId, difficulty: w.difficulty, retries: this.retriesLeft, report: w.report, breakers: w.phase === 'lost' ? keepBreakers(w) : [], paused: w.paused,
+      buildings, lair: w.lair && { x: w.lair.x, z: w.lair.z, unit: w.lair.unit, cleared: w.lair.cleared }, stones: w.stones, terrain: w.terrain.map(t => ({ ...t })), plots: w.plots.map(shownPlot), hostId, difficulty: w.difficulty, retries: this.retriesLeft, report: w.report, breakers: w.phase === 'lost' ? keepBreakers(w) : [], paused: w.paused,
     };
   }
 }

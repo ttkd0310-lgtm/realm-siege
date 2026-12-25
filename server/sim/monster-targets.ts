@@ -40,6 +40,8 @@ export function roleOf(e: Entity): Role {
   if (SUPPORT.has(def.id)) return 'support';
   switch (def.behavior) {
     case 'ram': case 'bomber': case 'siege': case 'grabber': case 'lure': case 'rooter': return 'breaker';
+    // At work they only turn on who comes right up to them.
+    case 'crew': return e.plot !== null ? 'breaker' : 'fighter';
     // Until the ladder stands or the tunnel is dug there is a job to do.
     case 'ladder': case 'burrower': return e.trickUsed ? 'fighter' : 'breaker';
     default: return def.siege >= 4 && !isBossKind(def) ? 'breaker' : 'fighter';

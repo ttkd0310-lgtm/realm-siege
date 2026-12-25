@@ -6,7 +6,7 @@ import type { FactionId } from '../shared/actor-types.ts';
 import { nextSteps } from '../shared/advice.ts';
 import { parseCommand } from '../shared/protocol.ts';
 import { Match } from '../server/sim/match.ts';
-import { followAdvice } from './advice-player.ts';
+import { followAdvice, pullTraps } from './advice-player.ts';
 
 function solo(seed: number, faction: FactionId = 'holy'): Match {
   const m = new Match(seed);
@@ -33,6 +33,7 @@ for (const [i, faction] of (['holy', 'ivory', 'fury', 'wild'] as const).entries(
         assert.deepEqual(followAdvice(m, 0), [], `night ${day}`);
         m.command(0, { t: 'skipDay' });
       }
+      if (t % 10 === 0) pullTraps(m, 0);
       m.step();
       m.drainFx();
       if (m.retry()) { tries++; day = 0; }
@@ -40,6 +41,19 @@ for (const [i, faction] of (['holy', 'ivory', 'fury', 'wild'] as const).entries(
     assert.equal(w.phase, 'won', `reached night ${w.night} after ${tries} more tries`);
   });
 }
+
+test('the panel only says what waits and where: it carries no command and names no answer', () => {
+  const m = solo(3), w = m.world;
+  m.cheat(0, 3000, 5);
+  const steps = nextSteps(m.view(0), 0);
+  assert.ok(steps.length > 3);
+  assert.equal(new Set(steps.map(s => s.title)).size, steps.length);
+  for (const s of steps) {
+    assert.ok(s.place && s.why && !('bot' in s), s.id);
+    assert.doesNotMatch(s.title, /^(Dựng|Nâng|Học|Đặt|Mua|Dời|Chọn|Chuẩn bị|Ấp|Tung) /, s.title);
+  }
+  assert.equal(w.buildings.length, 0);
+});
 
 test('commands without details arrive as what they are', () => {
   for (const t of ['start', 'skipDay', 'retry', 'restart']) assert.deepEqual(parseCommand({ t }), { t });

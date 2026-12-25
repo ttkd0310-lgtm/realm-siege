@@ -1,7 +1,6 @@
 // Basic attacks and the targeting rules shared by both sides.
 import type { TechStat } from '../../shared/tech-catalog.ts';
 import { isBossKind } from '../../shared/actor-catalog.ts';
-import { FOREST_SIGHT } from '../../shared/terrain-sides.ts';
 import { applyStatus, dealDamage, heal, isAirborne, round1 } from './damage.ts';
 import { ST, type Entity } from './sim-types.ts';
 import { passiveStrike } from './hero-kit.ts';
@@ -27,7 +26,7 @@ export function reachesWall(e: Entity): boolean {
 export function canTarget(attacker: Entity, target: Entity): boolean {
   if (!target.alive || target.team === attacker.team) return false;
   if (isPerched(target) && !reachesWall(attacker)) return false;
-  if (target.hidden && Math.hypot(attacker.x - target.x, attacker.z - target.z) > FOREST_SIGHT) return false;
+  if (target.hidden || attacker.hidden) return false;
   if (isRanged(attacker) || attacker.flying || attacker.def.behavior === 'leaper' || attacker.def.behavior === 'climber') return true;
   // Flyers that fight in melee swoop down, so ground melee can answer them.
   // Bosses are huge and hover low enough to be struck from the ground.

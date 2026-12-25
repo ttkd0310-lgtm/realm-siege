@@ -11,6 +11,7 @@ import { takeRelic } from './hero-relics.ts';
 import { dashHero, engraveHero, raiseTrait, steerHero, takeElement } from './hero-control.ts';
 import { HANDS_ON_SECONDS, OWN_SKILLS_SECONDS } from '../../shared/hero-growth.ts';
 import { buyPrep } from './strike-forces.ts';
+import { layTrap, pullTrap, setAmbush } from './plots.ts';
 import { scout } from './scouting.ts';
 import { castWrath } from './wrath.ts';
 import { castManual } from './skill-casting.ts';
@@ -31,6 +32,7 @@ export function handleCommand(world: World, p: PlayerState, cmd: Command): strin
     case 'sell': return sellBuilding(world, p, cmd.id);
     case 'prep': return buyPrep(world, p, cmd.id);
     case 'scout': return scout(world, p, cmd.what);
+    case 'plot': return cmd.how === 'trap' ? layTrap(world, p, cmd.side) : cmd.how === 'pull' ? pullTrap(world, p, cmd.side) : setAmbush(world, p, cmd.side, cmd.id);
     case 'wrath': return castWrath(world, p, cmd.side);
     case 'wall': return upgradeWall(world, p, cmd.side);
     case 'assign': return assignSquad(world, p, cmd.id, cmd.side);

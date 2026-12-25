@@ -55,8 +55,9 @@ export function actBoss(world: World, e: Entity, dt: number): boolean {
   if (world.time < st.openUntil || world.time < st.busyUntil) return true;
   if (e.def.id === 'm_giantking' && st.brace <= 0 && world.time >= st.braceUntil) brace(world, e, 'melee', 0.05, 999, 5);
   if (world.frenzy || world.time < st.nextAt) return false;
-  // The blow used longest ago goes first if it fits the moment.
-  for (const [name, move] of [...kit].sort((a, b) => Number(a[0] === st.last) - Number(b[0] === st.last) || world.rng() - 0.5)) {
+  // In any order, but the last blow only comes again when no other fits. Drawn before sorting, so every Node sorts alike.
+  const order = kit.map(blow => ({ blow, at: blow[0] === st.last ? 1 : world.rng() })).sort((a, b) => a.at - b.at);
+  for (const { blow: [name, move] } of order) {
     const rest = move(world, e, st);
     if (rest <= 0) continue;
     st.last = name;
@@ -335,7 +336,7 @@ const nova: Move = (world, e, st) => {
   return 5;
 };
 const freeze: Move = (world, e, st) => {
-  if (sideFacing(e.x, e.z) !== 1 || world.terrain[1].state === 2) return 0;
+  if (sideFacing(e.x, e.z) !== 1 || world.terrain[1].state !== 1) return 0;
   blow(world, e, st, 'freeze', nowhere(e), 1.5, () => {
     world.terrain[1].state = 2;
     world.emit(['e', 1]);

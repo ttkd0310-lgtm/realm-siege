@@ -45,6 +45,37 @@ test('offscreen allies complain in the report, disabling banter keeps the facts'
 const { WRATHS } = await import('../shared/wrath.ts');
 const { ForecastPanel } = await import('../client/src/ui/forecast-panel.ts');
 
+const { PlotBar } = await import('../client/src/ui/plot-bar.ts');
+const { PLOTS } = await import('../shared/plots.ts');
+
+test('the plots of the horde draw by day and by night, known and unknown', () => {
+  const match = new Match();
+  match.addPlayer('a', 'holy');
+  match.start();
+  match.cheat(0, 5000, 4);
+  assert.equal(match.command(0, { t: 'build', kind: 'squad', unit: 'holy_militia', x: 12, z: 0, rot: 0 }), null);
+  const view = JSON.parse(JSON.stringify(match.view(0)));
+  const ctx = { state: { view, me: view.players[0], myId: 0, place: { type: 'none' }, setPlace() {} }, send() {}, toast() {}, tooltip() {} } as never;
+  const forecast = new ForecastPanel(ctx), bar = new PlotBar(ctx);
+  for (const { id, side } of PLOTS) for (const known of [true, false]) {
+    const plot = { id: known ? id : null, side, stage: 'trace', progress: 0, trap: false, ambush: -1, hero: 0, there: 0, left: 0 };
+    view.phase = 'day';
+    view.plots = [plot];
+    forecast.update();
+    forecast.show(`plot:${side}`);
+    assert.match(forecast.root.innerHTML, /data-act="plot-hero"/);
+    assert.equal(/data-act="trap"/.test(forecast.root.innerHTML), known);
+    assert.equal(/data-act="ambush"/.test(forecast.root.innerHTML), known);
+    assert.equal(/data-arg="plot"/.test(forecast.root.innerHTML), !known);
+    view.phase = 'night';
+    for (const stage of ['trace', 'work', 'foiled', 'done', 'broken']) {
+      Object.assign(plot, { id, stage, trap: stage === 'work', there: 3, left: 5, progress: 0.5 });
+      bar.update();
+      assert.equal(/data-act="pull"/.test(bar.root.innerHTML), stage === 'work', stage);
+    }
+  }
+});
+
 for (const faction of Object.keys(FACTIONS) as FactionId[]) {
   test(`every panel draws for every selected building of ${faction}`, () => {
     const match = new Match();

@@ -2,6 +2,7 @@
 import { SIDE_NAMES } from '../../shared/game-constants.ts';
 import type { ForecastView } from '../../shared/protocol.ts';
 import { OPEN_NIGHTS, scoutCost, type ScoutWhat } from '../../shared/scouting.ts';
+import { plotDef } from '../../shared/plots.ts';
 import { strikeDef, type StrikeId } from '../../shared/strikes.ts';
 import type { PlayerState } from './sim-types.ts';
 import { followAttacks } from './squad-posts.ts';
@@ -19,8 +20,8 @@ export function hideNight(world: World, again: boolean): void {
 
 export function scout(world: World, p: PlayerState, what: ScoutWhat): string | null {
   if (world.phase !== 'day') return 'Trinh sát chỉ chịu ra khỏi thành lúc còn sáng.';
-  const { intel } = world, hidden = world.strikes.find(s => !intel.strikes.has(s.id));
-  if (what === 'horde' ? intel.horde : !hidden) return 'Đã dò ra hết rồi.';
+  const { intel } = world;
+  if (what === 'horde' ? intel.horde : what === 'strike' ? world.strikes.every(s => intel.strikes.has(s.id)) : !world.plots.some(o => o.stage === 'trace' && !o.seen)) return 'Đã dò ra hết rồi.';
   const cost = scoutCost(what, world.night, world.players.length);
   if (p.gold < cost) return `Không đủ vàng, cần ${cost}.`;
   p.gold -= cost;
@@ -36,6 +37,12 @@ export function explore(world: World): void {
 
 function reveal(world: World, what: ScoutWhat, who: 'Trinh sát' | 'Tướng'): void {
   const { intel } = world;
+  if (what === 'plot') {
+    const plot = world.plots.find(o => o.stage === 'trace' && !o.seen)!, def = plotDef(plot.id);
+    plot.seen = true;
+    world.emit(['a', `Trinh sát bò về, tóc còn dính lá: chúng định làm ${def.name} ở mặt ${SIDE_NAMES[plot.side]}!`]);
+    return;
+  }
   if (what === 'strike') {
     const hidden = world.strikes.find(s => !intel.strikes.has(s.id));
     if (!hidden) return;

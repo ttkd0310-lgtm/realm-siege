@@ -114,19 +114,27 @@
 .brief-head > .pic { flex: none; width: 54px; height: 54px; }
 .brief .moves li { padding-left: 0; }
 .brief .moves li::before { content: none; }
-#terrain-bar { padding: 7px 9px 9px; font-size: 12.5px; }
-#terrain-bar h4 { margin: 0 0 3px; font-size: 13px; color: var(--gold); }
-.land { position: relative; display: flex; align-items: center; gap: 5px; margin-top: 4px; padding: 3px 5px 5px 3px; overflow: hidden; border: 2px solid var(--ink); border-radius: 9px; background: #6b2f2c; line-height: 1.12; cursor: pointer; box-shadow: 0 2px 0 var(--ink); }
-.land:not(.ours):hover { background: #8d3f36; }
-.land[aria-disabled] { opacity: .6; }
-.land.ours { background: #25533a; cursor: default; box-shadow: none; }
-.land b { display: block; font-size: 13.5px; }
-.land > .ico { flex: none; width: 30px; height: 30px; }
-.land > span { flex: 1; min-width: 0; }
-.land small { display: block; font-size: 11px; }
-.land i { flex: none; width: 16px; font-size: 18px; font-style: normal; font-weight: 900; text-align: center; color: var(--gold); }
-.land.ours i { color: var(--good); }
-.land em { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--gold); transition: width .15s linear; }
+#plot-bar { padding: 7px 9px 9px; font-size: 12.5px; }
+#plot-bar h4 { margin: 0 0 3px; font-size: 13px; color: var(--gold); }
+.plot { margin-top: 4px; padding: 3px 5px 4px; border: 2px solid var(--ink); border-radius: 9px; background: #6b2f2c; line-height: 1.12; }
+.plot.ours { background: #25533a; }
+.plot.lost { background: #3b1a2c; border-color: var(--bad); }
+.plot-line { display: flex; align-items: center; gap: 5px; }
+.plot-line > .ico { flex: none; width: 26px; height: 26px; }
+.plot-line > span { flex: 1; min-width: 0; }
+.plot b { display: block; font-size: 13.5px; }
+.plot small { display: block; font-size: 12px; }
+.plot i { flex: none; font-style: normal; font-weight: 900; font-size: 13.5px; color: var(--gold); }
+.plot.ours i { color: var(--good); }
+.plot-bar { height: 6px; margin-top: 4px; border-radius: 3px; background: #150e1c; overflow: hidden; }
+.plot-bar em { display: block; height: 100%; background: var(--gold); transition: width .15s linear; }
+.plot-acts { display: flex; gap: 5px; }
+.plot-acts:empty { display: none; }
+.plot-acts button { flex: 1; margin-top: 4px; padding: 3px 4px; font-size: 12px; white-space: nowrap; }
+.plot-acts .now { background: var(--gold); color: var(--ink); }
+.lurk { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 4px; }
+.lurk button { padding: 4px 8px; font-size: 13px; }
+.lurk button.on { background: #2f8a4c; }
 .boss .pic { width: 56px; height: 52px; }
 .boss small { color: #ffc2b5; font-weight: 700; }
 .boss b { display: block; font-size: 14.5px; line-height: 1.1; }

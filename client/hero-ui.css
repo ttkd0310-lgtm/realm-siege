@@ -126,6 +126,9 @@
 /* Lessons for a new player, above the skills. */
 #coach { padding: 9px 11px 10px; border-color: var(--good); font-size: 13px; line-height: 1.35; }
 #coach[hidden], #coach-ring[hidden] { display: none; }
+/* The area a line of advice leads to; the choice in it stays with the player. */
+.look-here { animation: look-here .65s ease-in-out 4; }
+@keyframes look-here { 50% { outline: 4px solid var(--gold); outline-offset: 3px; box-shadow: 0 0 22px 6px rgba(255, 207, 74, .75); } }
 #coach small { color: var(--good); font-weight: 700; }
 #coach h4 { margin: 0 0 3px; font-size: 16px; }
 #coach p { margin: 0 0 5px; }

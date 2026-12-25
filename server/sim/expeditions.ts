@@ -23,7 +23,7 @@ export function tickVisits(w: World): void {
   if (w.phase !== 'day') return;
   for (const p of w.players) {
     const v = p.visit, hero = p.hero;
-    if (v.site) continue;
+    if (v.site || v.plot !== null) continue;
     const before = v.destination;
     v.destination = null;
     v.progress = 0;
@@ -32,7 +32,7 @@ export function tickVisits(w: World): void {
       continue;
     }
     const target = hero.hasOrder ? siteAt(hero.orderX, hero.orderZ) : siteAt(hero.x, hero.z);
-    if (target && !unavailable(target, v, w.strikes.length - w.preps.size)) v.destination = target;
+    if (target && !unavailable(target, v, w.strikes.length - w.preps.size + w.plots.filter(o => o.stage === 'trace' && !o.trap).length)) v.destination = target;
     if (!v.destination || hero.hasOrder) {
       p.visitTicks = 0;
       continue;

@@ -1,9 +1,9 @@
-// The land before each wall. It favours the horde until a hero turns it against them.
+// The land before each wall: where it lies, and what comes of it once a trap has turned it on the horde.
 // The rules and the drawing read the same numbers from here.
 import { CASTLE_HALF, type Side } from './game-constants.ts';
-import { outwardOf, sideFacing, sidePoint, tangentOf } from './castle-layout.ts';
+import { outwardOf, sideFacing, tangentOf } from './castle-layout.ts';
 
-/** Two woods beside the northern road; their crowns meet over it, so the road between them hides as well. */
+/** Two woods beside the northern road; their crowns meet over it. */
 export const FOREST = { near: 12, far: 28, inner: 7, half: 24 } as const;
 export const STREAM = { out: 28, half: 3.5, length: 34, bridge: 4.5 } as const;
 export const HILL = { t: 19, out: 27, radius: 12, top: 6, height: 5 } as const;
@@ -15,56 +15,32 @@ export interface TerrainDef {
   kind: TerrainKind;
   name: string;
   icon: string;
-  /** What the horde gains, what the hero does about it, and what comes of that. */
-  harm: string;
-  act: string;
-  gain: string;
-  /** Said when it is done. */
-  done: string;
-  /** Where the hero has to stand. */
-  mark: readonly [x: number, z: number];
+  /** What it does for the castle once a trap has been sprung there. */
+  turned: string;
 }
 
+/** The land itself takes no side. What a gang of the horde makes of it, and what a trap does, is in plots.ts. */
 export const TERRAIN: ReadonlyArray<TerrainDef> = [
-  { side: 0, kind: 'forest', name: 'Rừng rậm', icon: 'terrain-forest', harm: 'Quái nấp trong rừng: cung, phép và tháp không ngắm được tới khi nó ra tay.',
-    act: 'Đốt rừng', gain: 'Rừng cháy 30 giây, con nào đi qua cũng bỏng nặng. Cả đêm quái hết chỗ nấp.', done: 'Rừng cháy trụi, quái hết chỗ nấp', mark: sidePoint(0, 0, 14) },
-  { side: 1, kind: 'stream', name: 'Suối và cầu', icon: 'terrain-stream', harm: 'Quái chạy qua cầu rất nhanh.',
-    act: 'Phá cầu', gain: 'Quái trên cầu rơi xuống. Cả bầy phải lội, chậm một nửa và ướt: trúng phép đau hơn 30%.', done: 'Cầu đã sập, quái phải lội suối', mark: sidePoint(1, 0, 21) },
-  { side: 2, kind: 'hill', name: 'Đồi cao', icon: 'terrain-hill', harm: 'Cung thủ và máy bắn đá của quái leo lên đồi, bắn xa hơn 35%.',
-    act: 'Chiếm đồi', gain: 'Quân bắn xa ở mặt này bắn xa hơn và đau hơn 25%, tới khi quái chiếm lại.', done: 'Cờ của ta đã cắm trên đồi', mark: sidePoint(2, HILL.t, HILL.out) },
-  { side: 3, kind: 'gorge', name: 'Hẻm đá', icon: 'terrain-gorge', harm: 'Vách đá che cho quái: tên và tháp gây ít hơn một nửa sát thương.',
-    act: 'Lăn đá', gain: 'Đá đè cả đám trong hẻm. Vách sập hết chỗ che, lối đi ngổn ngang nên quái chậm một nửa.', done: 'Đá đã lăn xuống hẻm', mark: sidePoint(3, 0, 14) },
+  { side: 0, kind: 'forest', name: 'Rừng rậm', icon: 'terrain-forest', turned: 'Rừng đang cháy, con nào đi qua cũng bỏng nặng.' },
+  { side: 1, kind: 'stream', name: 'Suối và cầu', icon: 'terrain-stream', turned: 'Cầu đã sập: quái lội suối, chậm một nửa và ướt, trúng phép đau hơn 30%.' },
+  { side: 2, kind: 'hill', name: 'Đồi cao', icon: 'terrain-hill', turned: 'Đồi là của ta: quân mặt Nam bắn xa và đau hơn 25%.' },
+  { side: 3, kind: 'gorge', name: 'Hẻm đá', icon: 'terrain-gorge', turned: 'Lối đi ngổn ngang đá: quái chậm một nửa trong hẻm.' },
 ];
 
-export const MARK_RADIUS = 4;
-export const MARK_SECONDS = 2;
-/** The hill changes hands when the horde alone stands on its top for this long. */
-export const HILL_LOST_SECONDS = 3;
-
-/** How close an attacker has to be to make out a monster among the trees. */
-export const FOREST_SIGHT = 7;
-export const BRIDGE_PACE = 1.5, WADE_PACE = 0.5;
+export const WADE_PACE = 0.5, RUBBLE_PACE = 0.5, DRUM_PACE = 1.4;
 export const WET_SECONDS = 4, WET_BONUS = 0.3;
-export const HILL_HORDE = 1.35, HILL_OURS = 1.25, HILL_POWER = 0.25;
-/** The rubble in the gorge, and how long the woods burn. */
-export const RUBBLE_PACE = 0.5, BURN_SECONDS = 30;
-export const GORGE_COVER = 0.5;
+export const HILL_OURS = 1.25, HILL_POWER = 0.25;
+/** How long the woods burn. */
+export const BURN_SECONDS = 30;
 
-/** Shares of its health a monster loses when the land is turned on it (to the fire, in five seconds of it); a boss loses far less but is thrown off its feet. */
-export const FIRE_SHARE = 0.5, FALL_SHARE = 0.4, ROCK_SHARE = 0.7, BOSS_LAND_SHARE = 0.04;
+/** Shares of its health a monster loses when the land comes down on it (to the fire, in five seconds of it); a boss loses far less but is thrown off its feet. */
+export const FIRE_SHARE = 0.5, FALL_SHARE = 0.4, BLAST_SHARE = 0.5, ROCK_SHARE = 0.7, BOSS_LAND_SHARE = 0.04;
 
 export interface TerrainView {
-  /** 0 as the night found it, 1 turned by a hero, 2 the stream frozen over by the lich. */
+  /** 0 untouched, 1 turned on the horde, 2 the ruined stream frozen over by the lich. */
   state: 0 | 1 | 2;
-  /** The hill only: 0 nobody, 1 ours, 2 the horde. */
-  holder: 0 | 1 | 2;
-  /** 0 to 1 while a hero stands on the mark. */
-  progress: number;
 }
-export const freshTerrain = (): TerrainView[] => TERRAIN.map(() => ({ state: 0, holder: 0, progress: 0 }));
-
-/** Whether there is still something for a hero to do there. */
-export const canTurn = (t: TerrainDef, v: TerrainView): boolean => (t.kind === 'hill' ? v.holder !== 1 : v.state !== 1);
+export const freshTerrain = (): TerrainView[] => TERRAIN.map(() => ({ state: 0 }));
 
 export const inForest = (out: number, t: number): boolean => out >= FOREST.near && out <= FOREST.far && Math.abs(t) <= FOREST.half;
 export const inWater = (out: number, t: number): boolean => Math.abs(out - STREAM.out) <= STREAM.half && Math.abs(t) <= STREAM.length;

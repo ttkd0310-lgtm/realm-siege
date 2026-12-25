@@ -6,6 +6,7 @@ import { sidePoint } from '../shared/castle-layout.ts';
 import type { Side } from '../shared/game-constants.ts';
 import { movesOf, stagger } from '../server/sim/boss-moves.ts';
 import { dealDamage, isAirborne } from '../server/sim/damage.ts';
+import { turnLand } from '../server/sim/terrain.ts';
 import { Match } from '../server/sim/match.ts';
 import type { Entity } from '../server/sim/sim-types.ts';
 
@@ -114,8 +115,9 @@ test('the brood queen comes up in the yard and her eggs hatch unless they are br
 
 test('the lich freezes the stream, and the wyrm sets the wood alight', () => {
   const lich = duel('m_lichking', 1, 14);
-  // Which blow comes next is drawn by lot, so give it time: over many matches it took up to 84 seconds.
-  for (let i = 0; i < 24 && lich.m.world.terrain[1].state !== 2; i++) lich.run(10, () => { lich.boss.hp = lich.boss.maxHp; });
+  // Only a stream whose bridge a trap has brought down is worth freezing.
+  turnLand(lich.m.world, 1, () => {});
+  for (let s = 0; s < 240 && lich.m.world.terrain[1].state !== 2; s++) lich.run(1, () => { lich.boss.hp = lich.boss.maxHp; });
   assert.equal(lich.m.world.terrain[1].state, 2);
   const wyrm = duel('m_hellwyrm', 0, 20);
   wyrm.run(1);
