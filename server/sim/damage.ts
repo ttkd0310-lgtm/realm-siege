@@ -243,7 +243,15 @@ export function damageBuilding(world: World, b: Building, amount: number, spread
   world.emit(['s', 'wallCrater', b.x, b.z, 4]);
 }
 
-export function damageKeep(world: World, amount: number, by: string): void {
+/** However many strike it, the keep loses at most this share of itself in a second, so there is always time to run back to it. */
+export const KEEP_LOSS_PER_SECOND = 0.03;
+
+export function damageKeep(world: World, blow: number, by: string): void {
+  const most = world.keepMax * KEEP_LOSS_PER_SECOND;
+  world.keepRoom = Math.min(most, world.keepRoom + (world.time - world.keepRoomAt) * most);
+  world.keepRoomAt = world.time;
+  const amount = Math.min(blow, world.keepRoom);
+  world.keepRoom -= amount;
   world.keepWounds.set(by, (world.keepWounds.get(by) ?? 0) + amount);
   world.keepHp = Math.max(0, world.keepHp - amount);
   world.keepHitAt = world.time;

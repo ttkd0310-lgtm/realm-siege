@@ -60,6 +60,9 @@ export class World {
   readonly fx: FxEvent[] = [];
   readonly rng: () => number;
   keepHp = KEEP_MAX_HP;
+  /** What the keep can still lose at this moment, and when that was reckoned; see damageKeep. */
+  keepRoom = 0;
+  keepRoomAt = 0;
   keepMax = KEEP_MAX_HP;
   phase: Phase = 'lobby';
   night = 0;

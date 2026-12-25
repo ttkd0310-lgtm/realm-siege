@@ -168,7 +168,7 @@ export class WaveDirector {
       e.dmg *= world.monsterDmg;
       marks(world, e, f.id);
     }
-    world.emit(['a', `${strikeDef(f.id).name} đang tới từ mặt ${SIDE_NAMES[f.side]}!`]);
+    world.emit(['a', `${strikeDef(f.id).name} đang tới từ mặt ${SIDE_NAMES[f.side]}! Chống bằng: ${strikeDef(f.id).answer}.`]);
   }
 
   private pickSide(world: World): Side {

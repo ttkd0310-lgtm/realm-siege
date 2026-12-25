@@ -194,3 +194,9 @@ Còn tạm:
 - Model là low-poly dựng bằng mã, không phải model điêu khắc có texture.
 - Chưa có bản đồ thu nhỏ và chưa lưu trận.
 - Chưa thử với bốn người thật trên bốn máy, và chưa đo tốc độ trên máy yếu.
+
+## Độ khó trong bản 32
+
+- **Tập sự** trước đây quá nhẹ tới đêm 6 rồi khó dồn vào đêm 8 đến 10. Giờ ba đêm đầu như cũ, đêm 4 đến 7 khó hơn, đêm 8 đến 10 bớt gắt. Ở các mức khác, độ mạnh của quái không đổi.
+- **Chính điện mất tối đa 3% máu mỗi giây**, dù bao nhiêu con cùng đánh, nên khi đầy máu có ít nhất khoảng nửa phút để đưa tướng và quân về cứu. Áp dụng cho mọi mức khó.
+- Khi một mũi đánh kéo tới, dòng báo nói luôn cách chống. Khi thua, bảng kết thúc nói cách chống con đã phá Chính điện nhiều nhất.

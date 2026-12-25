@@ -132,8 +132,8 @@ export const DIFFICULTIES: ReadonlyArray<{ name: string; desc: string }> = [
 /** How often a lost night may be fought again, so that one bad night does not end an evening. */
 export const retriesFor = (level: number): number => (level === 0 ? 3 : level === 1 ? 1 : 0);
 const LEVEL_HP = [1, 1.25, 1.55, 1.8, 2.1, 2.6], LEVEL_DMG = [1, 1.1, 1.3, 1.45, 1.6, 1.8];
-/** The first difficulty starts gently, so that a newcomer who misses half of what the game offers still sees the later nights. */
-const GENTLE = [0.5, 0.5, 0.52, 0.56, 0.62, 0.68, 0.74, 0.8, 0.86, 0.92];
+/** The first difficulty is gentle all the way, most of all on the first three nights. It must not catch up with the others late: that made seven empty nights and then a cliff. */
+const GENTLE = [0.5, 0.5, 0.52, 0.74, 0.82, 0.82, 0.8, 0.74, 0.74, 0.74];
 const gentle = (level: number, night: number): number => (level === 0 ? GENTLE[Math.max(0, Math.min(GENTLE.length, night) - 1)] : 1);
 /** On the upper levels the horde outgrows the defenders bit by bit: extra health on the last night, less on those before. */
 const LATE_HP = [0, 0, 0, 0.35, 0.45, 0.6];

@@ -95,7 +95,7 @@ export class HudTop {
     const known = view.attackSides.length > 0, sides = known ? view.attackSides.map(s => SIDE_NAMES[s]).join(', ') : 'Chưa rõ';
     setHtml(this.top, `
       <div id="phase" class="${night ? 'night' : ''}">${icon(night ? 'moon' : 'sun')}<div><strong>Đêm ${view.night}<small>/${TOTAL_NIGHTS}</small></strong><span>${clock}</span></div></div>
-      <div id="keep" class="${keepPct < 35 ? 'danger' : ''}" title="Máu Chính điện">${icon('keep')}<div class="bar"><div class="fill" style="width:${keepPct}%"></div><span>${view.keepHp}/${view.keepMax}</span></div></div>
+      <div id="keep" class="${keepPct < 35 ? 'danger' : ''}" title="Máu Chính điện. Mất tối đa 3% mỗi giây, dù bao nhiêu con cùng đánh: còn kịp chạy về cứu.">${icon('keep')}<div class="bar"><div class="fill" style="width:${keepPct}%"></div><span>${view.keepHp}/${view.keepMax}</span></div></div>
       <div class="purse"><span title="Vàng">${icon('gold')}<b>${me?.gold ?? 0}</b></span><span title="Điểm công nghệ">${icon('tech')}<b>${me?.techPoints ?? 0}</b></span></div>
       <div id="sides" class="${known ? '' : 'unknown'}" title="${known ? `Quái ${night ? 'đang đánh' : 'sẽ đánh'} mặt ${sides}` : 'Cử trinh sát ở bảng Đêm tới để biết quái đánh mặt nào'}"><svg viewBox="0 0 48 48">${plan}<circle cx="24" cy="24" r="5"/></svg><span>${night ? 'Đang đánh' : 'Sẽ đánh'}<b>${sides}</b></span></div>
       ${readyButton}`);
@@ -111,7 +111,7 @@ export class HudTop {
         me.rewards > 0 ? `${me.rewards} phần thưởng` : '', me.heroPoints > 0 ? `${me.heroPoints} điểm chiêu của tướng` : '',
         me.techPoints > 1 ? `${me.techPoints} điểm công nghệ` : '', me.gold >= 150 ? `${me.gold} vàng` : '',
       ].filter(Boolean);
-      const fall = view.breakers.length === 0 ? '' : `<p>Phá Chính điện: ${view.breakers.map(([id, n]) => `<b>${esc(findActor(id)?.name ?? id)}</b> ${n}%`).join(', ')}.</p>`;
+      const fall = view.breakers.length === 0 ? '' : `<p>Phá Chính điện: ${view.breakers.map(([id, n]) => `<b>${esc(findActor(id)?.name ?? id)}</b> ${n}%`).join(', ')}.</p>${(tip => tip ? `<p><b>Đối phó ${esc(findActor(view.breakers[0][0])!.name)}:</b> ${esc(tip)}.</p>` : '')(findActor(view.breakers[0][0])?.counters)}`;
       const titles = awards(view.players, won);
       this.banner.classList.remove('show');
       setHtml(this.end, `<div class="ending ${won ? 'won' : 'lost'}"><div class="title">${icon(won ? 'hero' : 'skull', 'crest')}<h1>${won ? 'Giữ được thành!' : 'Thành thất thủ'}</h1></div>
