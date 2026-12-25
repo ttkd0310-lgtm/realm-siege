@@ -2,8 +2,9 @@
 import { findActor } from '../../shared/actor-catalog.ts';
 import { isInsideCastle, outwardOf, sideFacing, sidePoint, structureAt, tangentOf } from '../../shared/castle-layout.ts';
 import { HORDES } from '../../shared/wave-table.ts';
-import { applyStatus, damageStructure, round1 } from './damage.ts';
+import { applyStatus, damageBuilding, damageStructure, heal, isAirborne, round1 } from './damage.ts';
 import { addClimb, burrow, spawnAround } from './monster-tricks.ts';
+import { nearestHouse } from './strike-forces.ts';
 import type { Entity } from './sim-types.ts';
 import type { World } from './world.ts';
 
@@ -12,6 +13,10 @@ const PHYLACTERIES = 3;
 /** The lich is mortal again after this long even if nobody reaches the jars. */
 const PHYLACTERY_SECONDS = 40;
 const KNEEL_SECONDS = 14;
+/** The abyss king feeds on this many of the horde around him; the grove heals its king per toadstool. */
+const COURT = 3, COURT_REACH = 14, COURT_GUARD = 0.7, GROVE_HEAL = 0.0015, GROVE_MOST = 6;
+/** The wyrm on the wing breathes on one house after another, with a warning first. */
+const BREATH_EVERY = 8, BREATH_WARNING = 2.5, BREATH_SHARE = 0.6;
 
 export function tickBoss(world: World, e: Entity): void {
   if (e.phase < 2 && e.hp <= e.maxHp * PHASE_AT[e.phase]) {
@@ -24,6 +29,16 @@ export function tickBoss(world: World, e: Entity): void {
     applyStatus(e, 'invuln', 0.6, 1, e);
   }
   if (e.def.id === 'm_giantking' && e.phase === 2 && !e.trickUsed) kneel(world, e);
+  if (e.def.id === 'm_abyssking' && e.phase === 1) {
+    let court = 0;
+    world.hash.forEachNear(e.x, e.z, COURT_REACH, o => { if (o !== e && o.team === e.team) court++; });
+    if (court >= COURT) applyStatus(e, 'guard', 0.6, COURT_GUARD, e);
+  }
+  if (e.def.id === 'm_sporeking' && e.phase >= 1) {
+    const grove = world.entities.reduce((n, o) => n + Number(o.alive && o.def.id === 'm_spore'), 0);
+    heal(e, e.maxHp * GROVE_HEAL * Math.min(GROVE_MOST, grove));
+  }
+  if (e.def.id === 'm_hellwyrm' && e.phase === 2 && isAirborne(e) && world.time >= e.trickAt) breathe(world, e);
 }
 
 function enterPhase(world: World, e: Entity, phase: number): string {
@@ -88,8 +103,43 @@ function enterPhase(world: World, e: Entity, phase: number): string {
       }
       return 'sắp quỵ xuống. Đừng để bầy quái trèo qua lưng nó!';
     }
+    case 'm_abyssking':
+      if (second) {
+        spawnAround(world, e, 'm_imp', 10, 7);
+        return 'hút sức từ bầy quái quanh mình. Dọn bầy trước rồi hãy đánh nó!';
+      }
+      e.speed *= 1.35;
+      e.traits = ['leeching'];
+      return 'vứt bỏ lá chắn, đánh trúng ai thì hồi máu!';
+    case 'm_sporeking':
+      spawnAround(world, e, 'm_spore', second ? 4 : 5, 9);
+      if (!second) e.dmg *= 1.3;
+      return second ? 'trồng nấm. Còn nấm thì nó còn hồi máu!' : 'trồng thêm một vòng nấm!';
+    case 'm_hellwyrm':
+      if (second) {
+        applyStatus(e, 'haste', 999, 0.35, e);
+        e.siege *= 1.4;
+        return 'nổi giận, lao vào tường!';
+      }
+      e.flying = true;
+      e.speed *= 1.3;
+      e.trickAt = world.time + BREATH_EVERY;
+      return 'tung cánh, sắp đốt từng nhà. Kéo nó xuống đất!';
     default: return '';
   }
+}
+
+/** Marks the nearest house, then burns it unless the wyrm is brought down in time. */
+function breathe(world: World, e: Entity): void {
+  e.trickAt = world.time + BREATH_EVERY;
+  const house = nearestHouse(world, e);
+  if (!house) return;
+  world.emit(['g', round1(house.x), round1(house.z), 4, BREATH_WARNING]);
+  world.later(BREATH_WARNING, () => {
+    if (!e.alive || !isAirborne(e)) return;
+    world.emit(['s', 'fireExplosion', round1(house.x), round1(house.z), 5]);
+    damageBuilding(world, house, house.maxHp * BREATH_SHARE);
+  });
 }
 
 /** Down on its knees at the wall, the giant king is a ramp for the horde. */

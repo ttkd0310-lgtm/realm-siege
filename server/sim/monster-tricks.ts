@@ -5,6 +5,7 @@ import { findActor } from '../../shared/actor-catalog.ts';
 import { ELITE_HP, type EliteTrait } from '../../shared/wave-table.ts';
 import { applyStatus, damageStructure, dealDamage, round1 } from './damage.ts';
 import { ST, type Climb, type Entity } from './sim-types.ts';
+import { feedDrakes, spillGold } from './strike-beasts.ts';
 import { drumsAwait, scald } from './strike-forces.ts';
 import type { World } from './world.ts';
 
@@ -164,6 +165,8 @@ export function cheatsDeath(world: World, e: Entity): boolean {
 }
 
 export function onMonsterDeath(world: World, e: Entity): void {
+  feedDrakes(world, e);
+  if (e.def.behavior === 'lure') spillGold(world);
   const d = e.def.onDeath;
   if (d?.spawn) spawnAround(world, e, d.spawn, d.count ?? 1);
   if (d?.acid) spillAcid(world, e, d.acid);

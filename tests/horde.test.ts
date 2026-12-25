@@ -41,7 +41,7 @@ test('every pairing of armies names real monsters and shows at most two new kind
       assert.ok(fresh.length <= (night === 3 ? 3 : 2), `${a}+${b} night ${night}: ${fresh.length} new`);
       fresh.forEach(([id]) => seen.add(id));
     }
-    assert.equal(waveFor(10, a, b).bosses.length, HORDES[a].bosses.length + HORDES[b].bosses.length);
+    assert.deepEqual(waveFor(10, a, b).bosses, [HORDES[a].bosses.at(-1), HORDES[b].bosses.at(-1)]);
   }
 });
 

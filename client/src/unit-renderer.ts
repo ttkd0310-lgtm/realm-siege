@@ -30,6 +30,8 @@ interface TroopModel {
 }
 const SNAPSHOT_MS = TICK_SECONDS * SNAPSHOT_EVERY_TICKS * 1000;
 const FLY_HEIGHT = 7;
+/** Metres per second at which a winged monster takes off and settles. */
+const LIFT = 12;
 /** Height of a fighter's model at scale 1, for judging its size on screen. */
 const TROOP_HEIGHT = 1.9;
 /** Bodies are drawn larger than their collision size so they read from the siege camera. */
@@ -155,7 +157,9 @@ export class UnitRenderer {
       const moving = Math.abs(e.x - t.prevX) + Math.abs(e.z - t.prevZ) > 0.02;
       const airborne = (e.flags & FLAG_AIRBORNE) !== 0;
       const attacking = (e.flags & FLAG_ATTACKING) !== 0;
-      const phase = this.time * (airborne ? 3 : 11) + e.id;
+      const giant = def.cls === 'monster' && def.hp >= 10000;
+      // A boss takes long strides, and a moth at rest only fans its wings.
+      const phase = this.time * (airborne ? 3 : giant ? 4.5 : def.flying && !moving ? 2 : 11) + e.id;
       let y = airborne ? FLY_HEIGHT + Math.sin(phase) * 0.5 : (e.flags & FLAG_ON_WALL) ? WALL_HEIGHT : 0;
       if (!airborne && moving) y += Math.abs(Math.sin(phase)) * 0.14 * def.scale;
 
@@ -164,7 +168,8 @@ export class UnitRenderer {
       // Moves the fighter as well, so it has to come before anything that uses its place.
       const foot = footing(t, def.behavior === 'climber' && !airborne, y, t.prevFacing + face * Math.min(1, alpha), dt, standing), { facing, pitch } = foot;
       const floor = surfaceY(t.x, t.z);
-      t.y = y = foot.y + floor - (!airborne && floor === WATER ? 0.13 : 0);
+      const rest = foot.y + floor - (!airborne && floor === WATER ? 0.13 : 0);
+      t.y = y = kind && def.cls === 'monster' && (def.flying || giant) ? t.y + Math.max(-LIFT * dt, Math.min(LIFT * dt, rest - t.y)) : rest;
       const scale = def.scale * VISUAL_SCALE * rankScale(def.cls, packRank(e.level, e.rank));
       const cast = castPose(e.id), blow = cast ? null : strikePose(e.id);
       if (cast) t.y = y += cast.lift * scale;

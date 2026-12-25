@@ -5,11 +5,13 @@ import type { BufferGeometry } from 'three';
 import type { ActorDef, ActorShape } from '../../../shared/actor-types.ts';
 import { shade } from '../creatures/creature-kit.ts';
 import { dressSpecialist, makeRankGear } from './rank-details.ts';
-import { Figure } from './figure.ts';
+import { Figure, STILL } from './figure.ts';
 import { holyCommander } from './holy-commander.ts';
 import { finishHero } from './hero-details.ts';
 import { bomber, demon, firebat, gargoyle, ghoul, wraith, zombie } from './horde-models.ts';
 import { horse, wolf } from './mounts.ts';
+import { crab, drake, mimic, moth, spore } from './reserve/beasts.ts';
+import { reaper } from './reserve/champions.ts';
 import { bone, egg } from './sculpt.ts';
 import { flytrap, totem, warEngine } from './summon-models.ts';
 import { banshee, batteringRam, bloater, burrower, headless, ladderBearer, leaper, pallbearer, phylactery, siegeLadder, spider, spitter, stoneThrower, twin } from './war-models.ts';
@@ -151,6 +153,34 @@ const SHAPES: Partial<Record<ActorShape, Maker>> = {
 const SOLDIER: Maker = c => trooper({ body: 'mail', cloth: c, trim: c, head: 'kettle', shoulders: 'small', right: 'sword', left: 'kite' });
 
 for (const id of Object.keys(MODELS)) if (id.startsWith('m_')) MODELS[id] = grim(MODELS[id]);
+
+/** Seen from above, the caps hide the arms: the whole head of a toadstool nods with the blow. */
+function nodding(tier: 1 | 3 | 5): Maker {
+  return () => {
+    const fig = spore(tier), neck = 0.95 + 0.095 * tier;
+    for (const p of fig.parts) {
+      p.geo.computeBoundingBox();
+      if (p.rig === STILL && p.geo.boundingBox!.min.y > neck - 0.3) p.rig = [neck, 0, 0.05, 0.42];
+    }
+    return fig;
+  };
+}
+/** The backs of a moth's wings are nearly black, which is lost at night; the camera sees mostly those. */
+function paleWings(tier: 1 | 4, back: number): Maker {
+  return () => {
+    const fig = moth(tier);
+    for (const p of fig.parts) if (p.rig[3] > 5 && !p.glow && p.color.getHex() === 0x251c37) p.color.setHex(back);
+    return fig;
+  };
+}
+
+/** Beasts of the special strikes and the bosses of the last night keep their full colours, so they stand out from the horde. */
+Object.assign(MODELS, {
+  m_sporeling: nodding(1), m_spore: nodding(3), m_sporeking: nodding(5),
+  m_crab: () => crab(3), m_mothling: paleWings(1, 0xc79ad8), m_moth: paleWings(4, 0x9d8cff), m_mimic: () => mimic(3),
+  m_drake: () => drake(1), m_drake2: () => drake(2), m_drake3: () => drake(3), m_drake4: () => drake(4), m_hellwyrm: () => drake(5),
+  m_abyssking: reaper,
+} satisfies Record<string, Maker>);
 
 export const TROOP_IDS = Object.keys(MODELS);
 

@@ -14,6 +14,7 @@ import { isBossKind } from '../../shared/actor-catalog.ts';
 import { tickBoss } from './boss-phases.ts';
 import { tickAuras, wallTrick } from './monster-tricks.ts';
 import { actDenizen } from './wilds.ts';
+import { actBeast, thinkBeast } from './strike-beasts.ts';
 import { actThief, caughtOnStakes, flyIn, nearestHouse } from './strike-forces.ts';
 import { ST, type Entity } from './sim-types.ts';
 import type { World } from './world.ts';
@@ -29,6 +30,7 @@ const SHOOTER_CLOSE = 10;
 export function thinkMonster(world: World, e: Entity): void {
   if (e.def.behavior === 'prop' || e.lair) return;
   tickAuras(world, e);
+  thinkBeast(world, e);
   if (isBossKind(e.def)) tickBoss(world, e);
   e.target = pickUnitTarget(world, e);
   e.targetBuilding = !e.target && !world.frenzy && !isBossKind(e.def) && isInsideCastle(e.x, e.z) && !isAirborne(e) ? pickBuilding(world, e) : null;
@@ -71,6 +73,7 @@ export function actMonster(world: World, e: Entity, dt: number): void {
   const bomber = e.def.behavior === 'bomber';
   if (e.def.behavior === 'burner') flyIn(world, e);
   if (e.def.behavior === 'thief' && !e.target && actThief(world, e, dt)) return;
+  if (actBeast(world, e, dt)) return;
   if (bomber && caughtOnStakes(world, e)) { explode(world, e); return; }
   let t = e.target;
   if (t && !canTarget(e, t)) t = e.target = null;

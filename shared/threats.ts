@@ -7,7 +7,8 @@ import { jobName, readySlots } from './squad-build.ts';
 import type { StrikeId } from './strikes.ts';
 
 export type HarmId =
-  | 'blast' | 'breach' | 'siege' | 'acid' | 'fly' | 'burn' | 'climb' | 'steal' | 'dig' | 'snipe' | 'hush' | 'support' | 'armor' | 'charge' | 'swarm';
+  | 'blast' | 'breach' | 'siege' | 'acid' | 'fly' | 'burn' | 'climb' | 'steal' | 'dig' | 'snipe' | 'hush' | 'support' | 'armor' | 'charge' | 'swarm'
+  | 'weaken' | 'grab' | 'brood' | 'grow' | 'lure';
 /** `urgent` kinds do their harm within seconds of arriving, so they are marked on the field too. */
 export const HARMS: Record<HarmId, { name: string; color: number; urgent: boolean }> = {
   blast: { name: 'Nổ tường', color: 0xff6a1f, urgent: true },
@@ -22,6 +23,11 @@ export const HARMS: Record<HarmId, { name: string; color: number; urgent: boolea
   snipe: { name: 'Đánh quân trên tường', color: 0xffd84a, urgent: true },
   hush: { name: 'Khoá chiêu', color: 0xb78bff, urgent: true },
   support: { name: 'Giúp quái khác', color: 0x5fe08a, urgent: true },
+  weaken: { name: 'Làm yếu quân', color: 0xa77bff, urgent: true },
+  grab: { name: 'Lôi quân khỏi tường', color: 0x4fc6e8, urgent: true },
+  brood: { name: 'Đẻ trong sân', color: 0x8f86ff, urgent: true },
+  grow: { name: 'Càng để càng lớn', color: 0xa6cf4a, urgent: true },
+  lure: { name: 'Dụ quân bắn', color: 0xf0b04a, urgent: true },
   armor: { name: 'Khó bị thương', color: 0xaeb9c9, urgent: false },
   charge: { name: 'Lao vào quân ngoài thành', color: 0xff8a5a, urgent: false },
   swarm: { name: 'Đi theo bầy', color: 0xd8d0c0, urgent: false },
@@ -30,6 +36,7 @@ export const HARMS: Record<HarmId, { name: string; color: number; urgent: boolea
 /** The harm each strike of a night stands for. */
 export const STRIKE_HARM: Record<StrikeId, HarmId> = {
   sappers: 'blast', firebats: 'burn', moles: 'dig', shellers: 'siege', leapers: 'climb', thieves: 'steal', ironclads: 'breach', hushers: 'hush', zealots: 'support',
+  fungi: 'weaken', crabs: 'grab', moths: 'brood', drakes: 'grow', mimics: 'lure',
 };
 
 export type AnswerId = 'ranged' | 'magic' | 'heavy' | 'area' | 'control' | 'inside' | 'sortie' | 'tower' | 'catapult' | 'hero' | 'beast' | 'wall';
@@ -72,6 +79,14 @@ export const THREATS: Readonly<Record<string, Threat>> = {
   // ---- Chỉ đi theo mũi đánh ----
   m_firebat: t('burn', 'Bay thẳng vào sân đốt nhà, không để ý tới quân.', 'ranged', 'inside', 'tower'),
   m_thief: t('steal', 'Vượt tường, lấy vàng rồi chạy ra. Hạ được thì lấy lại.', 'inside', 'control', 'ranged'),
+  m_spore: t('weaken', 'Cắm rễ ngoài tường, quân đứng gần đánh yếu đi 45%, mọc thêm nấm con.', 'magic', 'sortie', 'hero'),
+  m_crab: t('grab', 'Bám chân tường, cứ 6 giây lôi một quân trên tường xuống đất.', 'tower', 'magic', 'hero'),
+  m_moth: t('brood', 'Đậu cạnh nhà, 4 giây sau đẻ 4 ngài con.', 'ranged', 'inside', 'hero'),
+  m_drake: t('grow', 'Ăn 3 xác quái thì lớn một bậc, đủ ba bậc thì mọc cánh.', 'ranged', 'catapult', 'hero'),
+  m_drake2: t('grow', 'Đã lớn một bậc, còn ăn tiếp.', 'ranged', 'catapult', 'hero'),
+  m_drake3: t('grow', 'Thêm một lần ăn no là mọc cánh.', 'ranged', 'catapult', 'hero'),
+  m_drake4: t('burn', 'Đã mọc cánh, bay vào sân đốt nhà.', 'ranged', 'catapult', 'hero'),
+  m_mimic: t('lure', 'Quân bắn xa chỉ bắn vào nó. Vỡ thì rơi vàng cho cả thành.', 'tower', 'sortie', 'hero'),
   // ---- Vực sâu ----
   m_imp: t('swarm', 'Không kháng gì, chỉ đông.', 'area', 'inside'),
   m_bomber: t('blast', 'Chạy rất nhanh rồi tự nổ, mất một mảng máu tường.', 'ranged', 'control', 'wall'),

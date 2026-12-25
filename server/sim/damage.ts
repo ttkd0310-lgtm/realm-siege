@@ -190,7 +190,7 @@ export function damageBuilding(world: World, b: Building, amount: number): void 
     b.spent = Math.max(0, b.spent - raiseCost({ kind: b.kind, unit: b.unit?.id, level: b.level }));
     b.hp = b.maxHp;
     world.housesChanged = true;
-    world.emit(['a', `Nhà ${name} bị phá, tụt xuống cấp ${b.level}!`]);
+    world.emit(['a', `Nhà ${name} bị phá, tụt xuống cấp ${b.level}! Quái sẽ bỏ qua nhà này tới sáng.`]);
   } else {
     b.hp = 0;
     b.alive = false;

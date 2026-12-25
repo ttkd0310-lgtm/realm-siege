@@ -9,6 +9,7 @@ import {
 import type { Side } from '../../shared/game-constants.ts';
 import { canTarget, distance, isRanged } from './combat.ts';
 import { isAirborne } from './damage.ts';
+import { BROODS } from './strike-beasts.ts';
 import type { Building, Entity } from './sim-types.ts';
 import type { World } from './world.ts';
 
@@ -38,7 +39,7 @@ export function roleOf(e: Entity): Role {
   if (HUNTERS.has(def.id)) return 'hunter';
   if (SUPPORT.has(def.id)) return 'support';
   switch (def.behavior) {
-    case 'ram': case 'bomber': case 'siege': return 'breaker';
+    case 'ram': case 'bomber': case 'siege': case 'grabber': case 'lure': case 'rooter': return 'breaker';
     // Until the ladder stands or the tunnel is dug there is a job to do.
     case 'ladder': case 'burrower': return e.trickUsed ? 'fighter' : 'breaker';
     default: return def.siege >= 4 && !isBossKind(def) ? 'breaker' : 'fighter';
@@ -80,7 +81,7 @@ export function pickUnitTarget(world: World, e: Entity): Entity | null {
   const sameSide = (o: Entity): boolean => !o.onWall && isInsideCastle(o.x, o.z) === inside;
   if (e.tauntBy?.alive && canTarget(e, e.tauntBy) && (isRanged(e) || isAirborne(e) || sameSide(e.tauntBy))) return e.tauntBy;
 
-  if (behavior === 'burner' || behavior === 'thief') return null;
+  if (behavior === 'burner' || behavior === 'thief' || (behavior === 'breeder' && e.casts < BROODS)) return null;
   if (isAirborne(e) && !isBossKind(e.def)) return best(world, e, FLYER_AGGRO, role, () => true);
   if (inside) {
     if (e.strike === 'moles') return best(world, e, IN_THE_WAY + e.radius, role, sameSide);

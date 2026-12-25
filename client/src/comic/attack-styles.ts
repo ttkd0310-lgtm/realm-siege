@@ -46,6 +46,10 @@ const STYLES: Record<string, AttackStyle> = {
   m_raider: blow('cleave', 0xffb27a), m_ladder: blow('thrust', BONE), m_pitlord: blow('cleave', BLOOD), m_giantking: blow('smash', GOLD), m_broodqueen: blow('claw', VENOM),
   m_archer: shot('arrow', BLOOD), m_warlock: shot('skull', HEX), m_necro: shot('skull', 0x6aff9a), m_banshee: shot('skull', GHOST), m_silencer: shot('void', 0xdfe8ff), m_spitter: shot('venom', VENOM),
   m_stonethrower: shot('rock', EARTH, { heavy: true }), m_priest: shot('fire', 0xffd23a), m_netter: shot('harpoon', 0xff6a3a), m_bonedragon: shot('frost', 0x8affd8, { volley: 4 }), m_lichking: shot('frost', FROST, { volley: 2 }),
+  // Beasts of the special strikes, and the bosses of the last night.
+  m_spore: blow('smash', VENOM), m_sporeling: blow('smash', VENOM), m_crab: blow('claw', FROST), m_moth: blow('claw', FROST), m_mothling: blow('bite', EARTH), m_mimic: blow('bite', BLOOD),
+  m_drake: blow('bite', LEAF), m_drake2: blow('bite', LEAF), m_drake3: blow('bite', FIRE), m_drake4: blow('bite', FIRE),
+  m_abyssking: blow('cleave', HEX), m_sporeking: blow('smash', VENOM), m_hellwyrm: blow('bite', FIRE),
   m_lair_ogre: blow('smash', GHOST), m_lair_spider: blow('bite', VENOM), m_lair_wraith: shot('skull', GHOST),
 };
 
