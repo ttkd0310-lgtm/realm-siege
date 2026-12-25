@@ -9,6 +9,8 @@ import type { MatchView } from '../../../shared/protocol.ts';
 import { jobName } from '../../../shared/squad-build.ts';
 import { prepCost, strikeDef, strikeGuard, type StrikeId } from '../../../shared/strikes.ts';
 import { scoutCost, type ScoutWhat } from '../../../shared/scouting.ts';
+import { bossGuide } from '../../../shared/boss-guide.ts';
+import { TERRAIN } from '../../../shared/terrain-sides.ts';
 import { ANSWERS, HARMS, STRIKE_HARM, threatsTonight, type ThreatRow } from '../../../shared/threats.ts';
 import { eventDef, HORDES } from '../../../shared/wave-table.ts';
 import { unitPic } from './art.ts';
@@ -40,7 +42,7 @@ export class ForecastPanel {
   /** The player's own choice for this phase; null follows the phase (open by day, folded at night). */
   private choice: boolean | null = null;
   private phase = '';
-  /** The strike or kind whose card is shown. */
+  /** The strike, kind, boss or piece of land whose card is shown. */
   private opened = '';
 
   constructor(ctx: UiContext) {
@@ -80,20 +82,22 @@ export class ForecastPanel {
     const next = night + 1 <= TOTAL_NIGHTS && ageOf(night + 1) > ageOf(night) ? AGES[ageOf(night + 1)] : null;
     const event = f.event ? eventDef(f.event) : null;
     const kinds = threatsTonight(view, this.ctx.state.myId);
-    const bosses = f.bosses.map(id => `<div class="boss">${unitPic(id)}<div><small>Trùm</small><b>${esc(findActor(id)?.name ?? '')}</b></div></div>`).join('');
+    const bosses = f.bosses.map(id => `<div class="boss" data-act="open" data-arg="boss:${id}">${unitPic(id)}<div><small>Trùm · xem cách đánh</small><b>${esc(findActor(id)?.name ?? '')}</b></div></div>`).join('');
     const strike = f.strikes.find(s => `strike:${s.id}` === this.opened), kind = kinds.find(r => r.def.id === this.opened);
+    const boss = f.bosses.find(id => `boss:${id}` === this.opened), land = TERRAIN.find(t => `land:${t.side}` === this.opened);
     setHtml(this.root, `${head}
       ${view.phase === 'day' && !this.ctx.state.me?.visit.site && (!f.scouted || f.hidden) ? `<button class="explore" data-act="expedition">${icon('hero')}${this.ctx.state.me?.visit.destination ? 'Tướng đang đi dò' : 'Tướng đi dò miễn phí'}</button>` : ''}
       ${!f.scouted ? `<div class="unknown">Chưa rõ hướng tấn công.</div>${this.scoutButton(view, 'horde', 'Dò bầy quái')}` : ''}
       ${this.hiddenRow(view)}
       ${f.strikes.length > 0 ? `<h4>Mũi đánh</h4>${f.strikes.map(s => this.strikeRow(view, s)).join('')}` : ''}
       ${bosses}
+      ${view.phase === 'day' && view.attackSides.length > 0 ? `<h4>Địa hình</h4>${view.attackSides.map(s => this.landRow(s)).join('')}` : ''}
       ${event ? `<div class="night-event" data-icon="event-${event.id}"><b>${esc(event.name)}</b> ${esc(event.desc)}<div class="dim">${esc(event.advice)}</div></div>` : ''}
       ${f.elites > 0 ? `<div class="elites">${icon('chest')}${f.elites} tinh anh, hạ được thì có rương</div>` : ''}
       <h4>Bầy quái ${hordes.slice(0, night >= 3 ? 2 : 1).map(id => `<span style="color:${hex(HORDES[id].color)}">${esc(HORDES[id].name)}</span>`).join(' và ')}</h4>
       ${f.scouted ? kinds.map(r => this.kindRow(r)).join('') : ''}
       <div class="dim">Thời đại ${esc(age.name)}${next ? `, sáng mai lên ${esc(next.name)}` : ''}</div>
-      ${strike ? this.strikeCard(view, strike) : kind ? this.kindCard(kind) : ''}`);
+      ${strike ? this.strikeCard(view, strike) : kind ? this.kindCard(kind) : boss ? this.bossCard(boss) : land ? this.landCard(land.side) : ''}`);
   }
 
   /** What is only known by number: how many forces nobody has seen yet. */
@@ -106,6 +110,31 @@ export class ForecastPanel {
   private scoutButton(view: MatchView, what: ScoutWhat, text: string): string {
     const cost = scoutCost(what, view.night, view.players.length), gold = this.ctx.state.me?.gold ?? 0;
     return `<button class="scout" data-act="scout" data-arg="${what}" ${locked(gold < cost ? `Thiếu ${cost - gold} vàng (cần ${cost}).` : null)}>${text}<em>${icon('gold')}${cost}</em></button>`;
+  }
+
+  private landRow(side: number): string {
+    const def = TERRAIN[side];
+    return `<div class="kind ${this.opened === `land:${side}` ? 'on' : ''}" style="--harm:#9fd48a"><div class="kind-row" data-act="open" data-arg="land:${side}">${icon(def.icon)}
+      <span>${esc(def.name)}<small>${esc(def.act)}</small><small class="dim">Mặt ${SIDE_NAMES[def.side]}</small></span></div></div>`;
+  }
+
+  private landCard(side: number): string {
+    const def = TERRAIN[side];
+    return `<div class="brief panel" style="--harm:#9fd48a">
+      <div class="brief-head">${icon(def.icon)}<span><b>${esc(def.name)}</b><small>Mặt ${SIDE_NAMES[def.side]}</small></span><button data-act="open" data-arg="land:${side}" title="Đóng">✕</button></div>
+      <h5>Đầu đêm, đất này giúp quái</h5><p>${esc(def.harm)}</p>
+      <h5>${esc(def.act)} để đất giúp ta</h5><p>${esc(def.gain)}</p>
+      <small class="dim">Ban đêm bấm "${esc(def.act)}" ở bảng Địa hình. Tướng chạy ra vòng sáng ngoài thành và đứng đó 2 giây. Càng đông quái trên đất đó lúc ấy thì càng lời. Sáng ra đất trở lại như cũ.</small></div>`;
+  }
+
+  private bossCard(id: string): string {
+    const g = bossGuide(id);
+    if (!g) return '';
+    return `<div class="brief panel" style="--harm:#ff8a78">
+      <div class="brief-head">${unitPic(id)}<span><b>${esc(findActor(id)?.name ?? '')}</b><small>${esc(g.goal)}</small></span><button data-act="open" data-arg="boss:${id}" title="Đóng">✕</button></div>
+      <h5>Điểm yếu</h5><p>${esc(g.weak)} Lúc nó hở, mọi đòn đau hơn 50%.</p>
+      <h5>Chiêu và cách tránh</h5><ul class="moves">${g.moves.map(([name, answer]) => `<li>${esc(name)}<small>${esc(answer)}</small></li>`).join('')}</ul>
+      ${g.land ? `<h5>Với địa hình</h5><p>${esc(g.land)}</p>` : ''}</div>`;
   }
 
   private strikeRow(view: MatchView, { id, side, count }: Strike): string {

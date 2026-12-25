@@ -10,7 +10,9 @@ import type { ActorDef } from '../../shared/actor-types.ts';
 import { packRank, rankScale } from '../../shared/ages.ts';
 import { TICK_SECONDS, SNAPSHOT_EVERY_TICKS, WALL_HEIGHT } from '../../shared/game-constants.ts';
 import { FLAG_AIRBORNE, FLAG_ATTACKING, FLAG_BUFFED, FLAG_ON_WALL, FLAG_STUNNED, OWNER_NONE } from '../../shared/snapshot-codec.ts';
-import { strikePose } from './attack-poses.ts';
+import { DOWN, RAISED, strikePose } from './attack-poses.ts';
+import { BossThrows } from './boss-throws.ts';
+import { bossBody, clearBosses, exitBody, exits, isLeaving, tickBosses, type BossBody } from './boss-moves.ts';
 import { drawnScale } from './body-size.ts';
 import { castPose } from './cast-poses.ts';
 import { comic } from './comic/comic-shading.ts';
@@ -68,12 +70,14 @@ export class UnitRenderer {
   private barQ = new Quaternion();
   private time = 0;
   private creatures: CreatureRenderer;
+  private throws: BossThrows;
   /** Kinds whose models are not all built yet; the lobby builds one kind per frame. */
   private waiting: Array<{ def: ActorDef; stage: number }>;
 
   constructor(scene: Scene) {
     this.pool = new CrowdPool(scene);
     this.creatures = new CreatureRenderer(scene);
+    this.throws = new BossThrows(scene);
     const kinds = Object.values(ACTORS).filter((d): d is ActorDef => !!d);
     this.waiting = kinds.filter(d => d.cls === 'giant').flatMap(def => [{ def, stage: 2 }, { def, stage: 1 }]);
     for (const def of kinds) this.waiting.push({ def, stage: 0 });
@@ -151,6 +155,25 @@ export class UnitRenderer {
     }
   }
 
+  /** Fallen bosses, each going down in its own way (see boss-poses.ts). */
+  private fall(): void {
+    for (const e of exits) {
+      const b = exitBody(e), size = drawnScale(e.def);
+      const y = e.y + (surfaceY(e.x, e.z) - e.y) * Math.min(1, e.age / 0.75) + b.lift * size;
+      this.placeBoss(e.id, e.def, e.x, y, e.z, e.facing, size, b, 400, true, false, e.rank, WHITE);
+    }
+  }
+
+  /** Draws a boss in a given pose; returns the height of its model at scale 1. */
+  private placeBoss(id: number, def: ActorDef, x: number, y: number, z: number, facing: number, size: number, b: BossBody, pixels: number, moving: boolean, airborne: boolean, rank: number, tint: Color): number {
+    if (this.creatures.handles(def)) return this.creatures.place(id, def, x, y, z, facing, size, this.time, moving, b.weight > 0, airborne, pixels, true, rank, b);
+    const kind = this.kindOf(def), striking = b.weight > 0;
+    const swing = (RAISED + (DOWN - RAISED) * (b.beat + 1) / 2) / 0.8;
+    this.pool.place(kind.body, 0, x, y, z, facing + b.yaw, b.pitch, size * b.wide, size * b.tall,
+      striking ? swing : airborne ? this.time * 7 : b.stride, moving && !striking ? 1 : 0, b.weight * 1.25, tint, true);
+    return kind.top;
+  }
+
   /** Bars face the camera; its orientation is fixed, so one quaternion serves them all. */
   setCameraQuaternion(q: Quaternion): void {
     this.barQ.copy(q);
@@ -160,6 +183,9 @@ export class UnitRenderer {
     this.time += dt;
     tickFooting(dt);
     tickVeil(dt);
+    tickBosses(dt);
+    this.throws.update(dt);
+    if (state.view?.phase === 'lobby') clearBosses();
     const standing = (id: number): boolean => (state.view?.structureHp[id] ?? 1) > 0;
     comic.time.value = this.time;
     if (this.waiting.length) {
@@ -175,7 +201,7 @@ export class UnitRenderer {
     for (const t of state.tracks.values()) {
       const e = t.cur;
       const def = ACTORS[e.def];
-      if (!def) continue;
+      if (!def || isLeaving(e.id)) continue;
       const kind = this.creatures.handles(def) ? null : this.kindOf(def);
 
       t.x = t.prevX + (e.x - t.prevX) * alpha;
@@ -187,7 +213,7 @@ export class UnitRenderer {
       // A boss takes long strides, and a moth at rest only fans its wings.
       const phase = this.time * (airborne ? 3 : giant ? 4.5 : def.flying && !moving ? 2 : 11) + e.id;
       let y = airborne ? FLIGHT + Math.sin(phase) * 0.5 : (e.flags & FLAG_ON_WALL) ? WALL_HEIGHT : 0;
-      if (!airborne && moving) y += Math.abs(Math.sin(phase)) * 0.14 * def.scale;
+      if (!airborne && moving && !giant) y += Math.abs(Math.sin(phase)) * 0.14 * def.scale;
 
       let face = e.facing - t.prevFacing;
       if (face > Math.PI) face -= Math.PI * 2; else if (face < -Math.PI) face += Math.PI * 2;
@@ -202,8 +228,16 @@ export class UnitRenderer {
       const cast = castPose(e.id), blow = cast ? null : strikePose(e.id);
       if (cast) t.y = y += cast.lift * scale;
       const pixels = scale * this.pixelsAtOne / Math.max(1, Math.hypot(t.x - this.eye.x, y - this.eye.y, t.z - this.eye.z));
+      const boss = giant ? bossBody(e.id, def, t.x, t.y, t.z, facing, e.rank, moving, airborne, blow, dt) : null;
       let top: number;
-      if (kind) {
+      if (boss) {
+        y += boss.lift * scale;
+        this.c.copy(WHITE);
+        if (e.flags & FLAG_STUNNED) this.c.lerp(STUN_TINT, 0.7);
+        else if (e.status & 32 || e.flags & FLAG_BUFFED) this.c.lerp(GOLD_TINT, 0.4 + Math.sin(this.time * 8) * 0.2);
+        else if (e.status & 3) this.c.lerp(SLOW_TINT, 0.7);
+        top = this.placeBoss(e.id, def, t.x, y, t.z, facing, scale, boss, pixels, moving, airborne, e.rank, this.c) + (kind ? 0 : 0.2);
+      } else if (kind) {
         const level = this.levels[e.id] = pickLod(TROOP_HEIGHT * pixels, this.levels[e.id]);
         // A short forward lunge adds weight to the swing of the arms.
         const lunge = blow ? blow.lunge * (def.range < 6 ? 0.55 : -0.16) * def.scale : 0;
@@ -224,7 +258,7 @@ export class UnitRenderer {
         top = this.creatures.place(e.id, def, t.x, y, t.z, facing, scale * (cast?.tall ?? 1), this.time, moving, attacking || !!cast, airborne, pixels, e.owner === OWNER_NONE, e.rank) + 0.2;
       }
 
-      if (barCount < BAR_CAPACITY && (e.hp < 250 || def.hp >= 10000)) {
+      if (barCount < BAR_CAPACITY && !(boss && boss.lift < -2) && (e.hp < 250 || def.hp >= 10000)) {
         const boss = def.hp >= 10000;
         const w = boss ? 7 : Math.max(1, def.scale * 0.9);
         const h = boss ? 3 : 1;
@@ -239,6 +273,7 @@ export class UnitRenderer {
     }
 
     this.leave(state, dt);
+    this.fall();
     this.creatures.endFrame();
     this.pool.upload();
     for (const mesh of [this.barBacks, this.bars]) {

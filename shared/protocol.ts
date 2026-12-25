@@ -15,6 +15,8 @@ import { SIGILS, type CommonSigil } from './sigil-catalog.ts';
 import type { Card, SquadBuild } from './squad-build.ts';
 import type { ScoutWhat } from './scouting.ts';
 import { isStrikeId, type StrikeId } from './strikes.ts';
+import type { BossMove, MarkShape } from './boss-guide.ts';
+import type { TerrainView } from './terrain-sides.ts';
 import type { HordeId, NightEventId } from './wave-table.ts';
 
 export type Phase = 'lobby' | 'day' | 'night' | 'won' | 'lost';
@@ -314,6 +316,8 @@ export interface MatchView {
   lair: LairView | null;
   /** Singing stones still lying around. */
   stones: Array<[x: number, z: number]>;
+  /** The land before each side, by side. */
+  terrain: TerrainView[];
   hostId: number;
   difficulty: number;
   /** After a defeat: the monsters that brought the keep down and their share of the damage in percent. */
@@ -343,6 +347,10 @@ export type FxEvent =
   | ['d', x: number, z: number, scale: number]
   /** A rage house lets loose: whose kind, on which side; see wrath.ts. */
   | ['u', faction: FactionId, side: Side, owner: number]
+  /** The land before that side has just been turned. */
+  | ['e', side: Side]
+  /** A boss winds up a blow: which, its mark (see boss-guide.ts), seconds until it lands and seconds it lasts. */
+  | ['m', bossId: number, move: BossMove, shape: MarkShape, x: number, z: number, x2: number, z2: number, size: number, wind: number, act: number]
   | ['quip', cue: 'unguarded' | 'miss', entity: number]
   | ['misfire', owner: number, skill: string, speaker: number, wounded: number, structure: number, loss: number]
   | ['arrival', side: Side]
@@ -356,4 +364,4 @@ export type ServerMessage =
   | { t: 'replaced' }   // the same browser opened the game in a newer tab
   | { t: 'error'; msg: string };
 
-export const PROTOCOL_VERSION = '27';
+export const PROTOCOL_VERSION = '28';

@@ -6,11 +6,12 @@ import { levelFor, ULTIMATE } from './hero-kits.ts';
 import { frontOf } from './house-place.ts';
 import type { BuildingView, MatchView, PlayerView } from './protocol.ts';
 import { isBaseJob, readyBranches, schoolsFor, squadRules } from './squad-build.ts';
+import { canTurn, TERRAIN } from './terrain-sides.ts';
 import { isUnlocked } from './tech-catalog.ts';
 import { WRATHS } from './wrath.ts';
 
 /** Things only the player's hands can prove; the client reports them. */
-export type Practice = 'move' | 'fight' | 'skill' | 'post' | 'wrath';
+export type Practice = 'move' | 'fight' | 'skill' | 'post' | 'wrath' | 'land';
 
 export interface TutorialStep {
   id: string;
@@ -55,6 +56,10 @@ export const TUTORIAL: ReadonlyArray<TutorialStep> = [
   { id: 'fight', title: 'Tướng đánh quái', text: 'Bấm vào một con quái để tướng xông vào đánh.', why: 'Quái do chính tay tướng hạ cho nhiều kinh nghiệm nhất.', target: [], when: (v, me) => v.phase === 'night' && me.heroAlive, practice: 'fight' },
   { id: 'skill', title: 'Tung chiêu', text: 'Chỉ con trỏ vào bầy quái rồi bấm phím của chiêu đã học.', why: 'Chiêu tốn năng lượng. Đánh thường giúp năng lượng hồi nhanh hơn.',
     target: ['#skillbar .heroic.ready'], when: (v, me) => v.phase === 'night' && me.heroAlive && me.heroSkills.some(r => r > 0), practice: 'skill' },
+  { id: 'land', title: 'Lật địa hình', text: 'Chờ quái đông trên vùng đất ngoài thành, rồi cho tướng ra đó đứng 2 giây.', why: 'Đầu đêm, rừng, cầu, đồi và hẻm đá đều giúp quái. Tướng lật được thì đất quay sang hại chúng tới sáng.',
+    target: ['#terrain-bar [data-act="go"]'], when: (v, me) => v.phase === 'night' && v.night >= 2 && me.heroAlive && v.attackSides.some(s => canTurn(TERRAIN[s], v.terrain[s])), practice: 'land' },
+  { id: 'boss', title: 'Xem mặt trùm', text: 'Đêm nay có trùm. Bấm vào tên nó ở bảng Đêm tới để xem các chiêu và điểm yếu.', why: 'Vệt đỏ trên đất báo trước đòn của trùm: rời khỏi đó. Đánh trúng điểm yếu thì nó nằm choáng, mọi đòn đau hơn 50%.',
+    target: ['#forecast .boss', '#forecast [data-act="fold"]'], when: v => day(v) && v.forecast.bosses.length > 0 },
   { id: 'card', title: 'Chọn thẻ', text: 'Mở bảng Thẻ và chọn một thẻ.', why: 'Mỗi thẻ đổi cách đánh của đúng đội ghi trên thẻ. Dồn thẻ cho một đội thì đội đó sớm lên nghề.',
     target: ['#xpbar [data-act="cards"]'], when: (v, me) => day(v) && me.offer.length > 0, done: (v, me) => squadsOf(v, me).some(b => b.build!.slots.length > 1 || b.build!.slots[0].sigils.length > 0) },
   { id: 'element', title: 'Chọn nguyên tố', text: 'Mở bảng tướng và chọn một nguyên tố.', why: 'Mọi chiêu và đòn đánh của tướng mang thêm nguyên tố đó đến hết trận.',

@@ -3,6 +3,7 @@
 import { findActor } from '../../shared/actor-catalog.ts';
 import type { ActorDef } from '../../shared/actor-types.ts';
 import { sidePoint } from '../../shared/castle-layout.ts';
+import { bossGuide } from '../../shared/boss-guide.ts';
 import { SIDE_NAMES, SPAWN_RADIUS, CASTLE_HALF, type Side } from '../../shared/game-constants.ts';
 import type { ForecastView } from '../../shared/protocol.ts';
 import {
@@ -152,6 +153,8 @@ export class WaveDirector {
       this.bossTimer = BOSS_GAP;
       world.emit(['arrival', side]);
       world.emit(['a', `${boss.name} xuất hiện ở mặt ${SIDE_NAMES[side]}!`]);
+      const weak = bossGuide(boss.id)?.weak;
+      if (weak) world.later(6, () => world.emit(['a', `Điểm yếu: ${weak}`]));
     }
   }
 

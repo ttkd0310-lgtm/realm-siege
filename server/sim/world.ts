@@ -16,6 +16,7 @@ import { readySkill, type ReadySkill } from '../../shared/sigil-catalog.ts';
 import { difficultyDmg, difficultyHp, monsterDmgScale, monsterHpScale, teamHpScale, type HordeId, type NightEventId } from '../../shared/wave-table.ts';
 import type { StrikeId } from '../../shared/strikes.ts';
 import type { Strike } from './strike-forces.ts';
+import { freshTerrain, type TerrainView } from '../../shared/terrain-sides.ts';
 import { newIntel, type Intel } from './scouting.ts';
 import type { Wrath } from './wrath.ts';
 import type { Lair } from './wilds.ts';
@@ -70,6 +71,11 @@ export class World {
   /** How many monsters are after each defender and each piece of wall. */
   readonly tally = { at: -1, foes: new Map<Entity, number>(), walls: new Map<number, number>() };
   climbs: Climb[] = [];
+  /** The land before each side; what changes it is in terrain.ts. */
+  terrain: TerrainView[] = freshTerrain();
+  hillLost = 0;
+  burning = 0;
+  nextLook = 0;
   hordes: [HordeId, HordeId] = ['undead', 'abyss'];
   /** Step chosen in the lobby, 0 to 5. */
   difficulty = 0;
@@ -206,6 +212,7 @@ export class World {
       hasOrder: false, orderX: x, orderZ: z, lifetime: -1, radius: 0.45 * def.scale, casts: 0,
       block: def.block, physRes: def.physRes, magRes: def.magRes, siege: def.siege, flying: def.flying,
       traits: [], prey: false, trickUsed: false, lifeUsed: false, phase: 0, trickAt: 0, trickUntil: 0, marchUntil: 0, downUntil: 0, kneeling: 0, steadyUntil: 0, lair: false, strike: null, loot: 0, lootOf: -1,
+      pace: 1, hidden: false, covered: false, wetUntil: 0, reachK: 1, boss: null,
     };
     this.entities.push(e);
     if (e.team === 1) this.monstersAlive++;
@@ -222,7 +229,7 @@ export class World {
     e.maxHp = fed ? Math.round(stats.maxHp * FARM_HP) : stats.maxHp;
     e.hp = Math.max(1, Math.round(e.maxHp * ratio));
     e.dmg = stats.dmg;
-    e.range = e.onWall ? stats.range * this.wallSight : stats.range;
+    e.range = (e.onWall ? stats.range * this.wallSight : stats.range) * e.reachK;
     e.interval = stats.interval;
     e.cooldownMult = stats.cooldownMult;
   }

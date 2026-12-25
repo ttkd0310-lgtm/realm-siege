@@ -19,6 +19,8 @@ import { onHeroKill, relicSavesHero } from './hero-relics.ts';
 import { onLairDeath } from './wilds.ts';
 import { castleRule } from './tech-rules.ts';
 import { dropLoot } from './strike-forces.ts';
+import { GORGE_COVER, HILL_POWER, WET_BONUS } from '../../shared/terrain-sides.ts';
+import { onBossHurt } from './boss-moves.ts';
 import { matchUp, meansOf, type Means } from '../../shared/strikes.ts';
 import { findActor } from '../../shared/actor-catalog.ts';
 import { supportDef } from '../../shared/building-catalog.ts';
@@ -73,6 +75,9 @@ export function dealDamage(world: World, target: Entity, amount: number, dtype: 
     const means = opts.by ?? (source?.team === 0 && source.def.cls !== 'hero' ? meansOf(source.def) : null);
     if (means) amount *= matchUp(target.strike, means);
   }
+  // Rock walls stop what flies flat; a catapult throws over them.
+  if (target.covered && dtype === 'phys' && (opts.by === 'towers' || source?.team === 0 && source.range > 6)) amount *= GORGE_COVER;
+  if (dtype === 'magic' && target.wetUntil > world.time) amount *= 1 + WET_BONUS;
   if (source && source.statusTime[ST.weak] > 0) amount *= 1 - source.statusPower[ST.weak];
   if (target.statusTime[ST.vuln] > 0) amount *= 1 + target.statusPower[ST.vuln];
   if (target.statusTime[ST.guard] > 0) amount *= 1 - target.statusPower[ST.guard];
@@ -100,6 +105,7 @@ export function dealDamage(world: World, target: Entity, amount: number, dtype: 
   if (target.team === 1 && source?.team === 0 && !opts.ignoreBlock) { target.hurtBy = source; target.hurtAt = world.time; }
   const told = source?.def.cls === 'hero' && target.team === 1 && !opts.ignoreBlock;
   if (target.hp <= 0) kill(world, target, source, dtype);
+  else if (target.boss) onBossHurt(world, target, amount, source);
   if (told) world.heroHits.push({ owner: source!.owner, id: target.id, x: target.x, z: target.z, amount, kind: !target.alive ? 2 : amount >= source!.dmg * HEAVY_BLOW ? 1 : 0 });
   return amount;
 }
@@ -113,6 +119,8 @@ function attackerRules(world: World, source: Entity, target: Entity): number {
     const front = frontOf(source.home.x, source.home.z);
     if (front.sides.includes(sideFacing(source.x, source.z))) k += front.power;
   }
+  // The hill is ours: see terrain.ts, which also lengthens their reach.
+  if (source.reachK > 1) k += HILL_POWER;
   if (Math.hypot(target.x - source.x, target.z - source.z) > LONG_SHOT) k += perk('longshot');
   return k;
 }

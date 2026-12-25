@@ -25,7 +25,7 @@ const OWN: Record<string, Mood> = {
   m_burrower: 'burrower', m_pallbearer: 'pallbearer', m_crab: 'crab', m_mimic: 'mimic', m_drake: 'drake', m_drake2: 'drake', m_spitter: 'spitter', m_gargoyle: 'flyer', m_firebat: 'flyer', m_moth: 'flyer',
 };
 /** Things without a mouth. */
-const MUTE = new Set(['m_ladderprop', 'm_phylactery', 'm_stonethrower', 'fury_totem']);
+const MUTE = new Set(['m_ladderprop', 'm_phylactery', 'm_egg', 'm_stonethrower', 'fury_totem']);
 
 /** What a fighter could talk about right now, most telling first. */
 export function moodsOf(def: ActorDef, attacking: boolean, share: number, night: boolean, mine: boolean): Mood[] {

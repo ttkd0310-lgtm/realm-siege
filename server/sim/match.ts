@@ -33,6 +33,7 @@ import { newVisit } from '../../shared/expeditions.ts';
 import { resetVisits, startPatrols, tickVisits } from './expeditions.ts';
 import { tickWrath, wrathHouse } from './wrath.ts';
 import { WRATH_MAX } from '../../shared/wrath.ts';
+import { resetTerrain, tickTerrain } from './terrain.ts';
 import { tickZones } from './zones.ts';
 import { doingOf, endNightOrders } from './squad-orders.ts';
 import { followAttacks, updatePosts } from './squad-posts.ts';
@@ -145,6 +146,7 @@ export class Match {
     w.zones = [];
     w.bolts = [];
     w.climbs = [];
+    resetTerrain(w);
     w.wraths = [];
     w.preps.clear();
     this.director.plan(w, night, again);
@@ -247,6 +249,7 @@ export class Match {
     tickVisits(w);
     tickWrath(w);
     tickWall(w);
+    tickTerrain(w);
     if (w.phase === 'night' && this.tick % 20 === 0) { tickMoat(w); tickPreps(w); }
     const count = w.entities.length;
     for (let i = 0; i < count; i++) {
@@ -360,7 +363,7 @@ export class Match {
           wrathBlocked: house?.razedOn === w.night, visit: { ...p.visit },
         };
       }),
-      buildings, lair: w.lair && { x: w.lair.x, z: w.lair.z, unit: w.lair.unit, cleared: w.lair.cleared }, stones: w.stones, hostId, difficulty: w.difficulty, retries: this.retriesLeft, report: w.report, breakers: w.phase === 'lost' ? keepBreakers(w) : [], paused: w.paused,
+      buildings, lair: w.lair && { x: w.lair.x, z: w.lair.z, unit: w.lair.unit, cleared: w.lair.cleared }, stones: w.stones, terrain: w.terrain.map(t => ({ ...t, progress: Math.round(t.progress * 20) / 20 })), hostId, difficulty: w.difficulty, retries: this.retriesLeft, report: w.report, breakers: w.phase === 'lost' ? keepBreakers(w) : [], paused: w.paused,
     };
   }
 }

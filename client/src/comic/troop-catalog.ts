@@ -13,6 +13,7 @@ import { horse, wolf } from './mounts.ts';
 import { crab, drake, mimic, moth, spore } from './reserve/beasts.ts';
 import { reaper } from './reserve/champions.ts';
 import { bone, egg } from './sculpt.ts';
+import { broodEgg } from './horde-props.ts';
 import { flytrap, totem, warEngine } from './summon-models.ts';
 import { banshee, batteringRam, bloater, burrower, headless, ladderBearer, leaper, pallbearer, phylactery, siegeLadder, spider, spitter, stoneThrower, twin } from './war-models.ts';
 import { trooper, type Recipe } from './trooper.ts';
@@ -134,7 +135,7 @@ const MODELS: Record<string, Maker> = {
   m_ghoul: ghoul, m_zombie: zombie, m_wraith: wraith, m_bomber: bomber, m_gargoyle: gargoyle, m_demon: () => demon(),
   m_pallbearer: pallbearer, m_headless: headless, m_banshee: banshee, m_imp: () => demon(true), m_leaper: leaper, m_twin: twin, m_bloater: bloater,
   m_spider: spider, m_spitter: spitter, m_burrower: burrower, m_ladder: ladderBearer, m_ladderprop: siegeLadder, m_ram: batteringRam,
-  m_stonethrower: stoneThrower, m_phylactery: phylactery,
+  m_stonethrower: stoneThrower, m_phylactery: phylactery, m_egg: broodEgg,
   m_silencer: of({ house: 'm', body: 'gown', cloth: 0x262a38, trim: 0x8a94b0, head: 'hood', skin: 0xaab4c8, eyes: 0xf4f8ff, shoulders: 'spikes', metal: 0x5a647c, right: 'staffVoid', left: 'orb', glow: 0xe4ecff }),
   // The barbarian tribes: furs, bare arms and iron.
   m_raider: of({ house: 'm', body: 'bare', cloth: 0x6b4a32, trim: 0x8a5a34, skin: 0xd8a070, head: 'horned', metal: 0x7a808e, beard: 0xa85a2a, right: 'axe', left: 'round' }),

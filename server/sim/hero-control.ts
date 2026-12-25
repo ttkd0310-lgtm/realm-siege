@@ -1,5 +1,6 @@
 // The hero under the player's own hands: steering, dashing, levels and upgrades.
 import { isInsideCastle, sideFacing, structureAt, tangentOf } from '../../shared/castle-layout.ts';
+import { outOfCliffs } from '../../shared/terrain-sides.ts';
 import { GATE_HALF_WIDTH, KEEP_RADIUS, WORLD_HALF } from '../../shared/game-constants.ts';
 import {
   DASH_COOLDOWN, DASH_SECONDS, DASH_SPEED, HANDS_ON_SECONDS, HERO_KILL_XP, HERO_LEVELS_PER_NIGHT, HERO_MAX_LEVEL, HERO_MAX_RANK, HERO_NEAR, HERO_NEAR_XP, MASTERY_EVERY,
@@ -107,6 +108,8 @@ export function dashHero(world: World, p: PlayerState, x: number, z: number): st
 /** Whether a walker may stand here coming from there: the wall line opens only at gates and breaches. */
 function passable(world: World, fromX: number, fromZ: number, x: number, z: number): boolean {
   if (Math.hypot(x, z) < KEEP_RADIUS && Math.hypot(x, z) < Math.hypot(fromX, fromZ)) return false;
+  const [clearX, clearZ] = outOfCliffs(x, z);
+  if (clearX !== x || clearZ !== z) return false;
   const inside = isInsideCastle(x, z);
   if (inside === isInsideCastle(fromX, fromZ)) return true;
   const side = inside ? sideFacing(fromX, fromZ) : sideFacing(x, z);

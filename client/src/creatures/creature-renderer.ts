@@ -3,6 +3,7 @@
 import type { Scene, SkinnedMesh } from 'three';
 import type { ActorDef } from '../../../shared/actor-types.ts';
 import { strikePose } from '../attack-poses.ts';
+import type { BossBody } from '../boss-poses.ts';
 import { pickLod } from '../geometry-lod.ts';
 import { bakeJointed, jointedGeometry, lighterJointed } from '../model-bake.ts';
 import { BeastCrowd, jointTable, syncBeastPasses } from './beast-crowd.ts';
@@ -91,7 +92,7 @@ export class CreatureRenderer {
    * `pixels` is how tall one metre of the unscaled model is on screen.
    */
   place(id: number, def: ActorDef, x: number, y: number, z: number, facing: number, scale: number, time: number,
-    moving: boolean, attacking: boolean, airborne: boolean, pixels: number, foe: boolean, stage = 0): number {
+    moving: boolean, attacking: boolean, airborne: boolean, pixels: number, foe: boolean, stage = 0, boss: BossBody | null = null): number {
     const key = variant(def, stage);
     let entry = this.live.get(id);
     // The server reuses ids, so the same id can come back as a different creature.
@@ -103,8 +104,13 @@ export class CreatureRenderer {
     entry.seen = this.frame;
     const { rig } = entry;
     entry.level = pickLod(rig.height * pixels, entry.level);
-    rig.root.rotation.y = facing;
-    rig.root.scale.setScalar(scale);
+    if (boss) {
+      rig.root.rotation.set(boss.pitch, facing + boss.yaw, boss.roll, 'YXZ');
+      rig.root.scale.set(scale * boss.wide, scale * boss.tall, scale * boss.wide);
+    } else {
+      rig.root.rotation.y = facing;
+      rig.root.scale.setScalar(scale);
+    }
     const pose = this.pose;
     pose.time = time + id * 1.37;
     pose.moving = moving;
@@ -112,6 +118,8 @@ export class CreatureRenderer {
     const blow = strikePose(id);
     pose.beat = blow?.beat;
     pose.weight = blow ? blow.weight : attacking ? 1 : 0;
+    pose.stride = boss?.stride;
+    if (boss && boss.weight > 0) { pose.beat = boss.beat; pose.weight = boss.weight; }
     pose.airborne = airborne;
     for (const animate of rig.animators) animate(pose);
     rig.root.updateMatrixWorld(true);

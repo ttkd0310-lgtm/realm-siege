@@ -16,6 +16,8 @@ export interface Pose {
   beat?: number;
   /** How far the body has gone from idle into the blow, 0 to 1. */
   weight?: number;
+  /** Walking phase in radians when it follows the ground covered; without it the legs keep their own time. */
+  stride?: number;
 }
 /** Goes from the idle value to the striking one as far as the blow has come. `strike` gets the beat, -1 to 1. */
 export function blow(p: Pose, idle: number, strike: (beat: number) => number): number {
@@ -235,10 +237,11 @@ export function leg(kit: Kit, parent: Object3D, o: LegOptions): Group {
   if (o.claw !== undefined) for (const x of [-0.7, 0, 0.7]) kit.add(knee, spike(o.thick * 0.32, o.thick * 1.3, 5), o.claw, [x * o.thick, -lower - o.thick * 0.1, o.thick * 1.7], [HALF_PI + 0.25, 0, 0]);
   const speed = o.speed ?? 7;
   kit.animate(p => {
+    const at = (p.stride ?? p.time * speed) + o.phase;
     if (p.airborne) { hip.rotation.x = 0.7; knee.rotation.x = -1.1; return; }
-    const swing = p.moving ? Math.sin(p.time * speed + o.phase) : 0;
+    const swing = p.moving ? Math.sin(at) : 0;
     hip.rotation.x = swing * 0.55;
-    knee.rotation.x = p.moving ? Math.max(0, -Math.cos(p.time * speed + o.phase)) * -0.8 : 0;
+    knee.rotation.x = p.moving ? Math.max(0, -Math.cos(at)) * -0.8 : 0;
   });
   return hip;
 }

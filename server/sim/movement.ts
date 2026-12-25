@@ -3,6 +3,7 @@
 import {
   isInsideCastle, outwardOf, sideFacing, sidePoint, structureAt, tangentOf,
 } from '../../shared/castle-layout.ts';
+import { aroundCliffs, CLIFFS, outOfCliffs } from '../../shared/terrain-sides.ts';
 import { GATE_HALF_WIDTH, WORLD_HALF, type Side } from '../../shared/game-constants.ts';
 import { isAirborne } from './damage.ts';
 import { ST, type Entity } from './sim-types.ts';
@@ -17,11 +18,21 @@ const ORDERED_SPEED = 1.4;
 export function effectiveSpeed(e: Entity): number {
   if (e.statusTime[ST.stun] > 0 || e.statusTime[ST.root] > 0) return 0;
   const speed = e.marchUntil > 0 ? e.speed * ORDERED_SPEED : e.team === 1 && !e.target && Math.max(Math.abs(e.x), Math.abs(e.z)) > MARCH_FROM ? e.speed * MARCH_SPEED : e.speed;
-  return e.statusTime[ST.slow] > 0 ? speed * (1 - e.statusPower[ST.slow]) : speed;
+  return (e.statusTime[ST.slow] > 0 ? speed * (1 - e.statusPower[ST.slow]) : speed) * e.pace;
 }
 
-/** Moves toward a point; returns true once within `stop` metres of it. */
+const CLIFFS_FROM = CLIFFS[0].x1;
+
+/** Moves toward a point, on foot around the cliffs of the gorge; returns true once within `stop` metres of it. */
 export function stepToward(e: Entity, tx: number, tz: number, dt: number, stop = 0): boolean {
+  if (Math.min(e.x, tx) < CLIFFS_FROM && !isAirborne(e)) {
+    const [vx, vz] = aroundCliffs(e.x, e.z, tx, tz);
+    if (vx !== tx || vz !== tz) { straight(e, vx, vz, dt, 0); return false; }
+  }
+  return straight(e, tx, tz, dt, stop);
+}
+
+function straight(e: Entity, tx: number, tz: number, dt: number, stop: number): boolean {
   const dx = tx - e.x, dz = tz - e.z;
   const d = Math.hypot(dx, dz);
   if (d <= stop + 0.02) return true;
@@ -82,4 +93,5 @@ export function separate(world: World, e: Entity): void {
   });
   e.x = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, e.x + px));
   e.z = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, e.z + pz));
+  if (!air && e.x < CLIFFS_FROM) [e.x, e.z] = outOfCliffs(e.x, e.z);
 }

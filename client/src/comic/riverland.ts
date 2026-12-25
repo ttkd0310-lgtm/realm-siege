@@ -5,18 +5,19 @@ import { BODY, INK } from './comic-shading.ts';
 import { Figure, fuse, STILL } from './figure.ts';
 import { hash } from './landscape.ts';
 import { block, bone, egg, loft, strand } from './sculpt.ts';
-import { CROSSING, deckY, elevation, groundY, heightShader, PONDS, SPAN, STEP, stream, surfaceY, WATER, WIDTH } from './terrain.ts';
+import { CROSSING, deckY, elevation, FORD, fordState, groundY, heightShader, PONDS, SPAN, STEP, stream, surfaceY, WATER, WIDTH } from './terrain.ts';
 
 function water(clock: { value: number }): MeshLambertMaterial {
   const mat = new MeshLambertMaterial();
   mat.onBeforeCompile = shader => {
     shader.uniforms.uElevation = { value: elevation };
     shader.uniforms.uRiverTime = clock;
+    shader.uniforms.uIce = fordState.ice;
     shader.vertexShader = 'varying vec2 vRiver;\n' + shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nvRiver = (modelMatrix * vec4(position, 1.)).xz;');
     shader.fragmentShader = heightShader + `
       varying vec2 vRiver;
-      uniform float uRiverTime;
+      uniform float uRiverTime, uIce;
       float fleck(vec2 p) { return fract(sin(dot(p, vec2(37.2, 83.1))) * 4578.1); }
       ` + shader.fragmentShader.replace('#include <map_fragment>', `
       vec2 p = vRiver;
@@ -35,6 +36,16 @@ function water(clock: { value: number }): MeshLambertMaterial {
         col += vec3(.39,.51,.48) * (.66 + .32 * sin(t * 1.9 + seed * 57.));
       vec2 deck = vec2(abs(p.x) - ${CROSSING}, p.y - sign(p.x) * ${STEP});
       if (abs(deck.x - .7) < ${SPAN} && abs(deck.y + .9) < ${WIDTH}) col *= vec3(.44,.58,.7);
+      // The lich can freeze the near stream: pale plates with dark cracks between them.
+      if (uIce > .5 && p.x > 45. && p.x < 70.) {
+        vec2 g = p * .42 + .35 * sin(p.yx * .9), cell = floor(g), f = fract(g);
+        float near = 9., next = 9.;
+        for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+          vec2 o = vec2(float(i), float(j)), c = o + vec2(fleck(cell + o), fleck(cell + o + 7.)) - f;
+          float r = dot(c, c); if (r < near) { next = near; near = r; } else next = min(next, r);
+        }
+        col = mix(vec3(.24,.52,.7), mix(vec3(.62,.86,.96), vec3(.9,.98,1.), step(.5, fleck(cell))), smoothstep(.02, .06, sqrt(next) - sqrt(near)));
+      }
       diffuseColor.rgb = col;`);
   };
   return mat;
@@ -95,6 +106,10 @@ export function makeRivers() {
   const clock = { value: 0 };
   const root = new Group(), timber = new Figure(), reeds = new Figure();
   const sheet = new PlaneGeometry(48, 204).rotateX(-Math.PI / 2), blue = water(clock);
+  const near = new Mesh(new PlaneGeometry(16, 78).rotateX(-Math.PI / 2), blue);
+  near.position.set(FORD, WATER - 0.05, 0);
+  root.add(near);
+  for (let i = -15; i <= 14; i++) if (Math.abs(i) > 3) bank(reeds, FORD + (i % 2 ? -3.9 : 3.9) + 0.7 * Math.sin(i * 0.48), i * 2, i + 90);
   for (const side of [-1, 1]) {
     const pool = new Mesh(sheet, blue);
     pool.position.set(side * CROSSING, WATER - 0.05, 0);

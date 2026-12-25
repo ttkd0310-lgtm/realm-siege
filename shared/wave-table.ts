@@ -91,12 +91,14 @@ export function monsterDmgScale(night: number): number {
   return DMG_BY_NIGHT[Math.max(0, Math.min(DMG_BY_NIGHT.length, night) - 1)];
 }
 /** The first boss is drawn by lot, so whichever comes must be about as strong as the others. */
-const FIRST_BOSS = { hp: 26000, dmg: 200 };
+const FIRST_BOSS = { hp: 36000, dmg: 180 };
+/** Long enough on their feet to show what they can do. */
+const BOSS_STAMINA = 1.7;
 export const firstBossScale = (night: number, boss: { hp: number; dmg: number }): { hp: number; dmg: number } =>
   (night === BOSS_NIGHTS[0] ? { hp: Math.min(1, FIRST_BOSS.hp / boss.hp), dmg: Math.min(1, FIRST_BOSS.dmg / boss.dmg) } : { hp: 1, dmg: 1 });
 /** Bosses met early are younger. */
 export function bossHpScale(night: number, players: number): number {
-  return (night <= 5 ? 0.45 : night <= 8 ? 0.8 : 1) * (0.5 + 0.5 * players);
+  return BOSS_STAMINA * (night <= 5 ? 0.45 : night <= 8 ? 0.8 : 1) * (0.5 + 0.5 * players);
 }
 
 /** Gold every player earns from killing the whole horde of a night. */

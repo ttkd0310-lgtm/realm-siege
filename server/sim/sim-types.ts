@@ -11,6 +11,7 @@ import type { ReadySkill } from '../../shared/sigil-catalog.ts';
 import type { Card, SquadBuild } from '../../shared/squad-build.ts';
 import type { StrikeId } from '../../shared/strikes.ts';
 import type { EliteTrait } from '../../shared/wave-table.ts';
+import type { BossState } from './boss-moves.ts';
 import type { HeroGrowth } from './hero-control.ts';
 import type { PlayerMods } from './stat-modifiers.ts';
 
@@ -106,6 +107,15 @@ export interface Entity {
   /** Gold it carries off, and whose. */
   loot: number;
   lootOf: number;
+  /** What the ground under it does, looked up a few times a second; see terrain.ts. */
+  pace: number;
+  hidden: boolean;
+  covered: boolean;
+  wetUntil: number;
+  /** Factor already worked into `range` by the hill. */
+  reachK: number;
+  /** The blows of a boss; null until its first one and for everything else. */
+  boss: BossState | null;
 }
 
 export interface Building {

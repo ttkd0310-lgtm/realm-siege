@@ -4,6 +4,8 @@ import { Mesh, MeshBasicMaterial, RingGeometry, type Group, type PerspectiveCame
 import { actorById } from '../../shared/actor-catalog.ts';
 import { REGIONS, SITES, unavailable, VISIT_RADIUS, type VisitView } from '../../shared/expeditions.ts';
 import type { MatchView } from '../../shared/protocol.ts';
+import { canTurn, TERRAIN } from '../../shared/terrain-sides.ts';
+import { surfaceY } from './comic/terrain.ts';
 import { makeLair, makeSongStone } from './comic/wild-models.ts';
 import { h, setHtml } from './ui/dom-helpers.ts';
 import { icon } from './ui/icon-set.ts';
@@ -33,6 +35,8 @@ export class WildSites {
   private pool: HTMLElement[] = [];
   private circles: Mesh<RingGeometry, MeshBasicMaterial>[] = [];
   private labels: HTMLElement[] = [];
+  /** What a hero can do with the land, over the spot where it is done. */
+  private lands = TERRAIN.map(() => h('div', { class: 'panel site-label land-label', hidden: true }));
 
   constructor(scene: Scene) {
     this.scene = scene;
@@ -48,6 +52,7 @@ export class WildSites {
       this.signs.append(label);
       this.labels.push(label);
     });
+    this.signs.append(...this.lands);
     this.signs.style.cssText = 'position:absolute;inset:0;pointer-events:none;overflow:hidden';
   }
 
@@ -66,6 +71,20 @@ export class WildSites {
       label.hidden = false;
       label.style.transform = `translate(${(at.x + 1) * 50}vw, ${(1 - at.y) * 50}vh) translate(-50%,-50%)`;
       setHtml(label, `${icon(s.icon)}${s.name}${aimed && visit.progress ? ' · ' + visit.progress + '%' : ''}`);
+    });
+    TERRAIN.forEach((t, i) => {
+      const label = this.lands[i], land = playing ? view.terrain?.[t.side] : undefined, [x, z] = t.mark;
+      label.hidden = true;
+      if (!land || !canTurn(t, land)) return;
+      const near = !!hero && Math.hypot(hero.x - x, hero.z - z) < 15, night = view!.phase === 'night';
+      // By day the words are only for whoever comes and looks.
+      if (!night && !near) return;
+      const at = spot.set(x, surfaceY(x, z) + 4.5, z).project(camera);
+      if (at.z > 1 || Math.abs(at.x) > 0.87 || at.y > 0.75 || at.y < -0.48) return;
+      label.hidden = false;
+      label.style.transform = `translate(${(at.x + 1) * 50}vw, ${(1 - at.y) * 50}vh) translate(-50%,-50%)`;
+      const share = Math.round(land.progress * 100);
+      setHtml(label, `${icon(t.icon)}<span><b>${t.act}</b>${share ? ` · ${share}%` : near ? `<small>${night ? 'Đứng trong vòng 2 giây. ' : 'Khi đêm xuống, đứng đây 2 giây. '}${t.gain}</small>` : ''}</span>${share ? `<i style="width:${share}%"></i>` : ''}`);
     });
     const lair = playing ? view.lair : null, stones = playing ? view.stones : [];
     if (lair && !this.lair) this.scene.add((this.lair = makeLair()).root);

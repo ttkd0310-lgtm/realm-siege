@@ -157,6 +157,8 @@ test('the abyss king leans on his horde, the grove heals its king, the wyrm burn
   assert.equal(k.e.statusTime[ST.guard], 0);
   const g = boss('m_sporeking', 0.6, 70);
   g.run(1);
+  // Its own healing blow is tried in boss-moves.test.ts.
+  g.e.boss!.nextAt = Infinity;
   const hp = g.e.hp;
   g.run(3);
   assert.ok(g.e.hp > hp);

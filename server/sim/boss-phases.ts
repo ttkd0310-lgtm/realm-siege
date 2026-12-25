@@ -3,7 +3,7 @@ import { findActor } from '../../shared/actor-catalog.ts';
 import { isInsideCastle, outwardOf, sideFacing, sidePoint, structureAt, tangentOf } from '../../shared/castle-layout.ts';
 import { HORDES } from '../../shared/wave-table.ts';
 import { applyStatus, damageBuilding, damageStructure, heal, isAirborne, round1 } from './damage.ts';
-import { addClimb, burrow, spawnAround } from './monster-tricks.ts';
+import { addClimb, spawnAround } from './monster-tricks.ts';
 import { nearestHouse } from './strike-forces.ts';
 import type { Entity } from './sim-types.ts';
 import type { World } from './world.ts';
@@ -83,7 +83,8 @@ function enterPhase(world: World, e: Entity, phase: number): string {
       return 'bốc cháy, đi thẳng tới chính điện!';
     case 'm_broodqueen':
       if (second) {
-        burrow(world, e);
+        e.trickAt = 0;
+        if (e.boss) e.boss.nextAt = 0;
         return 'chui xuống đất. Coi chừng trong sân!';
       }
       e.flying = true;

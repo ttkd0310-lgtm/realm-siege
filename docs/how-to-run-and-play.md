@@ -55,6 +55,30 @@ Mỗi tướng được ghé một nơi mỗi ngày và phải đổi nơi so v�
 
 **Tin miễn phí cho cả đội** đến ngay khi tướng hoàn tất chuyến đi. Mỗi chuyến cho biết hướng đánh, loại quái, tinh anh và thêm một mũi đánh chưa rõ nếu còn. Bạn bè có thể đi cùng lúc để dò nhiều mũi. Nút dùng vàng vẫn hoạt động nếu cần tin ngay. Đêm đầu và đêm đánh lại đã biết sẵn tin.
 
+### Địa hình và trùm trong bản 28
+
+Đầu đêm, đất ngoài mỗi mặt thành đang giúp quái. Khi đêm xuống, bấm nút trong bảng **Địa hình** (hoặc tự đưa tướng ra vòng sáng ngoài thành) và đứng đó **2 giây** để lật đất về phía mình. Nên chờ lúc quái đông trên đất đó. Sáng ra đất trở lại như cũ.
+
+| Mặt | Đất | Lúc đầu | Việc của tướng | Được gì |
+| --- | --- | --- | --- | --- |
+| Bắc | Rừng rậm | Quái nấp trong rừng: cung, phép và tháp không ngắm được tới khi nó ra tay. | Đốt rừng | Rừng cháy 30 giây, con nào đi qua cũng bỏng nặng. Cả đêm quái hết chỗ nấp. |
+| Đông | Suối và cầu | Quái chạy qua cầu rất nhanh. | Phá cầu | Quái trên cầu rơi xuống. Cả bầy phải lội, chậm một nửa và ướt: trúng phép đau hơn 30%. |
+| Nam | Đồi cao | Cung thủ và máy bắn đá của quái leo lên đồi, bắn xa hơn 35%. | Chiếm đồi | Quân bắn xa ở mặt này bắn xa hơn và đau hơn 25%, tới khi quái chiếm lại. |
+| Tây | Hẻm đá | Vách đá che cho quái: tên và tháp gây ít hơn một nửa sát thương. | Lăn đá | Đá đè cả đám trong hẻm. Vách sập hết chỗ che, lối đi ngổn ngang nên quái chậm một nửa. |
+
+Tám trùm có chiêu riêng và báo trước bằng vệt đỏ trên đất. Đánh đúng điểm yếu thì trùm nằm choáng, mọi đòn đau hơn 50%. Bấm tên trùm trong bảng **Đêm tới** để xem đủ chiêu và cách tránh.
+
+| Trùm | Nó muốn gì | Điểm yếu |
+| --- | --- | --- |
+| Cốt Long | Quét sạch quân trên tường | Bắn đủ mạnh lúc nó bổ xuống thì nó rơi, nằm choáng 6 giây. |
+| Vua Khổng Lồ | Đập tường và đưa lính của nó vào sân | Cho cận chiến và tướng đánh vào chân: đủ đòn thì nó ngã sấp 5 giây. |
+| Vua Lich | Đứng xa, gọi quân đã chết của bạn dậy đánh bạn | Tướng đánh trúng lúc nó gọi hồn: nó choáng 5 giây và mất lượt gọi. |
+| Nữ Hoàng Sâu | Đẻ trứng giữa sân | Vừa trồi lên nó mệt lử 4 giây, đó là lúc dồn hết chiêu. |
+| Bạo Long Hỏa Ngục | Đốt từng nhà | Húc xong nó kẹt sừng vào tường 4 giây. Cuối trận nó bay: để dành đòn kéo xuống đất. |
+| Chúa Tể Vực Thẳm | Nhảy bổ vào chỗ đông quân nhất | Nhảy xong kiếm cắm ngập đất, nó hở 3,5 giây. |
+| Đế Vương Vực Thẳm | Săn tướng của bạn | Đánh đủ mạnh lúc nó giơ lưỡi hái thì nó khựng 4 giây. Chém hụt sau Chớp bóng nó cũng hở. |
+| Chúa Rừng Bào Tử | Đứng lì ngoài tường, tự hồi máu | Dồn đòn lúc nó nở hoa: ngắt được hồi máu và nó choáng 4 giây. |
+
 ### Dò tin bằng vàng và phép nộ
 
 Từ ngày thứ hai, vào **Đêm tới** và chọn **Dò bầy quái** để biết hướng đánh, loại quái và số tinh anh. **Dò một mũi đánh** mở từng toán đặc biệt để cả đội chọn cách chống. Giá vàng ghi ngay trên nút. Một người trả tiền, cả đội nhận tin. Nếu chưa có tin, hướng đánh lộ lúc trời tối và từng mũi đánh lộ khi xuất phát. Đêm đầu và đêm đánh lại đã có sẵn tin.

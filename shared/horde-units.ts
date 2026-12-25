@@ -80,7 +80,7 @@ export const HORDE_UNITS: ActorSpec[] = [
     physRes: 0.25, block: 8, siege: 3, gold: 600, counters: 'Trùm mọc cánh ở cuối trận và đốt từng nhà: để dành đòn kéo xuống đất',
     skill: skill('Hơi lửa', 10, 'enemyNear', 'fireExplosion', 6,
       [{ op: 'damage', amount: 220, dtype: 'magic', area: 'radius' }, { op: 'status', to: 'enemies', status: 'dot', seconds: 4, power: 30 }], { range: 16 }) },
-  { id: 'm_broodqueen', name: 'Nữ Hoàng Sâu', cls: M, shape: 'beast', color: 0x8c9a2e, scale: 3.6, hp: 26000, dmg: 190, speed: 3, interval: 1.4, splash: 2.5, range: 3.4,
+  { id: 'm_broodqueen', name: 'Nữ Hoàng Sâu', cls: M, shape: 'beast', color: 0x8c9a2e, scale: 3.6, hp: 38000, dmg: 190, speed: 3, interval: 1.4, splash: 2.5, range: 3.4,
     physRes: 0.25, block: 8, siege: 2.5, gold: 500, counters: 'Trùm đẻ trứng: dọn sâu con rồi dồn đòn to',
     skill: skill('Đẻ trứng', 12, 'enemyNear', 'poisonCloud', 6,
       [{ op: 'summon', unit: 'm_ghoul', count: 6, seconds: 45 }, { op: 'damage', amount: 160, dtype: 'magic', area: 'radius' }], { range: 40, center: 'self' }) },
@@ -88,6 +88,7 @@ export const HORDE_UNITS: ActorSpec[] = [
     physRes: 0.3, block: 12, siege: 3, gold: 600, counters: 'Trùm công thành: kháng vật lý 30%, dùng phép và làm yếu',
     skill: skill('Ném đá tảng', 11, 'enemyNear', 'boulder', 6,
       [{ op: 'damage', amount: 260, dtype: 'phys', area: 'radius' }, { op: 'status', to: 'enemies', status: 'stun', seconds: 1 }], { range: 38 }) },
+  { id: 'm_egg', name: 'Trứng sâu', cls: M, shape: 'wraith', color: 0xc9d47a, scale: 1.2, hp: 150, dmg: 0, speed: 0, gold: 0, behavior: 'prop', counters: 'Đập vỡ trước khi nở thành ba quỷ ăn xác' },
   { id: 'm_phylactery', name: 'Lọ giấu hồn', cls: M, shape: 'wraith', color: 0x00e5ff, scale: 1.6, hp: 900, dmg: 0, speed: 0, gold: 0, behavior: 'prop', counters: 'Phá đủ ba lọ thì Vua Lich mới bị thương' },
   // ---- Chúa các hang ngoài thành ----
   { id: 'm_lair_ogre', name: 'Chúa Hang', cls: M, shape: 'giant', color: 0x6f7d4a, scale: 2.3, hp: 2600, dmg: 60, speed: 4, interval: 1.6, range: 3, splash: 1.5, gold: 0,

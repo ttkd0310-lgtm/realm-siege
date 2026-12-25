@@ -132,6 +132,7 @@ function grow(world: World, e: Entity): void {
   e.siege = next.siege;
   e.speed = next.speed;
   e.range = next.range;
+  e.reachK = 1;
   e.interval = next.interval;
   e.flying = next.flying;
   e.skills = plainSkills(next);

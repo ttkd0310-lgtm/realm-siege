@@ -8,6 +8,7 @@ import { startCast } from './cast-poses.ts';
 import type { GameSounds } from './audio/game-sounds.ts';
 import type { CameraController } from './camera-controller.ts';
 import type { GameState } from './game-state.ts';
+import { bossFell, bossStage, startMove } from './boss-moves.ts';
 import type { GroundWarnings } from './ground-warnings.ts';
 import type { HitFeedback } from './hit-feedback.ts';
 import type { ProjectileView } from './projectile-view.ts';
@@ -38,6 +39,8 @@ function heightAt(x: number, z: number, onWall: number, onGround: number): numbe
 
 export function playFxEvents(events: FxEvent[], t: FxTargets): void {
   t.vfx.onUltimateLand = (_x, _z, radius) => { t.camera.addShake(1.5); t.sounds.boom(radius); t.impact(); };
+  bossStage.vfx = t.vfx;
+  bossStage.shake = n => t.camera.addShake(n);
   for (const ev of events) {
     switch (ev[0]) {
       case 's': {
@@ -70,6 +73,13 @@ export function playFxEvents(events: FxEvent[], t: FxTargets): void {
       case 'g':
         t.warnings.show(ev[1], ev[2], ev[3], ev[4]);
         break;
+      case 'm': {
+        const [, id, move, shape, x, z, x2, z2, size, wind, act] = ev;
+        startMove(id, move, x, z, x2, z2, wind, act);
+        if (move === 'broken') t.warnings.cancel(id);
+        else t.warnings.mark(id, shape, x, z, x2, z2, size, wind);
+        break;
+      }
       case 'p': {
         const from = t.state.tracks.get(ev[1]), to = t.state.tracks.get(ev[2]);
         t.sounds.shot(ev[3]);
@@ -92,6 +102,7 @@ export function playFxEvents(events: FxEvent[], t: FxTargets): void {
       case 'd': {
         const [, x, z, scale] = ev;
         t.sounds.death(scale);
+        if (scale >= 2.5 && bossFell(x, z)) break;
         t.vfx.burst(x, surfaceY(x, z), z, scale, 0xd9cdb4, scale >= 3 ? 26 : 5);
         if (scale >= 3) {
           t.vfx.play('fireExplosion', x, z, scale * 2.2);

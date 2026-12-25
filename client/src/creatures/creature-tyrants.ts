@@ -28,7 +28,7 @@ export function broodQueen(color: number): CreatureRig {
     const z = 0.35 - i * 0.42, hip = kit.joint(body, [s * 0.34, 0.02, z]), out = s * (1.25 + (i === 1 ? 0.15 : 0)), aim = (1 - i) * 0.7;
     kit.add(hip, strand([[0, 0, 0], [out * 0.5, 0.72, aim * 0.5], [out * 0.92, 0.1, aim * 0.9], [out * 1.1, -0.93, aim * 1.1]], 0.16, 0.03, 6, 8), i % 2 ? shell : dark);
     kit.add(hip, spike(0.07, 0.34), bone, [out * 0.5, 0.74, aim * 0.5], [0, 0, -s * 0.5]);
-    kit.animate(p => { hip.rotation.y = p.moving ? Math.sin(p.time * 6 + i * 2 + (s > 0 ? Math.PI : 0)) * 0.24 : 0; });
+    kit.animate(p => { hip.rotation.y = p.moving ? Math.sin((p.stride ?? p.time * 6) + i * 2 + (s > 0 ? Math.PI : 0)) * 0.24 : 0; });
   }
   for (const s of [-1, 1]) {
     // Scythe arms held high.

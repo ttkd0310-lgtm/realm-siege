@@ -109,6 +109,24 @@
 #forecast .arrow.open { transform: translateY(-3px) rotate(45deg); }
 .night-event { margin: 6px 0; padding: 6px 9px; border: 2px solid var(--ink); border-radius: 9px; background: #4a2f7a; }
 .boss { display: flex; align-items: center; gap: 8px; margin: 6px 0; border: 2.5px solid var(--ink); border-radius: 10px; background: linear-gradient(90deg, #a8302a, #3b1a2c); }
+.boss { cursor: pointer; }
+.boss:hover { filter: brightness(1.15); }
+.brief-head > .pic { flex: none; width: 54px; height: 54px; }
+.brief .moves li { padding-left: 0; }
+.brief .moves li::before { content: none; }
+#terrain-bar { padding: 7px 9px 9px; font-size: 12.5px; }
+#terrain-bar h4 { margin: 0 0 3px; font-size: 13px; color: var(--gold); }
+.land { position: relative; display: flex; align-items: center; gap: 5px; margin-top: 4px; padding: 3px 5px 5px 3px; overflow: hidden; border: 2px solid var(--ink); border-radius: 9px; background: #6b2f2c; line-height: 1.12; cursor: pointer; box-shadow: 0 2px 0 var(--ink); }
+.land:not(.ours):hover { background: #8d3f36; }
+.land[aria-disabled] { opacity: .6; }
+.land.ours { background: #25533a; cursor: default; box-shadow: none; }
+.land b { display: block; font-size: 13.5px; }
+.land > .ico { flex: none; width: 30px; height: 30px; }
+.land > span { flex: 1; min-width: 0; }
+.land small { display: block; font-size: 11px; }
+.land i { flex: none; width: 16px; font-size: 18px; font-style: normal; font-weight: 900; text-align: center; color: var(--gold); }
+.land.ours i { color: var(--good); }
+.land em { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--gold); transition: width .15s linear; }
 .boss .pic { width: 56px; height: 52px; }
 .boss small { color: #ffc2b5; font-weight: 700; }
 .boss b { display: block; font-size: 14.5px; line-height: 1.1; }

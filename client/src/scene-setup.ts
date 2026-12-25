@@ -5,6 +5,7 @@ import {
 import { Backdrop } from './comic/backdrop.ts';
 import { comic, installComicBands, setComicPasses } from './comic/comic-shading.ts';
 import { ash, makeGround, makeWilds } from './comic/landscape.ts';
+import { LandSides } from './comic/land-sides.ts';
 import { makeRivers } from './comic/riverland.ts';
 import { LivingWorld } from './comic/living-world.ts';
 import type { GameState } from './game-state.ts';
@@ -31,6 +32,7 @@ export class SceneSetup {
   private backdrop = new Backdrop();
   private ground = makeGround(4);
   private rivers = makeRivers();
+  private land = new LandSides();
   private richBanks = true;
   private outdoors = new LivingWorld();
   private sky = new Color();
@@ -48,7 +50,7 @@ export class SceneSetup {
     this.sun.position.set(-60, 120, 70);
     comic.sun.value.copy(this.sun.position).normalize();
     this.scene.add(this.sun, this.hemi, new AmbientLight(0xffffff, 0.18));
-    this.scene.add(this.ground, this.rivers.root, makeWilds(), this.outdoors.root, this.torches.root, this.backdrop.root);
+    this.scene.add(this.ground, this.rivers.root, this.land.root, makeWilds(), this.outdoors.root, this.torches.root, this.backdrop.root);
     // Haze starts behind whatever the camera looks at, so the field stays crisp at any zoom.
     this.scene.onBeforeRender = (_r, _s, camera) => {
       const down = Math.max(0.2, camera.matrixWorld.elements[9]), reach = Math.min(260, camera.matrixWorld.elements[13] / down);
@@ -82,6 +84,7 @@ export class SceneSetup {
     if (ratio !== null) this.renderer.setPixelRatio(ratio);
     const want = night ? 1 : 0;
     this.rivers.update(dt, state);
+    this.land.update(dt, state);
     this.backdrop.update(dt);
     if (this.nightAmount !== want) {
       const step = dt / 3;

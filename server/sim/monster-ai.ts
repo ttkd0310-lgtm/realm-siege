@@ -11,7 +11,9 @@ import { applyStatus, damageBuilding, damageKeep, damageStructure, dealDamage, i
 import { blockAtWalls, separate, stepToward } from './movement.ts';
 import { tryAutoSkill } from './skill-casting.ts';
 import { isBossKind } from '../../shared/actor-catalog.ts';
+import { actBoss } from './boss-moves.ts';
 import { tickBoss } from './boss-phases.ts';
+import { landRoute } from './terrain.ts';
 import { tickAuras, wallTrick } from './monster-tricks.ts';
 import { actDenizen } from './wilds.ts';
 import { actBeast, thinkBeast } from './strike-beasts.ts';
@@ -37,7 +39,8 @@ export function thinkMonster(world: World, e: Entity): void {
   // Burners, thieves and the engines sent against the yard have eyes for houses only.
   if (!e.target && (e.def.behavior === 'burner' || e.def.behavior === 'thief' || e.strike === 'shellers')) e.targetBuilding = nearestHouse(world, e);
   if (e.target || e.targetBuilding) e.targetStructure = -1;
-  tryAutoSkill(world, e);
+  // A boss has blows of its own instead.
+  if (!isBossKind(e.def)) tryAutoSkill(world, e);
 }
 
 /** Nearest destroyed wall or gate on a side, if any is close enough to walk to. */
@@ -73,6 +76,7 @@ export function actMonster(world: World, e: Entity, dt: number): void {
   const bomber = e.def.behavior === 'bomber';
   if (e.def.behavior === 'burner') flyIn(world, e);
   if (e.def.behavior === 'thief' && !e.target && actThief(world, e, dt)) return;
+  if (isBossKind(e.def) && actBoss(world, e, dt)) return;
   if (actBeast(world, e, dt)) return;
   if (bomber && caughtOnStakes(world, e)) { explode(world, e); return; }
   let t = e.target;
@@ -96,7 +100,7 @@ export function actMonster(world: World, e: Entity, dt: number): void {
       // Shooters keep closing in, so they end up inside the defenders' range
       // instead of trading shots from the edge of theirs forever.
       const close = t.onWall ? e.range * 0.7 : Math.min(e.range * 0.7, SHOOTER_CLOSE);
-      if (isRanged(e) && d > close) stepToward(e, t.x, t.z, dt, close);
+      if (isRanged(e) && d > close && e.reachK <= 1) stepToward(e, t.x, t.z, dt, close);
     } else {
       stepToward(e, t.x, t.z, dt, reach * 0.9);
     }
@@ -133,6 +137,8 @@ function advanceOnWall(world: World, e: Entity, dt: number, bomber: boolean): bo
   const t = tangentOf(side, e.x, e.z);
   const out = outwardOf(side, e.x, e.z);
   if (out > WAIT_BEYOND && waitsForFront(world, e, side, dt)) return false;
+  const route = landRoute(world, e, side, out, t);
+  if (route) { stepToward(e, route[0], route[1], dt, 0); return false; }
   const breach = nearestBreach(world, side, t);
   if (breach) {
     const aligned = Math.abs(t - breach.t) <= breach.halfLength - 0.8;

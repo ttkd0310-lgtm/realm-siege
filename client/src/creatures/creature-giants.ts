@@ -71,7 +71,7 @@ export function giantFrame(kit: Kit, b: Build): Giant {
   };
   const right = arm(1), left = arm(-1);
   kit.animate(p => {
-    const walk = p.moving ? Math.sin(p.time * 5) * 0.4 : 0;
+    const walk = p.moving ? Math.sin(p.stride ?? p.time * 5) * 0.4 : 0;
     right.shoulder.rotation.x = blow(p, -walk - 0.1, b => -1.75 + b * 1.35);
     left.shoulder.rotation.x = walk + blow(p, 0, b => -0.5 + b * 0.4);
     right.shoulder.rotation.z = 0.16;
