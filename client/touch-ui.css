@@ -5,6 +5,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 body.touch { overscroll-behavior: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 body.touch #scene, .touch #squad-flags, .touch #skillbar, .touch #touch-dash, .touch #horn { touch-action: none; }
+/* The row it stands in lets presses through to the field, so the button takes them back. */
+.touch #touch-dash button { pointer-events: auto; }
 .touch { touch-action: pan-x pan-y; }
 .touch .key, .touch #xpbar button small, .touch .tool small, .touch .hero-side .dash, .touch #expedition kbd { display: none; }
 
