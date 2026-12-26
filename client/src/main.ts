@@ -321,6 +321,7 @@ const input = new InputController(setup.scene, canvas, camera.camera, state, {
 });
 uiRoot.append(input.preview.hint);
 squadFlags.onGrab = id => input.grab(id);
+input.flagNear = (x, y) => squadFlags.near(x, y);
 horn.onBlow = () => input.horn();
 
 projectiles.watch(state);

@@ -89,14 +89,13 @@ const calledOf = (world: World, p: PlayerState): Building[] => world.buildings.f
 export function blowHorn(world: World, p: PlayerState, x: number, z: number): string | null {
   const called = calledOf(world, p);
   if (called.length === 0) return 'Chưa có đội cận chiến hay thánh thú nào để gọi.';
+  // A doctrine may forbid leaving the castle: then nobody moves, and what was planned by day stands.
+  if (!isInsideCastle(x, z) && barred(p)) return 'Đang theo Tử thủ, quân không xông ra được.';
   const side = sideFacing(x, z), across = side === 0 || side === 2;
   called.forEach((b, i) => {
     const off = (i % 2 === 0 ? 1 : -1) * Math.ceil(i / 2) * APART;
-    postSquad(world, p, b.id, x + (across ? off : 0), z + (across ? 0 : off));
-    b.tonightOnly = true;
+    if (!postSquad(world, p, b.id, x + (across ? off : 0), z + (across ? 0 : off))) b.tonightOnly = true;
   });
-  // A doctrine may forbid leaving the castle: then nobody has moved.
-  if (!isInsideCastle(x, z) && barred(p)) return 'Đang theo Tử thủ, quân không xông ra được.';
   p.horn = [x, z];
   return null;
 }

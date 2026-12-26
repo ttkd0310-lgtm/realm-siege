@@ -6,7 +6,9 @@ import { botSteps } from '../shared/advice.ts';
 import { findActor } from '../shared/actor-catalog.ts';
 import { isInsideCastle, outwardOf, sideFacing, tangentOf } from '../shared/castle-layout.ts';
 import { parseCommand } from '../shared/protocol.ts';
+import { m as mod } from '../shared/tech-types.ts';
 import { Match } from '../server/sim/match.ts';
+import { withMods } from '../server/sim/stat-modifiers.ts';
 
 function stage(...units: string[]) {
   const m = new Match(4), w = m.world;
@@ -112,6 +114,17 @@ test('a horn left blowing falls silent at dawn, and there is nobody to call with
   assert.equal(s.squads[0].stance, 'hold');
   const t = stage('holy_hunter');
   assert.match(t.m.command(0, { t: 'horn', on: true, x: 0, z: 45 })!, /Chưa có đội/);
+});
+
+test('a horn refused by a doctrine leaves the plans of the day alone', () => {
+  const s = stage('holy_militia'), [b] = s.squads, p = s.w.players[0];
+  s.m.command(0, { t: 'post', id: b.id, x: 12, z: -12 });
+  s.night();
+  p.mods = withMods(p.mods, [mod('bulwark', 0.5)]);
+  assert.match(s.m.command(0, { t: 'horn', on: true, x: 0, z: 45 })!, /Tử thủ/);
+  assert.equal(p.horn, null);
+  s.dawn();
+  assert.deepEqual([b.pinned, b.rally], [true, [12, -12]]);
 });
 
 test('what was ordered at night ends at dawn, what was planned by day stays', () => {

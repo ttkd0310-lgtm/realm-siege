@@ -10,6 +10,8 @@ import { buildingName } from './ui/ui-context.ts';
 
 /** Metres over the ground, and pixels between two flags that would cover each other. */
 const TALL = 3.4, APART = 26;
+/** Half the height of a flag in pixels, as in hero-ui.css. */
+const HALF = 14;
 const DOING: Record<SquadDoing, string> = { guard: 'đang giữ', move: 'đang tới', fight: 'đang đánh', out: 'ở ngoài thành', dead: 'đã ngã' };
 
 /** Whether a squad fights on the side its own house looks to, which makes it stronger. */
@@ -28,6 +30,16 @@ export class SquadFlags {
   beat(id: number, good: boolean): void {
     const light = good ? '#ffcf4a' : '#ff6a55';
     this.flags.get(id)?.el.animate([{ scale: 1, boxShadow: `0 0 0 2px ${light}` }, { scale: 1.45, boxShadow: `0 0 16px 7px ${light}` }, { scale: 1 }], { duration: 520, easing: 'ease-out' });
+  }
+
+  /** The flag nearest to a point of the screen, measured to its middle. */
+  near(x: number, y: number): { id: number; far: number } {
+    let id = -1, far = Infinity;
+    for (const [k, f] of this.flags) {
+      const d = f.el.hidden ? Infinity : Math.hypot(f.x - x, f.y - HALF - y);
+      if (d < far) { id = k; far = d; }
+    }
+    return { id, far };
   }
 
   private make(id: number): Flag {

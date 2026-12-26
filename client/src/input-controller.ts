@@ -20,6 +20,8 @@ const TOWER_PICK_RADIUS = 3.2;
 const FOE_PICK_SLACK = 1.1;
 /** A click this close to a soldier on the screen, in pixels, means that soldier. */
 const SOLDIER_PICK_PX = 24;
+/** A pull may start this far from a soldier or flag: squads run while the player aims at them. */
+const GRIP_PX = 38;
 /** How tall a house is for a click on its walls or roof. */
 const HOUSE_HEIGHT = 4.5;
 /** While the right button is held the hero keeps following the cursor, this often. */
@@ -63,7 +65,9 @@ export class InputController {
   private lane: Mesh;
   private leading = false;
   /** Where on the screen a squad was taken hold of. */
-  private grip: { x: number; y: number } | null = null;
+  private grip: { x: number; y: number; tap: () => void } | null = null;
+  /** The squad whose flag is nearest to a point of the screen, and how far it is. */
+  flagNear: (x: number, y: number) => { id: number; far: number } = () => ({ id: -1, far: Infinity });
   private leadClock = 0;
   private held = new Set<string>();
   /** Direction last sent to the server. */
@@ -108,6 +112,8 @@ export class InputController {
       if (!onFlag(ev)) return;
       track(ev);
       if (ev.button === 2) this.rightClick();
+      // Something is in hand, such as the horn or a skill: the flag is only in the way of the spot.
+      else if (ev.button === 0 && state.place.type !== 'none') { ev.stopPropagation(); ev.preventDefault(); this.leftClick(ev.shiftKey); }
     }, true);
     // A finger keeps sending its moves to the flag it started on, so a drag is followed everywhere.
     addEventListener('pointermove', ev => { if (this.grip || onFlag(ev)) track(ev); });
@@ -127,9 +133,9 @@ export class InputController {
   }
 
   /** Takes hold of a squad by one of its soldiers or by its flag; where it is let go is where it goes. */
-  grab(id: number): void {
+  grab(id: number, tap: () => void = () => this.state.select(id)): void {
     if (this.state.place.type !== 'none') return;
-    this.grip = { ...this.screen };
+    this.grip = { ...this.screen, tap };
     this.state.command(id);
   }
 
@@ -143,8 +149,8 @@ export class InputController {
     const { state } = this, id = state.commanding, grip = this.grip!;
     this.letSquadGo();
     if (id < 0) return;
-    // Pressed and not pulled: the player wants to look at the squad.
-    if (Math.hypot(ev.clientX - grip.x, ev.clientY - grip.y) < DRAG_PX) { state.select(id); return; }
+    // Pressed and not pulled: an ordinary click on what lies there.
+    if (Math.hypot(ev.clientX - grip.x, ev.clientY - grip.y) < DRAG_PX) { grip.tap(); return; }
     const over = document.elementFromPoint(ev.clientX, ev.clientY), p = this.pointOn(this.ground);
     // Let go over a panel: nothing was meant.
     if (!p || !over || (over !== dom && !over.closest('#squad-flags'))) return;
@@ -185,6 +191,15 @@ export class InputController {
   }
 
   private leftClick(keepPlacing: boolean): void {
+    const phase = this.state.view?.phase;
+    if (phase !== 'day' && phase !== 'night') return;
+    // Near a squad only the pull tells what is meant, so a monster or a tower beside it does not take the press.
+    const squad = this.state.place.type === 'none' ? this.squadInReach() : -1;
+    if (squad >= 0) this.grab(squad, () => this.click(false));
+    else this.click(keepPlacing);
+  }
+
+  private click(keepPlacing: boolean): void {
     const { state } = this;
     const view = state.view;
     if (!view || (view.phase !== 'day' && view.phase !== 'night')) return;
@@ -200,7 +215,7 @@ export class InputController {
     if (tower) { state.select(tower.id); return; }
     if (place.type === 'none') {
       const squad = this.squadUnderCursor();
-      if (squad >= 0) { this.grab(squad); return; }
+      if (squad >= 0) { state.select(squad); return; }
     }
     const p = this.pointOn(this.ground);
     if (!p) return;
@@ -229,6 +244,17 @@ export class InputController {
   private pixelsTo(x: number, y: number, z: number): number {
     const v = this.spot.set(x, y, z).project(this.camera), { innerWidth: w, innerHeight: h } = globalThis;
     return v.z > 1 ? Infinity : Math.hypot((v.x - this.ndc.x) * w, (v.y - this.ndc.y) * h) / 2;
+  }
+
+  /** House id of the player's own squad nearest to the cursor, by its flag or one of its soldiers. */
+  private squadInReach(): number {
+    const { state } = this, flag = this.flagNear(this.screen.x, this.screen.y);
+    let best = flag.far < GRIP_PX ? flag.id : -1, bestD = Math.min(flag.far, GRIP_PX);
+    for (const b of state.squads) for (const id of b.members) {
+      const t = state.tracks.get(id), d = t ? this.pixelsTo(t.x, t.y + 1, t.z) : Infinity;
+      if (d < bestD) { best = b.id; bestD = d; }
+    }
+    return best;
   }
 
   /** House id of the player's own squad with a soldier under the cursor; a monster closer to it goes first. */
