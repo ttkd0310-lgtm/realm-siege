@@ -52,6 +52,15 @@ export class CameraController {
     });
   }
 
+  /** Two fingers: how much further apart they are, and how far they moved together in pixels. */
+  pinch(wider: number, dx: number, dy: number): void {
+    this.wantDistance = Math.max(MIN_DIST, Math.min(MAX_DIST, this.wantDistance / wider));
+    if (this.follow) return;
+    const k = 2 * Math.tan(FOV * Math.PI / 360) * this.distance / innerHeight;
+    this.target.x -= dx * k;
+    this.target.z -= dy * k / Math.sin(this.pitch);
+  }
+
   /** Adds screen shake; strength is roughly metres of displacement. */
   addShake(strength: number): void {
     this.shake = Math.min(1.6, Math.max(this.shake, strength));

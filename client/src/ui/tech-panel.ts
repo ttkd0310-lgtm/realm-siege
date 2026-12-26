@@ -6,6 +6,7 @@ import { BRANCH_NAMES, DOCTRINE_TIER, TECH_NODES, techBarred, techHint, techPrer
 import { nodePic } from './art.ts';
 import { esc, h, locked, onAction, setHtml } from './dom-helpers.ts';
 import { icon } from './icon-set.ts';
+import { keyNote } from '../touch.ts';
 import { BRANCH_USES, techCloses, techGives, techNext, techUse } from './tech-use.ts';
 import type { UiContext } from './ui-context.ts';
 
@@ -91,7 +92,7 @@ export class TechPanel {
     }).join('')).join('');
     setHtml(this.root, `<div class="table-head"><div><h2>Cây công nghệ · ${FACTIONS[me.faction].name}</h2>
         <div class="dim">Bấm một ô để xem. Mỗi nhánh học từ trên xuống. Mỗi sáng được 2 điểm, mỗi cấp Học viện thêm 1.</div></div>
-        <div class="points">${icon('tech')}<b>${me.techPoints}</b> điểm</div><button data-act="close">Đóng (T)</button></div>
+        <div class="points">${icon('tech')}<b>${me.techPoints}</b> điểm</div><button data-act="close">Đóng${keyNote(' (T)')}</button></div>
       <div class="tech-body"><div class="branches">${map}</div><div class="tech-side">${this.detail(shown, me, owned, shown === hint)}</div></div>`);
   }
 }

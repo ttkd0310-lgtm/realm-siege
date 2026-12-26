@@ -6,9 +6,10 @@ import { wonDifficulty } from '../progress-store.ts';
 import { unitPic } from './art.ts';
 import { icon } from './icon-set.ts';
 import { esc, h, hex, onAction, setHtml } from './dom-helpers.ts';
+import { isTouch } from '../touch.ts';
 import type { UiContext } from './ui-context.ts';
 
-const HELP = `
+const KEY_HELP = `
 <p><b>Mục tiêu:</b> cùng nhau giữ Chính điện ở giữa thành qua 10 đêm.</p>
 <p><b>Ban ngày:</b> chọn quân ở thanh dưới rồi đặt nhà ở bất kỳ chỗ nào còn trống trong sân (R để xoay). Chỗ đặt nhà rất quan trọng: đội giữ đúng mặt của nhà mình thì đánh mạnh hơn 50% và bù lính nhanh gấp đôi (nhà ở góc được cả hai mặt, mỗi mặt một nửa), mỗi loại quân có một thế nhà riêng, còn nhà đứng sát nhau thì cháy lây. Mỗi ngày chỉ dời được 1 nhà cũ. Mỗi công trình nuôi một đội quân và tự bổ sung lính chết.</p>
 <p><b>Ban đêm:</b> quân tự đánh. Xạ thủ và pháp sư đứng dàn trên tường và tự chạy tới mặt có quái, trừ đội bạn đã chọn mặt. Đoạn tường dưới chân còn thì hầu hết quái không làm họ bị thương, chỉ loài leo, nhảy, bay và thợ săn lưới đánh tới được; tường sập thì họ rơi xuống sân. Quân cận chiến chờ sau cổng.</p>
@@ -18,6 +19,17 @@ const HELP = `
 <p><b>Tướng:</b> chuột phải để đi, chuột phải vào quái để đánh con đó, A để vừa đi vừa đánh, S để dừng, Shift để lướt. Q, W, E, R dùng chiêu theo hướng con trỏ. Mỗi cấp được 1 điểm: bấm dấu + trên chiêu hoặc Alt và phím chiêu. Chiêu bậc 3 thì tiến hóa, cấp 6 học chiêu cuối. H mở bảng tướng. Thích chạy bằng WASD thì đổi trong bảng cài đặt. Phím 1 đến 6 dùng chiêu của đội quân và thánh thú.</p>
 <p><b>Góc nhìn:</b> camera bám theo tướng, G để thả camera tự do, lăn chuột để thu phóng, F để hạ thấp góc nhìn như phim. T mở cây công nghệ, N mở sổ tay, Esc huỷ.</p>
 <p><b>Cây công nghệ</b> (phím T) mở khóa nghề mới, công trình mới và thánh thú, và đổi luật chơi theo hướng bạn chọn.</p>`;
+
+/** The same for fingers: only the parts that differ. */
+const TOUCH_HELP: Record<string, string> = {
+  'Điều quân:': 'giữ cờ tròn trên đầu một đội, kéo tới chỗ muốn rồi thả. Quân bắn xa chạy trên tường tới đoạn gần nhất. Nút kèn: bấm rồi chạm một chỗ, mọi đội cận chiến và đội bay lao tới đó, bấm lần nữa thì về giữ thành. Không ra lệnh thì quân tự lo; lệnh kéo quân ban đêm hết khi trời sáng.',
+  'Tướng:': 'chạm đất để đi, chạm quái để đánh con đó, giữ và kéo trên đất để dẫn tướng theo ngón tay. Chạm ô chiêu để tung vào quái gần nhất; giữ ô chiêu, kéo ra để ngắm rồi thả, kéo về ô để hủy. Mỗi cấp được 1 điểm: bấm dấu + trên chiêu. Chiêu bậc 3 thì tiến hóa, cấp 6 học chiêu cuối. Bấm vào ảnh tướng để mở bảng tướng.',
+  'Góc nhìn:': 'hai ngón kéo để dời màn hình, chụm hoặc mở để thu phóng. Nút Về tướng cho camera bám lại tướng. Giữ lâu trên một nút hay thẻ để xem chú thích.',
+};
+const help = (): string => !isTouch() ? KEY_HELP : KEY_HELP.split('\n').map(line => {
+  const name = /<b>(.*?)<\/b>/.exec(line)?.[1] ?? '', own = TOUCH_HELP[name];
+  return own ? `<p><b>${name}</b> ${own}</p>` : line.replace(/ \(phím [A-Z]\)| \(R để xoay\)/g, '');
+}).join('\n');
 
 /** In measured matches these two forgive a slow player the most. */
 const EASY_FACTIONS: ReadonlyArray<string> = ['holy', 'fury'];
@@ -47,7 +59,7 @@ export class LobbyScreen {
       h('div', { id: 'lobby-body' }),
       h('details', { class: 'help panel' }, h('summary', { text: 'Cách chơi' }), h('div', {})),
     );
-    box.querySelector('.help div')!.innerHTML = HELP;
+    box.querySelector('.help div')!.innerHTML = help();
     this.root.append(box);
     onAction(this.root, (act, arg) => {
       if (act === 'faction') ctx.send({ t: 'faction', faction: arg as FactionId });

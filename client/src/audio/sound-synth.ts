@@ -50,10 +50,17 @@ export class SoundSynth {
     // Browsers only allow audio after a user gesture.
     const unlock = (): void => {
       this.start();
+      // A phone may take the first touch for a scroll and keep the sound locked, so this goes on until it runs.
+      if (this.ctx && this.ctx.state !== 'running') void this.ctx.resume();
+      if (this.ctx?.state !== 'running') return;
       removeEventListener('pointerdown', unlock);
+      removeEventListener('pointerup', unlock);
       removeEventListener('keydown', unlock);
     };
     addEventListener('pointerdown', unlock);
+    addEventListener('pointerup', unlock);
+    // Coming back from a call or another app leaves it suspended.
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && this.ctx) void this.ctx.resume(); });
     addEventListener('keydown', unlock);
   }
 

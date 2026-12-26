@@ -17,6 +17,10 @@ test('every step says what to do and why, and ends in exactly one way', () => {
   }
 });
 
+test('on a touch screen no step asks for a key or a mouse', () => {
+  for (const s of TUTORIAL) assert.doesNotMatch(`${s.touch ?? s.text} ${s.why}`, /phím|con trỏ|chuột|Space|Nhấn [A-Z]\b|Bấm [A-Z]\b/, s.id);
+});
+
 test('the first day begins with the goal, then the two kinds of squad', () => {
   const m = new Match();
   m.addPlayer('a', 'holy');

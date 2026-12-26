@@ -6,6 +6,7 @@ import { unitPic } from './art.ts';
 import { cardText, housePart, squadLabel, type CardText } from './card-text.ts';
 import { esc, h, hex, locked, onAction, setHtml } from './dom-helpers.ts';
 import { icon } from './icon-set.ts';
+import { keyNote } from '../touch.ts';
 import { RewardShow } from './reward-show.ts';
 import type { UiContext } from './ui-context.ts';
 
@@ -100,7 +101,7 @@ export class CardPanel {
     const ready = me.offer.length > 0;
     setHtml(this.bar, `
       <div class="xp" title="Hạ quái để đầy thanh này, đầy thì được 1 lượt chọn thưởng"><div class="fill" style="width:${Math.round(me.xp * 100)}%"></div><span>${Math.round(me.xp * 100)}%</span></div>
-      <button class="${ready ? 'primary ready' : ''}" data-act="cards" ${ready ? '' : locked(me.rewards > 0 ? 'Dựng một đội quân trước, rồi mới chọn thưởng được.' : 'Chưa có thưởng. Hạ quái để đầy thanh bên cạnh, hoặc hạ trùm.')}>${icon('card')}<span>Thưởng<small>C</small></span>${me.rewards > 0 ? ` <b>${me.rewards}</b>` : ''}</button>`);
+      <button class="${ready ? 'primary ready' : ''}" data-act="cards" ${ready ? '' : locked(me.rewards > 0 ? 'Dựng một đội quân trước, rồi mới chọn thưởng được.' : 'Chưa có thưởng. Hạ quái để đầy thanh bên cạnh, hoặc hạ trùm.')}>${icon('card')}<span>Thưởng${keyNote('<small>C</small>')}</span>${me.rewards > 0 ? ` <b>${me.rewards}</b>` : ''}</button>`);
     this.table.hidden = !this.open;
     if (this.open) this.render(view, me, myId);
   }
@@ -111,7 +112,7 @@ export class CardPanel {
     const mine = view.buildings.filter(b => b.owner === myId && b.build);
     const pins = mine.length < 2 ? '' : `<span class="dim">Ưu tiên đội:</span>${mine.map(b => `<button class="${me.pinned === b.id ? 'on' : ''}" data-act="pin" data-arg="${b.id}" title="${esc(squadLabel(b))}: có ít nhất 2 thẻ mỗi lượt">${unitPic(b.unit ?? '')}${esc(squadLabel(b))} <small>${housePart(b)}</small></button>`).join('')}`;
     setHtml(this.table, `<div class="table-head">${icon(relics ? 'chest' : 'card', 'head-pic')}<div><h2>${relics ? 'Chọn 1 cổ vật cho tướng' : 'Chọn 1 thẻ'}</h2><div class="dim">${more.trim()}${view.paused ? ' Trận đang tạm dừng.' : ''}</div></div>
-        <button data-act="close">Để sau (Esc)</button></div>
+        <button data-act="close">Để sau${keyNote(' (Esc)')}</button></div>
       <div class="card-row n${me.offer.length}">${me.offer.map((r, i) => this.card(r, i, view, me)).join('')}</div>
       ${relics ? '' : `<div class="table-foot">${pins}<button class="reroll" data-act="reroll" ${me.rerolls > 0 ? '' : locked('Hết lượt đổi thẻ hôm nay.')}>${icon('reroll')}Đổi thẻ khác (còn ${me.rerolls})</button></div>`}`);
   }

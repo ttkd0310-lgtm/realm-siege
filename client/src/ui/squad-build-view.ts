@@ -7,6 +7,7 @@ import { isUnlocked, techSum, unlockNodeOf } from '../../../shared/tech-catalog.
 import { sigilName, sigilText } from './card-text.ts';
 import { unitPic } from './art.ts';
 import { icon } from './icon-set.ts';
+import { keyNote } from '../touch.ts';
 import { esc, hex } from './dom-helpers.ts';
 
 const TIER_NAMES = ['Đội gốc', 'Bậc 1: nghề', 'Bậc 2: nghề cao cấp', 'Bậc 3: nghề huyền thoại'];
@@ -52,7 +53,7 @@ function schoolsHtml(b: BuildingView, view: MatchView, me: PlayerView): string {
   const canChange = base || free || (view.phase === 'day' && me.gold >= SCHOOL_CHANGE_COST);
   const why = (id: string, open: boolean): string => {
     const node = unlockNodeOf(me.faction, id);
-    return !open ? `Nghề này còn khóa. Học "${node?.name ?? ''}" trong cây công nghệ (phím T).` : canChange ? ''
+    return !open ? `Nghề này còn khóa. Học "${node?.name ?? ''}" trong cây công nghệ${keyNote(' (phím T)')}.` : canChange ? ''
       : view.phase !== 'day' ? 'Chỉ đổi hệ được vào ban ngày.' : `Thiếu ${Math.ceil(SCHOOL_CHANGE_COST - me.gold)} vàng để đổi hệ.`;
   };
   const list = schoolsFor(unit).filter(u => u.id !== unit.id).map(u => {

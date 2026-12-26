@@ -161,6 +161,23 @@ Trong **Đồ hoạ và âm lượng**, bỏ chọn **Bong bóng cà khịa** đ
 | T | Cây công nghệ |
 | Esc | Huỷ hoặc đóng |
 
+### Chơi trên điện thoại (bản 34)
+
+Mở cùng địa chỉ như trên máy tính, ví dụ `http://<IP máy chủ>:2600` khi chung Wi-Fi, rồi xoay ngang máy. Game tự nhận màn hình cảm ứng. Muốn thử cảm ứng bằng chuột trên máy tính thì thêm `?touch` vào cuối địa chỉ.
+
+| Muốn | Làm |
+| --- | --- |
+| Cho tướng đi | Chạm xuống đất, hoặc giữ và kéo để tướng chạy theo ngón tay |
+| Đánh một con quái | Chạm vào nó |
+| Điều một đội | Kéo cờ hoặc lính của đội tới chỗ muốn rồi thả |
+| Mở bảng của đội hay nhà | Chạm vào cờ hoặc nhà |
+| Tung chiêu | Chạm ô chiêu để đánh con gần nhất. Giữ và kéo ra để ngắm, kéo về ô chiêu để hủy. Chiêu tích lực thì giữ để tích, thả để bắn |
+| Thổi kèn | Bấm nút kèn rồi chạm một chỗ. Bấm lần nữa để thu quân |
+| Phép nộ | Bấm nút nộ rồi chọn một mặt |
+| Đặt nhà | Chọn nhà, kéo tới chỗ muốn, bấm **Đặt** |
+| Dời và thu phóng góc nhìn | Hai ngón tay. Bấm **Về tướng** để camera bám lại |
+| Xem giải thích | Giữ lâu vào nút hoặc thẻ |
+
 ## Đồ hoạ và máy yếu
 
 Góc trên bên phải có nút chọn Thấp, Vừa, Cao và số FPS. Mức Thấp tắt hiệu ứng Eteru, chỉ còn vòng báo phạm vi chiêu. Nếu FPS dưới 26 trong 5 giây, game tự hạ xuống Thấp một lần.

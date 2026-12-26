@@ -11,6 +11,7 @@ import { esc, h, locked, onAction, setHtml } from './dom-helpers.ts';
 import { pips, skillIcon, unitPic } from './art.ts';
 import { kitView, pathWaiting, skillFacts } from './skill-bar.ts';
 import { icon } from './icon-set.ts';
+import { keyNote } from '../touch.ts';
 import type { UiContext } from './ui-context.ts';
 
 const TRAIT_ICONS: Record<HeroTrait, string> = { power: 'swords', vigor: 'heal', haste: 'sigil-quick', focus: 'sigil-focus' };
@@ -71,13 +72,13 @@ export class HeroPanel {
     const path = HERO_PATHS[me.faction][me.heroPath];
     const evolving = [0, 1, 2].some(i => canEvolve(i, kitView(me)));
     const call = me.heroElements.length < elementRoom(view.night) ? 'Chọn nguyên tố!' : pathWaiting(me) ? 'Chọn chiêu cuối!' : evolving ? 'Chiêu tiến hóa được!' : '';
-    setHtml(this.plate, `<div class="hero-line ${me.heroAlive ? '' : 'fallen'}" data-act="open" title="Mở bảng tướng (H)">
+    setHtml(this.plate, `<div class="hero-line ${me.heroAlive ? '' : 'fallen'}" data-act="open" title="Mở bảng tướng${keyNote(' (H)')}">
       <div class="hero-face">${unitPic(hero.id)}<span class="hero-level">${me.heroLevel}</span></div>
       <div class="hero-bars"><b>${esc(hero.name)}</b><small class="dim">${call ? `<span class="gold">${call}</span>` : path ? esc(path.name) : 'Tướng của bạn'}</small>
         <div class="bar"><div class="fill ${life < 35 ? 'low' : ''}" style="width:${life}%"></div><span>${me.heroAlive ? `${me.heroHp}/${me.heroMaxHp}` : `Hồi sinh sau ${me.heroCooldowns[0] ?? 0}s`}</span></div>
         <div class="xpline"><i style="width:${xp}%"></i></div></div>
       <div class="hero-side"><span class="dash ${me.dashIn > 0 ? 'wait' : ''}" title="Lướt">${icon('tornado')}<small>${me.dashIn > 0 ? `${me.dashIn}s` : 'Shift'}</small></span>
-        <span class="up ${me.heroPoints + me.heroMastery > 0 || call ? 'ready' : ''}" title="${me.heroPoints} điểm chiêu, ${me.heroMastery} điểm tinh thông">${icon('upgrade')}<small>${me.heroPoints + me.heroMastery > 0 ? `+${me.heroPoints + me.heroMastery}` : 'H'}</small></span></div></div>`);
+        <span class="up ${me.heroPoints + me.heroMastery > 0 || call ? 'ready' : ''}" title="${me.heroPoints} điểm chiêu, ${me.heroMastery} điểm tinh thông">${icon('upgrade')}<small>${me.heroPoints + me.heroMastery > 0 ? `+${me.heroPoints + me.heroMastery}` : keyNote('H')}</small></span></div></div>`);
     if (!this.sheet.hidden) this.renderSheet();
   }
 
@@ -117,7 +118,7 @@ export class HeroPanel {
     const nextElement = ELEMENT_NIGHTS[me.heroElements.length];
     const hint = nextElement && view.night < nextElement ? `<div class="dim">Chọn nguyên tố ${me.heroElements.length > 0 ? 'thứ hai' : 'đầu tiên'} từ đêm ${nextElement}. Hạ chúa hang ngoài thành thì được chọn cổ vật ở bảng Thưởng.</div>` : '';
     setHtml(this.sheet, `<div class="table-head">${unitPic(hero.id, 'hero-big')}<div class="grow"><h2>${esc(hero.name)} · cấp ${me.heroLevel}${path ? ` · ${esc(path.name)}` : ''}</h2>
-      <div class="dim"><b class="gold">${me.heroPoints}</b> điểm kỹ năng, <b class="gold">${me.heroMastery}</b> điểm tinh thông. Mỗi cấp được 1 điểm kỹ năng, mỗi 2 cấp thêm 1 điểm tinh thông. Tướng lên cấp khi quái chết, nhanh hơn khi tướng đứng gần và nhanh nhất khi tự tay hạ.</div></div><button data-act="close">Đóng (H)</button></div>
+      <div class="dim"><b class="gold">${me.heroPoints}</b> điểm kỹ năng, <b class="gold">${me.heroMastery}</b> điểm tinh thông. Mỗi cấp được 1 điểm kỹ năng, mỗi 2 cấp thêm 1 điểm tinh thông. Tướng lên cấp khi quái chết, nhanh hơn khi tướng đứng gần và nhanh nhất khi tự tay hạ.</div></div><button data-act="close">Đóng${keyNote(' (H)')}</button></div>
       ${choose}${elements}<h4>Chiêu</h4><div class="hero-skill">${skillIcon({ art: own.passive.art, fx: 'sigil-own' }, 'big')}<b>${esc(own.passive.name)}</b> <span class="dim">nội tại</span><div>${esc(own.passive.desc)}</div></div>${skills}<h4>Chỉ số, dùng điểm tinh thông</h4><div class="hero-traits">${traits}</div><h4>Nguyên tố, thẻ và cổ vật</h4>${gear}${hint}`);
   }
 }

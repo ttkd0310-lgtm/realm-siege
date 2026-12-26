@@ -5,6 +5,7 @@ import type { ActorDef } from '../../../shared/actor-types.ts';
 import type { Command, MatchView, PlayerView } from '../../../shared/protocol.ts';
 import { provenSteps, TUTORIAL, tutorialStep, type Practice, type TutorialStep } from '../../../shared/tutorial-steps.ts';
 import { controls, heroKeys } from '../controls.ts';
+import { isTouch } from '../touch.ts';
 import { esc, h, onAction, setHtml } from './dom-helpers.ts';
 
 const KEY = 'realm-siege-tutorial';
@@ -33,6 +34,8 @@ export function lessonOf(cmd: Command): Practice | null {
 
 /** The keys behind a lesson, which depend on how the player steers. */
 function keysFor(practice: Practice, me: PlayerView): string {
+  // Without keys the step itself says what to do with the fingers.
+  if (isTouch()) return practice === 'skill' ? 'Kéo ngược về ô chiêu rồi thả để <b>hủy</b>' : '';
   if (practice === 'wrath') return '<b>B</b> hai lần để đánh mặt đang sáng · <b>Esc</b> để hủy';
   if (practice === 'post') return 'Giữ <b>chuột trái</b> vào lính hoặc cờ tròn, kéo đi rồi thả';
   if (practice === 'horn') return 'Phím <b>Space</b>, bấm lần nữa để thu quân';
@@ -135,8 +138,9 @@ export class HeroCoach {
     if (box) this.ring.style.cssText = `left:${box.x - room}px;top:${box.y - room}px;width:${box.width + room * 2}px;height:${box.height + room * 2}px`;
     if (praised) setHtml(this.root, `<h4>✓ ${esc(this.praise.title)}</h4><p>Xong!</p>`);
     else if (step) {
-      setHtml(this.root, `<small>Hướng dẫn · ${TUTORIAL.filter(over).length + 1}/${TUTORIAL.length}</small><h4>${esc(step.title)}</h4><p>${esc(step.text)}</p>
-        ${step.practice ? `<p class="keys">${keysFor(step.practice, me!)}</p>` : ''}<p class="why">${esc(step.why)}</p>
+      const keys = step.practice ? keysFor(step.practice, me!) : '';
+      setHtml(this.root, `<small>Hướng dẫn · ${TUTORIAL.filter(over).length + 1}/${TUTORIAL.length}</small><h4>${esc(step.title)}</h4><p>${esc(isTouch() ? step.touch ?? step.text : step.text)}</p>
+        ${keys ? `<p class="keys">${keys}</p>` : ''}<p class="why">${esc(step.why)}</p>
         <div class="row">${step.done || step.practice ? '' : '<button class="primary" data-act="ok">Đã hiểu</button>'}<button class="skip" data-act="skip">Bỏ qua hướng dẫn</button></div>`);
     }
   }

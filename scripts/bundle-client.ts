@@ -18,7 +18,7 @@ const result = await build({
   metafile: true,
   logLevel: 'info',
 });
-for (const name of ['index.html', 'style.css', 'build-ui.css', 'hero-ui.css']) copyFileSync(resolve(root, 'client', name), resolve(out, name));
+for (const name of ['index.html', 'style.css', 'build-ui.css', 'hero-ui.css', 'touch-ui.css']) copyFileSync(resolve(root, 'client', name), resolve(out, name));
 const assets = resolve(root, 'client/assets');
 if (existsSync(assets)) cpSync(assets, resolve(out, 'assets'), { recursive: true });
 const bytes = Object.values(result.metafile.outputs).find(o => o.entryPoint)?.bytes ?? 0;

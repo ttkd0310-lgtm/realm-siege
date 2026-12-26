@@ -12,6 +12,7 @@ import { LivingWorld } from './comic/living-world.ts';
 import type { GameState } from './game-state.ts';
 import { NightTorches } from './night-torches.ts';
 import { PixelBudget } from './pixel-budget.ts';
+import { isTouch } from './touch.ts';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -66,9 +67,10 @@ export class SceneSetup {
   }
 
   setQuality(q: Quality): void {
-    const cap = q === 'low' ? 1 : q === 'medium' ? 1.5 : 2;
+    // On a phone the page is laid out larger than the glass, so one pixel each is already fine.
+    const cap = q === 'low' ? 1 : isTouch() ? (q === 'medium' ? 1.2 : 1.6) : q === 'medium' ? 1.5 : 2;
     // High is a choice for sharpness, so it gives up less of it when a battle gets heavy.
-    this.renderer.setPixelRatio(this.pixels.reset(Math.min(devicePixelRatio, cap), q === 'high' ? 1 : 0.85));
+    this.renderer.setPixelRatio(this.pixels.reset(Math.min(devicePixelRatio, cap), q === 'high' ? 1 : isTouch() ? 0.68 : 0.85));
     setComicPasses(q !== 'low');
     this.torches.setHalos(q === 'high');
     this.outdoors.setQuality(q);

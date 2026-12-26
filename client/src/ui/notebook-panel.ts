@@ -8,6 +8,7 @@ import { LEGEND_NIGHT, RISE_CARDS } from '../../../shared/squad-build.ts';
 import { knownJobs } from '../progress-store.ts';
 import { unitPic } from './art.ts';
 import { icon } from './icon-set.ts';
+import { keyNote } from '../touch.ts';
 import { esc, h, hex, onAction, setHtml } from './dom-helpers.ts';
 
 export class NotebookPanel {
@@ -49,7 +50,7 @@ export class NotebookPanel {
     const total = SCHOOLS.length * 2 + FUSIONS.length;
     const tabs = FACTION_IDS.map(id => `<button class="${id === this.faction ? 'on' : ''}" data-act="faction" data-arg="${id}" style="--accent:${hex(FACTIONS[id].color)}">${esc(FACTIONS[id].name)}</button>`).join('');
     setHtml(this.root, `<div class="notebook-head"><div><h2>Sổ tay nghề</h2><div class="dim">Lên một nghề trong trận bất kỳ để mở khóa và xem chiêu của nghề đó.</div>
-      <div class="bar count"><div class="fill" style="width:${(known.size / total) * 100}%"></div><span>${known.size}/${total}</span></div></div><button data-act="close">Đóng (N)</button></div>
+      <div class="bar count"><div class="fill" style="width:${(known.size / total) * 100}%"></div><span>${known.size}/${total}</span></div></div><button data-act="close">Đóng${keyNote(' (N)')}</button></div>
       <div class="row">${tabs}</div>
       <h4>Nghề cao cấp (đội có nghề và đã nhận ${RISE_CARDS} thẻ)</h4><div class="entries" style="--accent:${hex(FACTIONS[this.faction].color)}">${advanced}</div>
       <h4>Nghề huyền thoại do hai đội nghề cao cấp dung hợp (từ đêm ${LEGEND_NIGHT})</h4><div class="entries" style="--accent:${hex(FACTIONS[this.faction].color)}">${fused}</div>`);

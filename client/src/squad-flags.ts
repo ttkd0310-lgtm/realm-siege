@@ -6,6 +6,7 @@ import type { BuildingView, SquadDoing } from '../../shared/protocol.ts';
 import type { GameState } from './game-state.ts';
 import { unitPic } from './ui/art.ts';
 import { esc, h, setHtml } from './ui/dom-helpers.ts';
+import { byFinger } from './touch.ts';
 import { buildingName } from './ui/ui-context.ts';
 
 /** Metres over the ground, and pixels between two flags that would cover each other. */
@@ -44,7 +45,7 @@ export class SquadFlags {
 
   private make(id: number): Flag {
     const f: Flag = { el: h('div', {}), x: NaN, y: 0 };
-    f.el.addEventListener('pointerdown', ev => { if (ev.button === 0) { ev.preventDefault(); this.onGrab(id); } });
+    f.el.addEventListener('pointerdown', ev => { if (ev.button === 0 && !byFinger(ev)) { ev.preventDefault(); this.onGrab(id); } });
     this.flags.set(id, f);
     this.root.append(f.el);
     return f;

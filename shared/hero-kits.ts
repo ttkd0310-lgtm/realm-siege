@@ -100,7 +100,7 @@ export const HERO_KITS: Record<FactionId, HeroKit> = {
   wild: {
     passive: { name: 'Mắt diều hâu', desc: 'Cứ đòn thường thứ ba vào cùng một con mồi thì gây thêm 2 lần sát thương', art: 'hero-wild-p' },
     skills: [
-      own('wild-q', 'Tên xuyên', 'Giữ phím để giương cung, thả ra để bắn xuyên mọi quái trên đường. Giương đủ 1 giây thì mạnh gấp 2,4', 5, 16, 'heavyShot', 2, [],
+      own('wild-q', 'Tên xuyên', 'Giữ nút chiêu để giương cung, thả ra để bắn xuyên mọi quái trên đường. Giương đủ 1 giây thì mạnh gấp 2,4', 5, 16, 'heavyShot', 2, [],
         { flight: { speed: 55, length: 32, width: 1.2, amount: 120, dtype: 'phys', pierce: true }, gather: { seconds: 1, power: 2.4 } },
         evo('Chùm tên', 'Bắn năm mũi xòe ra', { flight: { count: 5, fan: 40, amount: 80 } }),
         evo('Tên nổ', 'Mũi tên nổ rộng ở con quái đầu tiên', { fx: 'fireExplosion', radius: 5, ops: [hit(190, 'phys')], flight: { pierce: false } }),

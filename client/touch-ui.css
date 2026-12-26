@@ -1,0 +1,117 @@
+/* The interface under fingers, on a phone held sideways. The page is laid out about 1120 wide and shrunk to the
+   glass (src/touch.ts), so a button needs some 60 pixels here to be hit safely. Colours come from style.css. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+#turn-phone, #touch-hand[hidden], #touch-dash[hidden], #touch-back[hidden] { display: none; }
+
+body.touch { overscroll-behavior: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+body.touch #scene, .touch #squad-flags, .touch #skillbar, .touch #touch-dash, .touch #horn { touch-action: none; }
+.touch { touch-action: pan-x pan-y; }
+.touch .key, .touch #xpbar button small, .touch .tool small, .touch .hero-side .dash, .touch #expedition kbd { display: none; }
+
+/* The lesson's ring would shine through the morning report. */
+#ui:has(> #dawn:not([hidden]):not(.folded)) #coach-ring, #ui:has(> #dawn:not([hidden]):not(.folded)) ~ #coach-ring { display: none; }
+
+/* What is in hand: put it down, turn it, call it off. */
+#touch-hand { position: absolute; left: 50%; bottom: 10px; z-index: 6; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 12px; white-space: nowrap; font-weight: 700; }
+#touch-hand button { min-width: 84px; min-height: 52px; font-size: 17px; }
+.touch.in-hand #deck, .touch.in-hand #dock, .touch.in-hand #left, .touch.in-hand #selection, .touch.in-hand #expedition { display: none; }
+.touch #place-hint { left: 8px !important; top: 70px !important; font-size: 15px; }
+#touch-back { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); }
+#touch-back button { min-height: 48px; font-size: 15px; }
+.touch.in-hand #touch-back { bottom: 90px; }
+
+@media (max-height: 640px) {
+  /* Thumbs: orders to the hero anywhere on the field, skills under the right one. */
+  .touch #deck { align-items: flex-end; }
+  .touch #deck:has(> #buildbar.folded) { justify-content: flex-end; }
+  .touch #buildbar.folded { right: auto; left: 250px; }
+  .touch #buildbar.folded button { min-height: 52px; padding: 5px 12px; font-size: 14px; }
+  .touch #deck .command { flex-wrap: nowrap; gap: 12px; padding-right: 0 !important; }
+  .touch #skillbar { flex-wrap: nowrap; align-items: flex-end; gap: 12px; margin-right: 0 !important; }
+  .touch .kit-row { gap: 11px; }
+  .touch .hero-slot .aimed.heroic { width: 64px; height: 64px; border-radius: 15px; }
+  .touch .hero-slot .aimed.heroic .ico { width: 47px; height: 47px; }
+  .touch .hero-slot .ultimate { width: 72px !important; height: 72px !important; }
+  .touch .aimed:hover { transform: none; }
+  .touch .aimed .cd { font-size: 24px; }
+  .touch .learn { width: 44px; height: 44px; font-size: 27px; }
+  .touch .learn.evolve:not(:only-child) { width: 40px; height: 40px; font-size: 20px; }
+  .touch .troop-skills { order: -1; max-width: 170px; margin-bottom: 10px; gap: 9px; }
+  .touch .troop-skills .aimed { width: 50px; height: 50px; }
+  .touch .troop-skills .aimed > .ico { width: 36px; height: 36px; }
+  .touch #horn button, .touch #touch-dash button { display: grid; place-items: center; width: 60px; height: 60px; margin: 0; padding: 0; border-radius: 50%; }
+  .touch #horn .ico, .touch #touch-dash .ico { width: 38px; height: 38px; margin: 0; }
+  .touch #horn { position: relative; }
+  .touch #horn small { position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); font-size: 13px; white-space: nowrap; }
+  .touch #touch-dash { text-align: center; line-height: 1; }
+  .touch #touch-dash .wait { opacity: .5; }
+  .touch #touch-dash small { display: none; }
+  .touch #wrath-bar .gauge { width: 62px; height: 62px; margin-bottom: 0; }
+  .touch #wrath-bar .gauge .ico { width: 42px; height: 42px; }
+  .touch #wrath-bar .gauge > b { bottom: -4px; }
+  .touch #wrath-bar .compass { right: 0; bottom: calc(100% + 12px); }
+  /* Building and fighting take turns at the bottom of the screen. */
+  .touch #deck:has(> #buildbar:not(.folded)) .command { display: none; }
+  .touch #deck:has(> #buildbar:not(.folded)) { left: 250px; align-items: center; }
+  .touch .tab { min-height: 42px; padding: 6px 14px; font-size: 14.5px; }
+  .touch .tab.fold { min-width: 52px; }
+  .touch .cards { min-height: 118px; padding: 6px 8px; touch-action: pan-x; }
+  .touch .card:hover { transform: none; }
+  .touch .card .name { font-size: 13px; }
+
+  .touch #left { width: 226px; max-height: calc(100dvh - 84px); overflow: hidden auto; scrollbar-width: none; pointer-events: auto !important; }
+  .touch #left:not(:has(> :not([hidden]):not(#toasts))) { pointer-events: none !important; }
+  .touch #toasts { position: fixed; top: 66px; left: 244px; }
+  .touch #coach { font-size: 14px; }
+  .touch #coach .why { display: none; }
+  .touch #coach button { min-height: 42px; }
+  .touch #coach .skip { font-size: 13px; }
+  .touch .plot { padding: 7px 8px; }
+  .touch #forecast .fold-head { min-height: 34px; }
+  .touch .kind-row { min-height: 44px; font-size: 14px; }
+  .touch .brief { left: 242px; top: 8px; max-height: calc(100dvh - 16px); width: 380px; font-size: 15px; }
+  .touch #banner { top: 26%; }
+
+  .touch .tool { width: 52px; height: 52px; }
+  .touch .settings { position: fixed; top: 8px; right: 8px; z-index: 24; width: 300px; max-height: calc(100dvh - 16px); overflow-y: auto; font-size: 15px; }
+  .touch .settings button, .touch .settings select { width: 100%; min-height: 44px; margin-top: 6px; }
+  .touch .settings input[type="checkbox"] { width: 26px; height: 26px; flex: none; margin-left: auto; }
+  .touch #expedition { top: 126px; }
+  .touch #expedition .trip-row button { min-height: 46px; }
+  .touch #expedition .trip-map { max-height: calc(100dvh - 136px); }
+
+  .touch #selection { top: 8px; right: 8px; z-index: 12; width: 330px; max-height: calc(100dvh - 16px); font-size: 15px; }
+  .touch #selection .row > button, .touch .slot-head button { min-height: 46px; font-size: 15px; }
+  .touch #ui > #tech, .touch#ui > #tech, .touch #hero-sheet, .touch #card-table, .touch #notebook { max-height: calc(100dvh - 14px); }
+  .touch .table-head > button, .touch .notebook-head > button { min-height: 48px; min-width: 90px; }
+  .touch .hero-trait button, .touch .hero-skill button { min-height: 46px; font-size: 14px; }
+  .touch#ui .table-head, .touch#ui .notebook-head { padding: 7px 20px; margin-bottom: 8px; align-items: center; }
+  .touch .table-head h2 { font-size: 21px; }
+
+  .touch .build-card { min-height: 0; padding: 5px 10px 10px; background: linear-gradient(color-mix(in srgb, var(--accent) 62%, #2a2238) 92px, var(--ink) 92px, var(--ink) 95px, #342a45 95px); }
+  .touch .build-card:hover { transform: none; }
+  .touch .build-card .glyph, .touch .build-card .glyph .ico, .touch .build-card .glyph .pic { width: 62px; height: 62px; }
+  .touch .build-card .glyph { margin: 0 0 8px; }
+  .touch .build-card h3 { font-size: 17px; margin-bottom: 4px; }
+  .touch .build-card .whom { margin-bottom: 5px; }
+  .touch .table-foot { margin-top: 10px; }
+  .touch .table-foot button { min-height: 44px; }
+
+  .touch #dawn { top: 6px; max-height: calc(100dvh - 12px); padding: 8px 14px; }
+  .touch#ui > #dawn.folded { top: 66px; }
+  .touch #dawn button { min-height: 46px; }
+  .touch #end .ending { padding: 8px 14px; }
+  .touch #end .crest { display: none; }
+  .touch #end h1 { font-size: 46px; }
+
+  .touch #lobby h1 { font-size: 58px; }
+  .touch #lobby input { font-size: 22px; }
+  .touch #join-row button { min-height: 56px; font-size: 21px; }
+  .touch #lobby .box { padding: 12px 0; }
+}
+
+/* Upright there is no room for a castle and a hand. */
+@media (orientation: portrait) and (max-width: 600px) {
+  body.touch #turn-phone { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 30px; text-align: center; background: var(--bg); font-size: 16px; color: var(--dim); }
+  #turn-phone b { font: 900 25px/1.2 var(--head); color: var(--gold); }
+}

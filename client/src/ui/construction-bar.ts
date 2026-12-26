@@ -9,6 +9,7 @@ import { BRANCH_NAMES, isUnlocked, techSum, unlockNodeOf, type TechStat } from '
 import { housePic, pips, unitPic } from './art.ts';
 import { esc, h, hex, onAction, setHtml } from './dom-helpers.ts';
 import { icon } from './icon-set.ts';
+import { isTouch } from '../touch.ts';
 import { unitTooltip, type UiContext } from './ui-context.ts';
 
 export type Tab = 'squad' | 'beast' | 'house' | 'wall';
@@ -67,7 +68,7 @@ export class ConstructionBar {
     const me = this.ctx.state.me;
     const node = me && unlockNodeOf(me.faction, unitId);
     if (!me || !node || me.tech.includes(node.id)) return '';
-    return `<div style="color:#ff9d7a;margin-top:4px">Cần học "${esc(node.name)}" ở nhánh ${esc(BRANCH_NAMES[me.faction][node.branch])} (phím T).</div>`;
+    return `<div style="color:#ff9d7a;margin-top:4px">Cần học "${esc(node.name)}" ở nhánh ${esc(BRANCH_NAMES[me.faction][node.branch])}${isTouch() ? '' : ' (phím T)'}.</div>`;
   }
 
   private isFolded(): boolean {

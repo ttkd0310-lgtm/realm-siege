@@ -13,6 +13,7 @@ import type { Command } from '../../shared/protocol.ts';
 import { controls, heroKeys } from './controls.ts';
 import type { GameState } from './game-state.ts';
 import { PlacementPreview } from './placement-preview.ts';
+import { byFinger, isTouch } from './touch.ts';
 import { kitView } from './ui/skill-bar.ts';
 
 const TOWER_PICK_RADIUS = 3.2;
@@ -22,6 +23,8 @@ const FOE_PICK_SLACK = 1.1;
 const SOLDIER_PICK_PX = 24;
 /** A pull may start this far from a soldier or flag: squads run while the player aims at them. */
 const GRIP_PX = 38;
+/** The same for a finger: generous on the flag, tighter on soldiers, who stand all over the field at night. */
+const FLAG_TOUCH_PX = 46, MAN_TOUCH_PX = 28;
 /** How tall a house is for a click on its walls or roof. */
 const HOUSE_HEIGHT = 4.5;
 /** While the right button is held the hero keeps following the cursor, this often. */
@@ -47,6 +50,7 @@ export interface InputHooks {
 
 export class InputController {
   private state: GameState;
+  private dom: HTMLElement;
   private camera: Camera;
   private hooks: InputHooks;
   private ray = new Raycaster();
@@ -69,6 +73,11 @@ export class InputController {
   /** The squad whose flag is nearest to a point of the screen, and how far it is. */
   flagNear: (x: number, y: number) => { id: number; far: number } = () => ({ id: -1, far: Infinity });
   private leadClock = 0;
+  /** Where a finger aims a skill; stands in for the cursor. */
+  aimAt: { x: number; z: number } | null = null;
+  /** Without a cursor the house in hand stays where the finger left it; kept for one house only. */
+  private pin: { x: number; z: number } | null = null;
+  private pinned: object | null = null;
   private held = new Set<string>();
   /** Direction last sent to the server. */
   private steer = { x: 0, z: 0 };
@@ -99,9 +108,11 @@ export class InputController {
       this.screen = { x: ev.clientX, y: ev.clientY };
       this.ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     };
-    dom.addEventListener('pointermove', track);
-    dom.addEventListener('pointerleave', () => this.ndc.set(2, 2));
+    // Fingers have gestures of their own (touch-controls.ts).
+    dom.addEventListener('pointermove', ev => { if (!byFinger(ev)) track(ev); });
+    dom.addEventListener('pointerleave', ev => { if (!byFinger(ev)) this.ndc.set(2, 2); });
     dom.addEventListener('pointerdown', ev => {
+      if (byFinger(ev)) return;
       track(ev);
       if (ev.button === 0) this.leftClick(ev.shiftKey);
       else if (ev.button === 2) this.rightClick();
@@ -109,19 +120,20 @@ export class InputController {
     // The flags of the squads lie over the field: the cursor on one of them is still on the field.
     const onFlag = (ev: Event): boolean => ev.target instanceof Element && !!ev.target.closest('#squad-flags');
     addEventListener('pointerdown', ev => {
-      if (!onFlag(ev)) return;
+      if (byFinger(ev) || !onFlag(ev)) return;
       track(ev);
       if (ev.button === 2) this.rightClick();
       // Something is in hand, such as the horn or a skill: the flag is only in the way of the spot.
       else if (ev.button === 0 && state.place.type !== 'none') { ev.stopPropagation(); ev.preventDefault(); this.leftClick(ev.shiftKey); }
     }, true);
-    // A finger keeps sending its moves to the flag it started on, so a drag is followed everywhere.
-    addEventListener('pointermove', ev => { if (this.grip || onFlag(ev)) track(ev); });
+    addEventListener('pointermove', ev => { if (byFinger(ev)) return; if (this.grip || onFlag(ev)) track(ev); });
     addEventListener('pointerup', ev => {
+      if (byFinger(ev)) return;
       if (ev.button === 2) this.leading = false;
-      else if (ev.button === 0 && this.grip) { track(ev); this.drop(ev, dom); }
+      else if (ev.button === 0 && this.grip) { track(ev); this.dropSquad(); }
     });
     addEventListener('pointercancel', () => this.letSquadGo());
+    this.dom = dom;
     // The right button belongs to the game, over the panels too; a text field keeps its menu for pasting.
     addEventListener('contextmenu', ev => {
       const el = ev.target;
@@ -133,25 +145,88 @@ export class InputController {
   }
 
   /** Takes hold of a squad by one of its soldiers or by its flag; where it is let go is where it goes. */
-  grab(id: number, tap: () => void = () => this.state.select(id)): void {
+  grab(id: number, tap: () => void = () => this.state.select(id), from = this.screen): void {
     if (this.state.place.type !== 'none') return;
-    this.grip = { ...this.screen, tap };
+    this.grip = { ...from, tap };
     this.state.command(id);
   }
 
-  private letSquadGo(): void {
+  // --- For touch-controls.ts -------------------------------------------------
+  /** The finger is here, or what it drags is. */
+  point(x: number, y: number): void {
+    const r = this.dom.getBoundingClientRect();
+    this.screen = { x, y };
+    this.ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+  }
+
+  /** No finger on the field any more, so nothing is pointed at. */
+  lift(): void { this.ndc.set(2, 2); }
+
+  /** The own squad a finger came down on, and the one whose very flag it touches. */
+  squadByFinger(): { squad: number; flag: number } {
+    const flag = this.flagNear(this.screen.x, this.screen.y), near = flag.far < FLAG_TOUCH_PX ? flag.id : -1;
+    return { squad: near >= 0 ? near : this.squadInReach(MAN_TOUCH_PX), flag: flag.far < FLAG_TOUCH_PX / 2 ? flag.id : -1 };
+  }
+
+  /** The hero runs after the finger, or stops doing so. */
+  lead(on: boolean): void {
+    this.leading = on && !!this.state.me?.heroAlive;
+    this.leadClock = FOLLOW_SECONDS;
+  }
+
+  /** A tap on the field: a house or tower shows its panel, a monster is attacked, open ground is walked to. */
+  tap(): void {
+    const { state } = this, view = state.view, p = this.pointOn(this.ground);
+    if (!view) return;
+    if (state.selectedBuilding >= 0) { state.select(-1); return; }
+    const at = p && { x: p.x, z: p.z }, slot = this.towerSlotUnderCursor();
+    const tower = slot >= 0 ? view.buildings.find(b => b.slot === slot) : undefined;
+    if (!tower && at && this.attackAt(at, 1.2)) return;
+    const house = tower ?? (at ? view.buildings.find(b => b.slot < 0 && rectContains(b, at.x, at.z)) : undefined);
+    const id = house?.id ?? (view.phase === 'day' ? this.houseUnderCursor() : -1);
+    if (id >= 0) { state.select(id); return; }
+    if (!at || !state.me?.heroAlive) return;
+    this.goTo(at, false);
+    this.mark(at.x, at.z, GREEN);
+  }
+
+  /** Uses what is in hand at the finger: a tower, the horn or a skill. */
+  useHand(): void { this.click(false); }
+
+  /** The finger let the house go here, or takes it along again. */
+  holdHouse(still: boolean): void {
+    const p = still ? this.pointOn(this.ground) : null;
+    if (p) this.pin = { x: p.x, z: p.z };
+    else if (!still) this.pin = null;
+    this.pinned = this.state.place;
+  }
+
+  /** Builds the house in hand where it stands. */
+  putHouse(): void { if (this.pin) this.putAt(this.pin, false); }
+
+  turnHouse(): void { this.state.rot = ((this.state.rot + 1) % 4) as Rotation; }
+
+  /** Dashes after the finger, or straight ahead. */
+  dashAhead(): void {
+    const { me, tracks, cursor } = this.state, hero = me?.heroAlive ? tracks.get(me.heroId) : undefined;
+    if (!hero) return;
+    const x = cursor ? cursor.x - hero.x : 0, z = cursor ? cursor.z - hero.z : 0, len = Math.hypot(x, z);
+    this.hooks.send(len > 0.5 ? { t: 'dash', x: x / len, z: z / len } : { t: 'dash', x: Math.sin(hero.cur.facing), z: Math.cos(hero.cur.facing) });
+  }
+
+  letSquadGo(): void {
     if (!this.grip) return;
     this.grip = null;
     this.state.command(-1);
   }
 
-  private drop(ev: PointerEvent, dom: HTMLElement): void {
-    const { state } = this, id = state.commanding, grip = this.grip!;
+  dropSquad(): void {
+    const { state, dom } = this, { x, y } = this.screen, id = state.commanding, grip = this.grip!;
     this.letSquadGo();
-    if (id < 0) return;
+    if (id < 0 || !grip) return;
     // Pressed and not pulled: an ordinary click on what lies there.
-    if (Math.hypot(ev.clientX - grip.x, ev.clientY - grip.y) < DRAG_PX) { grip.tap(); return; }
-    const over = document.elementFromPoint(ev.clientX, ev.clientY), p = this.pointOn(this.ground);
+    if (Math.hypot(x - grip.x, y - grip.y) < DRAG_PX) { grip.tap(); return; }
+    const over = document.elementFromPoint(x, y), p = this.pointOn(this.ground);
     // Let go over a panel: nothing was meant.
     if (!p || !over || (over !== dom && !over.closest('#squad-flags'))) return;
     this.hooks.send({ t: 'post', id, x: Math.max(-200, Math.min(200, p.x)), z: Math.max(-200, Math.min(200, p.z)) });
@@ -226,18 +301,22 @@ export class InputController {
       return;
     }
     if (place.type === 'build' || place.type === 'move') {
-      const rect = this.preview.rectAt(state, p);
-      // A click on a bad spot keeps the house in hand; the note by the cursor says why.
-      if (!rect || this.preview.problemAt(state, rect)) return;
-      const spot = { x: rect.x, z: rect.z, rot: state.rot };
-      if (place.type === 'move') this.hooks.send({ t: 'move', id: place.id, ...spot });
-      else this.hooks.send({ t: 'build', kind: place.kind, unit: place.unit?.id, ...spot });
-      if (!keepPlacing || place.type === 'move') state.setPlace({ type: 'none' });
+      this.putAt(p, keepPlacing);
       return;
     }
     const house = view.buildings.find(b => b.slot < 0 && rectContains(b, p.x, p.z));
     if (!house && this.attackAt(p)) return;
     state.select(house?.id ?? this.houseUnderCursor());
+  }
+
+  private putAt(p: { x: number; z: number }, keepPlacing: boolean): void {
+    const { state } = this, { place } = state, rect = this.preview.rectAt(state, p);
+    // A click on a bad spot keeps the house in hand; the note by the cursor says why.
+    if (!rect || this.preview.problemAt(state, rect)) return;
+    const spot = { x: rect.x, z: rect.z, rot: state.rot };
+    if (place.type === 'move') this.hooks.send({ t: 'move', id: place.id, ...spot });
+    else if (place.type === 'build') this.hooks.send({ t: 'build', kind: place.kind, unit: place.unit?.id, ...spot });
+    if (!keepPlacing || place.type === 'move') state.setPlace({ type: 'none' });
   }
 
   /** How far from the cursor an entity stands on the screen, in pixels. */
@@ -247,9 +326,9 @@ export class InputController {
   }
 
   /** House id of the player's own squad nearest to the cursor, by its flag or one of its soldiers. */
-  private squadInReach(): number {
+  private squadInReach(reach = GRIP_PX): number {
     const { state } = this, flag = this.flagNear(this.screen.x, this.screen.y);
-    let best = flag.far < GRIP_PX ? flag.id : -1, bestD = Math.min(flag.far, GRIP_PX);
+    let best = flag.far < reach ? flag.id : -1, bestD = Math.min(flag.far, reach);
     for (const b of state.squads) for (const id of b.members) {
       const t = state.tracks.get(id), d = t ? this.pixelsTo(t.x, t.y + 1, t.z) : Infinity;
       if (d < bestD) { best = b.id; bestD = d; }
@@ -287,20 +366,20 @@ export class InputController {
   }
 
   /** The monster under the cursor, if any. */
-  private foeAt(p: { x: number; z: number }): number {
+  private foeAt(p: { x: number; z: number }, wider: number): number {
     let best = -1, bestD = Infinity;
     for (const [id, t] of this.state.tracks) {
       const def = ACTORS[t.cur.def];
       if (!def || def.team !== 1) continue;
       const d = Math.hypot(t.x - p.x, t.z - p.z) - 0.7 * def.scale;
-      if (d < FOE_PICK_SLACK && d < bestD) { best = id; bestD = d; }
+      if (d < FOE_PICK_SLACK + wider && d < bestD) { best = id; bestD = d; }
     }
     return best;
   }
 
   /** Sends the hero after the monster under the cursor; false when there is none. */
-  private attackAt(p: { x: number; z: number }): boolean {
-    const foe = this.state.me?.heroAlive ? this.foeAt(p) : -1, t = this.state.tracks.get(foe);
+  private attackAt(p: { x: number; z: number }, wider = 0): boolean {
+    const foe = this.state.me?.heroAlive ? this.foeAt(p, wider) : -1, t = this.state.tracks.get(foe);
     if (!t) return false;
     this.hooks.send({ t: 'focus', id: foe });
     this.mark(t.x, t.z, RED);
@@ -431,7 +510,7 @@ export class InputController {
   }
 
   /** Ring for skills that land somewhere, a lane for shots and charges. */
-  private showAim(p: Vector3 | null): void {
+  private showAim(p: { x: number; z: number } | null): void {
     const { state } = this, { place, drawing } = state, hero = state.me ? state.tracks.get(state.me.heroId) : undefined;
     const slot = drawing?.slot ?? (place.type === 'cast' && place.id === -1 ? place.slot : -1);
     const def = slot >= 0 && state.me ? heroSkill(state.me.faction, slot, kitView(state.me)) : null;
@@ -450,14 +529,26 @@ export class InputController {
     this.aim.scale.setScalar(place.type === 'cast' ? Math.max(1.5, place.radius) : 5);
   }
 
+  /** Where the house in hand stands: at the cursor, or for a finger where it was left, first of all in the middle of the view. */
+  private houseSpot(p: { x: number; z: number } | null): { x: number; z: number } | null {
+    const { place } = this.state;
+    if (!isTouch() || (place.type !== 'build' && place.type !== 'move')) return p;
+    if (this.pinned !== place) { this.pinned = place; this.pin = null; }
+    if (p || this.pin) return p ?? this.pin;
+    this.ndc.set(0, 0);
+    const middle = this.pointOn(this.ground);
+    this.lift();
+    return middle && (this.pin = { x: middle.x, z: middle.z });
+  }
+
   /** Per-frame: cursor position for the UI and the placement / aiming markers. */
   update(dt: number): void {
     const { state } = this;
     const p = this.pointOn(this.ground);
     state.cursor = p ? { x: p.x, z: p.z } : null;
     const place = state.place;
-    this.preview.update(state, p, this.screen.x, this.screen.y);
-    this.showAim(p);
+    this.preview.update(state, this.houseSpot(p), this.screen.x, this.screen.y);
+    this.showAim(this.aimAt ?? p);
     if (this.leading && p && place.type === 'none' && state.me?.heroAlive && (this.leadClock += dt) > FOLLOW_SECONDS) {
       this.leadClock = 0;
       this.goTo(p, false);

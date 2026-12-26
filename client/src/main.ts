@@ -28,7 +28,7 @@ import { HeroMarkers } from './comic/hero-marker.ts';
 import { HitFeedback } from './hit-feedback.ts';
 import { motion, setMotion } from './motion.ts';
 import { ConstructionBar } from './ui/construction-bar.ts';
-import { h, onRefuse } from './ui/dom-helpers.ts';
+import { esc, h, onRefuse } from './ui/dom-helpers.ts';
 import { ExpeditionPanel } from './ui/expedition-panel.ts';
 import { ForecastPanel } from './ui/forecast-panel.ts';
 import { HeroPanel } from './ui/hero-panel.ts';
@@ -39,10 +39,13 @@ import { NotebookPanel } from './ui/notebook-panel.ts';
 import { OrdersSelection } from './ui/orders-selection.ts';
 import { SquadFlags } from './squad-flags.ts';
 import { LiveSigns } from './live-signs.ts';
+import { TouchControls } from './touch-controls.ts';
+import { isTouch, onTouchChange, startTouch } from './touch.ts';
+import { TouchBar } from './ui/touch-bar.ts';
 import { HornBanners } from './comic/horn-banner.ts';
 import { HornButton } from './ui/horn-button.ts';
 import { SquadMarks } from './comic/squad-marks.ts';
-import { SkillBar } from './ui/skill-bar.ts';
+import { aimedSkills, SkillBar } from './ui/skill-bar.ts';
 import { Banter } from './ui/banter.ts';
 import { farewellWords } from './comic/farewells.ts';
 import { TechPanel } from './ui/tech-panel.ts';
@@ -185,6 +188,7 @@ const signs = new LiveSigns(setup.scene, state);
 signs.onSquad = (id, good) => squadFlags.beat(id, good);
 signs.covered = () => cards.isOpen;
 const horn = new HornButton(ctx);
+const touchBar = new TouchBar(ctx);
 const wrathBar = new WrathBar(ctx);
 wrathBar.onAim = side => wrath.aim(side, state.me?.faction ?? 'holy');
 wrathBar.onReady = () => sounds.ultimateReady();
@@ -206,8 +210,8 @@ dawn.onRewards = () => { if (!cards.isOpen) cards.toggle(); };
 const threats = new ThreatSigns();
 const left = h('div', { id: 'left' }, hud.players, coach.root, plots.root, advice.root, forecast.root, hud.toasts);
 const dock = h('div', { id: 'dock' }, hero.plate);
-const deck = h('div', { id: 'deck' }, hud.errors, h('div', { class: 'command' }, skills.root, horn.root, wrathBar.root), bar.root);
-uiRoot.append(veil.root, squadFlags.root, banter.root, signs.root, wilds.signs, threats.root, left, dock, deck, expedition.root, dawn.root, hud.root, perf, orders.root, hero.sheet, cards.root, tech.root, notebook.root, tooltip, lobby.root);
+const deck = h('div', { id: 'deck' }, hud.errors, h('div', { class: 'command' }, skills.root, touchBar.dash, horn.root, wrathBar.root), bar.root);
+uiRoot.append(veil.root, squadFlags.root, banter.root, signs.root, wilds.signs, threats.root, left, dock, deck, expedition.root, dawn.root, hud.root, perf, orders.root, hero.sheet, cards.root, tech.root, notebook.root, touchBar.hand, touchBar.back, tooltip, lobby.root, touchBar.turn);
 
 function setQuality(q: Quality, save = true): void {
   setup.setQuality(q);
@@ -221,7 +225,7 @@ qualitySelect.addEventListener('change', () => setQuality(qualitySelect.value as
 function refreshUi(): void {
   if (tipOwner && !tipOwner.root.contains(document.elementFromPoint(tipOwner.x, tipOwner.y))) ctx.tooltip(null);
   // One panel that fails must not freeze all the others.
-  for (const panel of [lobby, hud, bar, orders, skills, horn, wrathBar, hero, forecast, plots, expedition, advice, dawn, cards, tech]) {
+  for (const panel of [lobby, hud, bar, orders, skills, horn, touchBar, wrathBar, hero, forecast, plots, expedition, advice, dawn, cards, tech]) {
     try { panel.update(); } catch (err) { console.error('ui.panel_failed', panel.constructor.name, err); }
   }
   // In a fight only what helps to decide stays on screen; the style sheet puts the rest away.
@@ -264,6 +268,8 @@ const net: Net = new Net({
     if (v.phase !== lastPhase) {
       // Houses cannot be moved at night, so drop one that is still in hand.
       if (v.phase === 'night' && state.place.type === 'move' && techSum(state.me?.tech ?? [], 'nightMove') <= 0) state.place = { type: 'none' };
+      // Under fingers the skills hide behind the house in hand, so a new night begins with empty hands.
+      if (v.phase === 'night' && isTouch()) state.place = { type: 'none' };
       if (v.phase === 'lobby') {
         state.clearEntities();
         buildings.clear();
@@ -323,6 +329,18 @@ uiRoot.append(input.preview.hint);
 squadFlags.onGrab = id => input.grab(id);
 input.flagNear = (x, y) => squadFlags.near(x, y);
 horn.onBlow = () => input.horn();
+touchBar.onPlace = () => input.putHouse();
+touchBar.onTurn = () => input.turnHouse();
+touchBar.onDash = () => input.dashAhead();
+new TouchControls(canvas, input, camera, state, cmd => ctx.send(cmd), () => aimedSkills(ctx));
+onTouchChange(() => state.notify());
+// A long press asks what a mouse would learn by hovering: the panel's own note, or else the plain title.
+startTouch(el => {
+  if (!el) { ctx.tooltip(null); return; }
+  if (state.drawing) return;
+  if (el.dataset.tip) el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+  else ctx.tooltip(`<div>${esc(el.title)}</div>`, el);
+});
 
 projectiles.watch(state);
 vfx.marks = wrath.marks = projectiles.marks;
@@ -337,7 +355,7 @@ function resize(): void {
   camera.resize(innerWidth / innerHeight);
 }
 addEventListener('resize', resize);
-setQuality((localStorage.getItem('realm-siege-quality') as Quality | null) ?? 'medium', false);
+setQuality((localStorage.getItem('realm-siege-quality') as Quality | null) ?? (isTouch() ? 'low' : 'medium'), false);
 refreshUi();
 
 // Build every shader now, while the player is still in the lobby.

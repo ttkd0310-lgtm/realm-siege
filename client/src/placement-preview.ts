@@ -14,6 +14,7 @@ import { techSum } from '../../shared/tech-catalog.ts';
 import { HouseFire } from './comic/house-fire.ts';
 import { YardFronts } from './comic/yard-fronts.ts';
 import type { GameState } from './game-state.ts';
+import { isTouch } from './touch.ts';
 import { esc, h } from './ui/dom-helpers.ts';
 
 const MAX_PARTNER_MARKS = 8;
@@ -127,6 +128,6 @@ export class PlacementPreview {
       lines.splice(1, 0, '<div class="unknown">Dò bầy quái ở bảng Đêm tới để thấy vùng bị đánh.</div>');
     }
     this.hint.innerHTML = (problem ? `<div class="bad">${esc(problem)}</div>` : lines.slice(0, 7).join(''))
-      + '<div class="dim">R: xoay nhà · Chuột phải: thôi</div>';
+      + (isTouch() ? '' : '<div class="dim">R: xoay nhà · Chuột phải: thôi</div>');
   }
 }
