@@ -47,8 +47,8 @@ function fitPhone(): void {
   // Held upright the page asks to be turned, so it keeps its real size and stays readable.
   const sideways = matchMedia('(orientation: landscape)').matches, scale = (glass / WIDE).toFixed(4);
   // Without the scale spelled out a browser may keep the old one and cut the page off at the right.
-  const want = long > WIDEST_PHONE || short > 600 || !sideways ? 'width=device-width, initial-scale=1, user-scalable=no'
-    : `width=${WIDE}, initial-scale=${scale}, minimum-scale=${scale}, maximum-scale=${scale}, user-scalable=no`;
+  const want = long > WIDEST_PHONE || short > 600 || !sideways ? 'width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover'
+    : `width=${WIDE}, initial-scale=${scale}, minimum-scale=${scale}, maximum-scale=${scale}, user-scalable=no, viewport-fit=cover`;
   if (meta.content !== want) meta.content = want;
 }
 

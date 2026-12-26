@@ -2,10 +2,15 @@
 <html lang="vi">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Realm Siege">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#17101f">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
   <title>Realm Siege</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="build-ui.css">
@@ -13,8 +18,12 @@
   <link rel="stylesheet" href="touch-ui.css">
 </head>
 <body>
+  <div id="boot" style="position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#17101f;color:#f3ecff;font:700 18px system-ui,sans-serif;text-align:center">
+    <img src="icons/icon-192.png" width="112" height="112" alt="" style="border-radius:24px">
+    <span id="boot-text">Đang tải game...</span>
+  </div>
   <canvas id="scene"></canvas>
   <div id="ui"></div>
-  <script type="module" src="game.js"></script>
+  <script type="module" src="game.js" onerror="document.getElementById('boot-text').textContent = 'Không tải được game. Hãy kiểm tra mạng rồi tải lại trang.'"></script>
 </body>
 </html>

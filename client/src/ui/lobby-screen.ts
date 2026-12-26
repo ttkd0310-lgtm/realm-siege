@@ -7,6 +7,7 @@ import { unitPic } from './art.ts';
 import { icon } from './icon-set.ts';
 import { esc, h, hex, onAction, setHtml } from './dom-helpers.ts';
 import { isTouch } from '../touch.ts';
+import { InstallHint } from './install-hint.ts';
 import type { UiContext } from './ui-context.ts';
 
 const KEY_HELP = `
@@ -56,6 +57,7 @@ export class LobbyScreen {
       h('h1', {}, h('span', { text: 'REALM' }), h('span', { text: 'SIEGE' })),
       h('div', { class: 'sub', text: 'Thủ thành cùng anh em · 1 đến 4 người · mỗi người một phe' }),
       h('div', { class: 'lobby-row', id: 'join-row' }, input, go),
+      new InstallHint().root,
       h('div', { id: 'lobby-body' }),
       h('details', { class: 'help panel' }, h('summary', { text: 'Cách chơi' }), h('div', {})),
     );
@@ -74,6 +76,7 @@ export class LobbyScreen {
     this.root.hidden = !inLobby;
     if (!inLobby) return;
     (this.root.querySelector('#join-row') as HTMLElement).hidden = this.joined && myId >= 0;
+    this.root.classList.toggle('inside', this.joined && myId >= 0);
     const body = this.root.querySelector('#lobby-body') as HTMLElement;
     if (!view || myId < 0) { setHtml(body, this.joined ? '<p class="dim">Đang kết nối...</p>' : ''); return; }
     const me = view.players[myId];

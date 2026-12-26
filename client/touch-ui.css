@@ -1,17 +1,28 @@
 /* The interface under fingers, on a phone held sideways. The page is laid out about 1120 wide and shrunk to the
    glass (src/touch.ts), so a button needs some 60 pixels here to be hit safely. Colours come from style.css. */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-#turn-phone, #touch-hand[hidden], #touch-dash[hidden], #touch-back[hidden] { display: none; }
+#turn-phone, #install[hidden], #lobby.inside #install, #touch-hand[hidden], #touch-dash[hidden], #touch-back[hidden] { display: none; }
 
 body.touch { overscroll-behavior: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 body.touch #scene, .touch #squad-flags, .touch #skillbar, .touch #touch-dash, .touch #horn { touch-action: none; }
-/* The row it stands in lets presses through to the field, so the button takes them back. */
-.touch #touch-dash button { pointer-events: auto; }
 .touch { touch-action: pan-x pan-y; }
+.touch #touch-dash button { pointer-events: auto; }
 .touch .key, .touch #xpbar button small, .touch .tool small, .touch .hero-side .dash, .touch #expedition kbd { display: none; }
 
 /* The lesson's ring would shine through the morning report. */
 #ui:has(> #dawn:not([hidden]):not(.folded)) #coach-ring, #ui:has(> #dawn:not([hidden]):not(.folded)) ~ #coach-ring { display: none; }
+
+/* The picture fills the glass, the panels keep clear of the notch and of the bar along the bottom. The browser
+   may give these widths in glass pixels although the page is shrunk to about 3/4, hence the factor. */
+.touch { --l: calc(env(safe-area-inset-left, 0px) * 1.35); --r: calc(env(safe-area-inset-right, 0px) * 1.35); --b: env(safe-area-inset-bottom, 0px); }
+.touch :is(#left, #dock, #deck, #toasts, .brief, #place-hint) { margin-left: var(--l); }
+.touch :is(#deck, #perf, #xpbar, #selection, #expedition, .settings) { margin-right: var(--r); }
+.touch :is(#dock, #deck, #touch-hand, #touch-back) { margin-bottom: var(--b); }
+.touch#ui > :is(#tech, #hero-sheet, #card-table, #notebook, #dawn), .touch #lobby .box { max-width: calc(100vw - 2 * max(var(--l), var(--r)) - 12px); }
+
+#install { margin: -10px 0 14px; text-align: center; }
+#install p { margin: 8px 0 0; font-size: 15px; font-weight: 700; text-shadow: 0 2px 0 #000, 0 0 8px #000; }
+#install button { min-height: 44px; font-size: 15px; }
 
 /* What is in hand: put it down, turn it, call it off. */
 #touch-hand { position: absolute; left: 50%; bottom: 10px; z-index: 6; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 12px; white-space: nowrap; font-weight: 700; }
@@ -61,7 +72,13 @@ body.touch #scene, .touch #squad-flags, .touch #skillbar, .touch #touch-dash, .t
   .touch .card:hover { transform: none; }
   .touch .card .name { font-size: 13px; }
 
-  .touch #left { width: 226px; max-height: calc(100dvh - 84px); overflow: hidden auto; scrollbar-width: none; pointer-events: auto !important; }
+  .touch #left { width: 226px; max-height: calc(100dvh - 84px - var(--b)); overflow: hidden auto; scrollbar-width: none; pointer-events: auto !important; }
+  /* By day the bar in the middle is wide: next to a notch the corners have to start below it. */
+  .touch#ui:not(.fight) #left { top: 68px; max-height: calc(100dvh - 144px - var(--b)); }
+  .touch#ui:not(.fight) #xpbar { top: 68px; }
+  .touch#ui:not(.fight) #perf { top: 126px; }
+  .touch#ui:not(.fight) #expedition { top: 186px; }
+  .touch #players:not(:has(.row:nth-child(2))) { display: none; }
   .touch #left:not(:has(> :not([hidden]):not(#toasts))) { pointer-events: none !important; }
   .touch #toasts { position: fixed; top: 66px; left: 244px; }
   .touch #coach { font-size: 14px; }
@@ -80,7 +97,7 @@ body.touch #scene, .touch #squad-flags, .touch #skillbar, .touch #touch-dash, .t
   .touch .settings input[type="checkbox"] { width: 26px; height: 26px; flex: none; margin-left: auto; }
   .touch #expedition { top: 126px; }
   .touch #expedition .trip-row button { min-height: 46px; }
-  .touch #expedition .trip-map { max-height: calc(100dvh - 136px); }
+  .touch #expedition .trip-map { max-height: calc(100dvh - 200px); }
 
   .touch #selection { top: 8px; right: 8px; z-index: 12; width: 330px; max-height: calc(100dvh - 16px); font-size: 15px; }
   .touch #selection .row > button, .touch .slot-head button { min-height: 46px; font-size: 15px; }

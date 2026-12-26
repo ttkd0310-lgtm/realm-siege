@@ -449,6 +449,8 @@ function frame(now: number): void {
   setup.renderer.render(setup.scene, camera.camera);
 }
 requestAnimationFrame(frame);
+// The loading note of index.html stays until the castle has been drawn once.
+requestAnimationFrame(() => document.getElementById('boot')?.remove());
 
 // Handy when chasing a visual bug from the browser console.
 Object.assign(window, { realmSiege: { state, vfx, setup, camera, net, wrath, banter, buildings, actors: ACTORS } });
