@@ -10,6 +10,7 @@ import { KEEP_MAX_HP, MAX_ENTITIES } from '../../shared/game-constants.ts';
 import type { FxEvent, NightReport, Phase } from '../../shared/protocol.ts';
 import type { NightLog } from './night-report.ts';
 import { during, type Deed } from './deeds.ts';
+import { newSignBook } from './live-signs.ts';
 import { formationBonus } from './formation-effects.ts';
 import { SpatialHash } from './spatial-hash.ts';
 import { STATUS_COUNT, type Building, type Climb, type Entity, type PlayerState, type Structure, type Zone } from './sim-types.ts';
@@ -154,6 +155,7 @@ export class World {
   readonly wallWatch = newWallWatch();
   /** Counts of the running night, and the outcome of the last one. */
   nightLog: NightLog | null = null;
+  signBook = newSignBook();
   report: NightReport | null = null;
   /** Blows the heroes landed this tick, for the feedback their players get. */
   readonly heroHits: Array<{ owner: number; id: number; x: number; z: number; amount: number; kind: number }> = [];

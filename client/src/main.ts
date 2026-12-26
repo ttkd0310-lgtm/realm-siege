@@ -37,7 +37,10 @@ import { icon } from './ui/icon-set.ts';
 import { LobbyScreen } from './ui/lobby-screen.ts';
 import { NotebookPanel } from './ui/notebook-panel.ts';
 import { OrdersSelection } from './ui/orders-selection.ts';
-import { SquadBar } from './ui/squad-bar.ts';
+import { SquadFlags } from './squad-flags.ts';
+import { LiveSigns } from './live-signs.ts';
+import { HornBanners } from './comic/horn-banner.ts';
+import { HornButton } from './ui/horn-button.ts';
 import { SquadMarks } from './comic/squad-marks.ts';
 import { SkillBar } from './ui/skill-bar.ts';
 import { Banter } from './ui/banter.ts';
@@ -69,6 +72,7 @@ setup.scene.add(castle.root, buildings.root);
 const units = new UnitRenderer(setup.scene);
 const heroMarkers = new HeroMarkers(setup.scene);
 const squadMarks = new SquadMarks(setup.scene);
+const hornBanners = new HornBanners(setup.scene);
 const wilds = new WildSites(setup.scene);
 const projectiles = new ProjectileView(setup.scene);
 const warnings = new GroundWarnings(setup.scene);
@@ -125,6 +129,10 @@ banterBox.checked = banter.on;
 banterBox.addEventListener('change', () => banter.setOn(banterBox.checked));
 settings.insertBefore(h('label', { class: 'volume', text: 'Bong bóng cà khịa ' }, banterBox), again);
 
+const autocastBox = h('input', { type: 'checkbox' });
+autocastBox.addEventListener('change', () => ctx.send({ t: 'autocast', on: autocastBox.checked }));
+settings.insertBefore(h('label', { class: 'volume', text: 'Thánh thú và tướng tự dùng chiêu ' }, autocastBox), again);
+
 const coach = new HeroCoach();
 let hud: HudTop;
 const ctx: UiContext = {
@@ -172,7 +180,11 @@ const orders = new OrdersSelection(ctx);
 const cards = new CardPanel(ctx);
 cards.reward.onShow = grand => sounds.reward(grand);
 const skills = new SkillBar(ctx);
-const squadBar = new SquadBar(ctx);
+const squadFlags = new SquadFlags();
+const signs = new LiveSigns(setup.scene, state);
+signs.onSquad = (id, good) => squadFlags.beat(id, good);
+signs.covered = () => cards.isOpen;
+const horn = new HornButton(ctx);
 const wrathBar = new WrathBar(ctx);
 wrathBar.onAim = side => wrath.aim(side, state.me?.faction ?? 'holy');
 wrathBar.onReady = () => sounds.ultimateReady();
@@ -193,9 +205,9 @@ const dawn = new DawnReport(ctx);
 dawn.onRewards = () => { if (!cards.isOpen) cards.toggle(); };
 const threats = new ThreatSigns();
 const left = h('div', { id: 'left' }, hud.players, coach.root, plots.root, advice.root, forecast.root, hud.toasts);
-const dock = h('div', { id: 'dock' }, hero.plate, orders.orders);
-const deck = h('div', { id: 'deck' }, hud.errors, h('div', { class: 'command' }, squadBar.root, skills.root, wrathBar.root), bar.root);
-uiRoot.append(veil.root, banter.root, wilds.signs, threats.root, left, dock, deck, expedition.root, dawn.root, hud.root, perf, orders.root, hero.sheet, cards.root, tech.root, notebook.root, tooltip, lobby.root);
+const dock = h('div', { id: 'dock' }, hero.plate);
+const deck = h('div', { id: 'deck' }, hud.errors, h('div', { class: 'command' }, skills.root, horn.root, wrathBar.root), bar.root);
+uiRoot.append(veil.root, squadFlags.root, banter.root, signs.root, wilds.signs, threats.root, left, dock, deck, expedition.root, dawn.root, hud.root, perf, orders.root, hero.sheet, cards.root, tech.root, notebook.root, tooltip, lobby.root);
 
 function setQuality(q: Quality, save = true): void {
   setup.setQuality(q);
@@ -209,9 +221,12 @@ qualitySelect.addEventListener('change', () => setQuality(qualitySelect.value as
 function refreshUi(): void {
   if (tipOwner && !tipOwner.root.contains(document.elementFromPoint(tipOwner.x, tipOwner.y))) ctx.tooltip(null);
   // One panel that fails must not freeze all the others.
-  for (const panel of [lobby, hud, bar, orders, squadBar, skills, wrathBar, hero, forecast, plots, expedition, advice, dawn, cards, tech]) {
+  for (const panel of [lobby, hud, bar, orders, skills, horn, wrathBar, hero, forecast, plots, expedition, advice, dawn, cards, tech]) {
     try { panel.update(); } catch (err) { console.error('ui.panel_failed', panel.constructor.name, err); }
   }
+  // In a fight only what helps to decide stays on screen; the style sheet puts the rest away.
+  uiRoot.classList.toggle('fight', state.view?.phase === 'night');
+  autocastBox.checked = state.me?.autocast ?? false;
   techButton.classList.toggle('ready', (state.me?.techPoints ?? 0) > 0);
   techButton.hidden = !state.view || state.view.phase === 'lobby';
   // Only the host may end a match for everyone.
@@ -276,7 +291,7 @@ const net: Net = new Net({
       wrath.play(ev[1], ev[2], ev[3]);
     }
     playFxEvents(events, {
-      state, vfx, projectiles, warnings, camera, sounds, hits, toast: text => hud.toast(text), banner: text => hud.showBanner(text), impact,
+      state, vfx, projectiles, warnings, camera, sounds, hits, signs, toast: text => hud.toast(text), banner: text => hud.showBanner(text), impact,
     });
   },
   snapshot: (tick, entities) => state.applySnapshot(tick, entities),
@@ -305,6 +320,8 @@ const input = new InputController(setup.scene, canvas, camera.camera, state, {
   learn: slot => skills.learn(slot),
 });
 uiRoot.append(input.preview.hint);
+squadFlags.onGrab = id => input.grab(id);
+horn.onBlow = () => input.horn();
 
 projectiles.watch(state);
 vfx.marks = wrath.marks = projectiles.marks;
@@ -375,6 +392,9 @@ function frame(now: number): void {
   units.update(state, shown);
   heroMarkers.update(state, time);
   squadMarks.update(state, time);
+  squadFlags.update(state, camera.camera);
+  hornBanners.update(state, time);
+  signs.update(dt, camera.camera);
   wilds.update(view, camera.camera, state.me ? state.tracks.get(state.me.heroId) ?? null : null, time, state.me?.visit);
   threats.update(dt, night, state.tracks, camera.camera);
   coach.update(view, state.myId);

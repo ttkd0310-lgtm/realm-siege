@@ -116,10 +116,10 @@ const plotsOf = (world: World, log: NightLog): PlotDeed[] => world.plots.map((p)
 });
 
 type Unit = PickDeed['unit'];
-const PREP_UNIT: Partial<Record<StrikeId, Unit>> = { leapers: 'damage', moles: 'damage', zealots: 'damage', shellers: 'damage', thieves: 'gold' };
+export const PREP_UNIT: Partial<Record<StrikeId, Unit>> = { leapers: 'damage', moles: 'damage', zealots: 'damage', shellers: 'damage', thieves: 'gold' };
 /** Artifacts whose work can be counted. */
-const RELIC_UNIT: Partial<Record<RelicId, Unit>> = { mirror: 'damage', comet: 'damage', phoenix: 'damage', bell: 'damage', hourglass: 'seconds', horn: 'times', thornmail: 'times' };
-const sigilUnit = (id: SigilId): Unit => (id === 'drain' ? 'seconds' : id === 'heavy' ? 'times' : 'damage');
+export const RELIC_UNIT: Partial<Record<RelicId, Unit>> = { mirror: 'damage', comet: 'damage', phoenix: 'damage', bell: 'damage', hourglass: 'seconds', horn: 'times', thornmail: 'times' };
+export const sigilUnit = (id: SigilId): Unit => (id === 'drain' ? 'seconds' : id === 'heavy' ? 'times' : 'damage');
 
 function picksOf(world: World, log: NightLog, p: PlayerState, own: readonly Building[]): PickDeed[] {
   const out: PickDeed[] = [];

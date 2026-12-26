@@ -28,8 +28,10 @@ Sau khi sửa mã: tắt cửa sổ máy chủ, chạy lại `play.cmd`, rồi b
 
 - **Mục tiêu:** Chính điện ở giữa thành còn máu sau đêm thứ 10. Chính điện được vá 1000 máu mỗi sáng.
 - **Ban ngày** bạn xây và dời nhà, học công nghệ và sắp quân. Mức Tập sự không đếm ngược trước khi có người sẵn sàng. Bấm *Đón đêm* để gọi quái sớm. Khi đặt nhà, nhấn R để xoay hoặc chuột phải để hủy.
-- **Ban đêm:** quân tự đánh và tự dùng kỹ năng. Xạ thủ và pháp sư đứng trên tường của mặt được giao. Quân cận chiến chờ sau cổng; bấm **Xông ra** hoặc **Thu quân** (phím Space) để ra lệnh cho tất cả, hoặc chọn từng công trình để ra lệnh riêng.
-- **Giao mặt tường** bằng cách chọn công trình rồi chọn Bắc, Đông, Nam hoặc Tây. Khi đặt nhà quân, màu vàng đánh dấu khu vực đội đó giữ tốt nhất, màu đỏ báo hướng quái tới. Nền tím nghĩa là chưa có tin.
+- **Ban đêm:** quân tự đánh và tự dùng kỹ năng. Đội bắn xa đứng trên tường và tự chạy tới chỗ có quái. Quân cận chiến giữ sau cổng.
+- **Điều một đội:** nhấn giữ vào một người lính hoặc lá cờ của đội, kéo tới chỗ muốn rồi thả. Thả ngoài tường thì đội cận chiến xông ra. Lệnh ra ban đêm hết khi trời sáng. Bấm vào cờ mà không kéo thì mở bảng của đội.
+- **Kèn lệnh:** nhấn Space, mọi đội cận chiến và thánh thú lao tới chỗ con trỏ. Nhấn lần nữa thì tất cả về giữ thành.
+- Khi đặt nhà quân, màu vàng đánh dấu khu vực đội đó giữ tốt nhất, màu đỏ báo hướng quái tới. Nền tím nghĩa là chưa có tin.
 - **Vàng** chỉ đến từ hạ quái (chia đều cho mọi người, cộng thưởng riêng của từng phe) và một khoản nhỏ mỗi sáng. Không có kinh tế.
 - **Ít mà tinh:** mỗi người tối đa 8 đội quân và 3 thánh thú. Muốn mạnh hơn thì nâng cấp đội (cần Lò rèn cấp tương ứng), học công nghệ, xây tháp và nâng tường.
 - **Cây công nghệ** (phím T): mỗi phe 3 nhánh, mỗi nhánh 6 bậc học từ trên xuống. Bậc 2 mở một loại quân tinh nhuệ, bậc 5 mở một thánh thú, bậc 3 và bậc 6 là "chọn 1 trong 2" đổi cách đánh (hút máu hay chém quét, tên xuyên hay chí mạng...), chọn hướng này thì hướng kia đóng đến hết trận. Khởi đầu có 3 điểm, mỗi sáng thêm 2 điểm và 1 điểm cho mỗi cấp Học viện. Một nhánh trọn vẹn tốn 11 điểm. Bảng cây nằm trong `shared/tech-trees.ts`.
@@ -154,7 +156,8 @@ Trong **Đồ hoạ và âm lượng**, bỏ chọn **Bong bóng cà khịa** đ
 | Q W E R hoặc Q E X R | Chiêu tướng theo kiểu điều khiển đã chọn |
 | B | Chọn hướng tung phép nộ |
 | M | Mở hoặc đóng bảng Ngoại thành vào ban ngày |
-| Space | Tất cả quân cận chiến xông ra hoặc thu về |
+| Giữ chuột trái vào lính hoặc cờ rồi kéo | Đưa đội đó tới chỗ thả tay |
+| Space | Thổi kèn: quân cận chiến và thánh thú lao tới con trỏ, nhấn lần nữa thì về thành |
 | T | Cây công nghệ |
 | Esc | Huỷ hoặc đóng |
 
@@ -200,3 +203,7 @@ Còn tạm:
 - **Tập sự** trước đây quá nhẹ tới đêm 6 rồi khó dồn vào đêm 8 đến 10. Giờ ba đêm đầu như cũ, đêm 4 đến 7 khó hơn, đêm 8 đến 10 bớt gắt. Ở các mức khác, độ mạnh của quái không đổi.
 - **Chính điện mất tối đa 3% máu mỗi giây**, dù bao nhiêu con cùng đánh, nên khi đầy máu có ít nhất khoảng nửa phút để đưa tướng và quân về cứu. Áp dụng cho mọi mức khó.
 - Khi một mũi đánh kéo tới, dòng báo nói luôn cách chống. Khi thua, bảng kết thúc nói cách chống con đã phá Chính điện nhiều nhất.
+
+## Lựa chọn hiện ra trong trận (bản 33)
+
+Ban đêm, khi một lựa chọn của bạn có tác dụng, một nhãn nhỏ hiện ngay chỗ đánh, ví dụ "Đúng mặt nhà, +420 sát thương" hoặc "Khắc Dơi lửa". Đội đánh nhầm loại quái thì hiện "Không hợp đánh...", mỗi đêm nhắc một lần. Mỗi người thấy tối đa một nhãn trong 2 giây. Mã: `server/sim/live-signs.ts` và `client/src/ui/live-sign-text.ts`.

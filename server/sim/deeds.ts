@@ -2,12 +2,14 @@
 // Whatever deals harm runs inside a "deed" that says which choice is behind it: `during` sets it, and
 // delayed blows, shots, zones, burns and summons carry it along.
 import type { PlotId } from '../../shared/plots.ts';
-import type { PickDeed } from '../../shared/protocol.ts';
+import type { PickDeed, SignUnit } from '../../shared/protocol.ts';
 import type { RelicId } from '../../shared/hero-relics.ts';
 import { FOCUS_POWER, type SigilId } from '../../shared/sigil-catalog.ts';
 import type { StrikeId } from '../../shared/strikes.ts';
 import { HERO_SQUAD } from '../../shared/squad-build.ts';
 import type { Building, Entity } from './sim-types.ts';
+import { sign } from './live-signs.ts';
+import { PREP_UNIT, RELIC_UNIT, sigilUnit } from './night-report.ts';
 import type { World } from './world.ts';
 
 export interface Deed {
@@ -48,6 +50,10 @@ export function credit(world: World, owner: number, what: PickDeed['what'], squa
   if (!log) return;
   const k = key(owner, what, squad, ref);
   log.picks.set(k, (log.picks.get(k) ?? 0) + amount);
+  const [card, unit] = ref.split('/') as [string, SignUnit | undefined];
+  // A learned skill is told by what it does, not by how often it goes off: that is there to be seen.
+  if (card === 'skill' || unit === 'times') return;
+  sign(world, owner, squad, what, card, amount, unit ?? (what === 'prep' ? PREP_UNIT[ref as StrikeId] ?? 'stopped' : what !== 'reward' ? 'kills' : RELIC_UNIT[ref as RelicId] ?? sigilUnit(ref as SigilId)));
 }
 export const credited = (picks: ReadonlyMap<string, number>, owner: number, what: PickDeed['what'], squad: number, ref: string): number | undefined => picks.get(key(owner, what, squad, ref));
 

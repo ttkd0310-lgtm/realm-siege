@@ -229,6 +229,7 @@ export function upgradeBuilding(world: World, p: PlayerState, id: number): Resul
   b.maxHp = Math.round((b.maxHp / (b.level - 1)) * b.level);
   b.hp = Math.round(b.maxHp * ratio);
   refreshPlayer(world, p);
+  if (b.unit) world.emit(['gain', p.id, b.id]);
   return null;
 }
 

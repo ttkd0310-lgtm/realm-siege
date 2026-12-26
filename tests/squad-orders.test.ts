@@ -27,8 +27,9 @@ function stage(...units: string[]) {
 test('the wire takes the two new orders and nothing malformed', () => {
   assert.deepEqual(parseCommand({ t: 'post', id: 3, x: 1.5, z: -4 }), { t: 'post', id: 3, x: 1.5, z: -4 });
   assert.equal(parseCommand({ t: 'post', id: 3, x: Infinity, z: 0 }), null);
-  assert.deepEqual(parseCommand({ t: 'call', side: 2 }), { t: 'call', side: 2 });
-  assert.equal(parseCommand({ t: 'call', side: 4 }), null);
+  assert.deepEqual(parseCommand({ t: 'horn', on: true, x: 2, z: 3 }), { t: 'horn', on: true, x: 2, z: 3 });
+  assert.equal(parseCommand({ t: 'horn', on: 1, x: 2, z: 3 }), null);
+  assert.equal(parseCommand({ t: 'horn', on: true, x: NaN, z: 3 }), null);
 });
 
 test('a melee squad guards a point in the yard and fights at a point outside', () => {
@@ -83,18 +84,34 @@ test('an order pulls a squad out of a fight', () => {
   assert.ok(b.members.every(e => Math.hypot(e.postX - e.x, e.postZ - e.z) < Math.hypot(e.postX + x, e.postZ + z)), 'on the way');
 });
 
-test('calling brings one squad for each press, the least needed first', () => {
-  const s = stage('holy_militia', 'holy_militia'), [a, b] = s.squads;
+test('the horn sends every melee squad out side by side and calls them home again', () => {
+  const s = stage('holy_militia', 'holy_militia'), [a, b] = s.squads, p = s.w.players[0];
   s.m.command(0, { t: 'assign', id: a.id, side: 0 });
-  s.m.command(0, { t: 'assign', id: b.id, side: 1 });
   s.night();
-  s.foe(0, -50);
-  s.foe(-50, 0);
-  assert.equal(s.m.command(0, { t: 'call', side: 3 }), null);
-  assert.deepEqual([a.side, b.side], [0, 3], 'the side under attack keeps its guard');
-  assert.equal(s.m.command(0, { t: 'call', side: 3 }), null);
-  assert.equal(a.side, 3);
-  assert.match(s.m.command(0, { t: 'call', side: 3 })!, /Không còn đội/);
+  assert.equal(s.m.command(0, { t: 'horn', on: true, x: 5, z: 45 }), null);
+  assert.deepEqual(s.m.view(0).players[0].horn, [5, 45]);
+  assert.deepEqual([a.stance, b.stance], ['sortie', 'sortie']);
+  assert.ok(Math.hypot(a.rally![0] - b.rally![0], a.rally![1] - b.rally![1]) > 4, 'room for both');
+  s.run(25);
+  for (const e of [...a.members, ...b.members]) assert.ok(outwardOf(2, e.x, e.z) > 3, 'out there');
+  assert.equal(s.m.command(0, { t: 'horn', on: false, x: 0, z: 0 }), null);
+  assert.equal(p.horn, null);
+  assert.deepEqual([a.stance, a.rally, a.pinned], ['hold', null, false]);
+  s.run(25);
+  for (const e of [...a.members, ...b.members]) assert.ok(isInsideCastle(e.x, e.z), 'home again');
+});
+
+test('a horn left blowing falls silent at dawn, and there is nobody to call without a melee squad', () => {
+  const s = stage('holy_militia', 'holy_hunter'), wall = s.squads[1];
+  s.night();
+  const before = [wall.side, wall.rally, wall.pinned];
+  s.m.command(0, { t: 'horn', on: true, x: 0, z: 45 });
+  assert.deepEqual([wall.side, wall.rally, wall.pinned], before, 'the shooters mind themselves');
+  s.dawn();
+  assert.equal(s.w.players[0].horn, null);
+  assert.equal(s.squads[0].stance, 'hold');
+  const t = stage('holy_hunter');
+  assert.match(t.m.command(0, { t: 'horn', on: true, x: 0, z: 45 })!, /Chưa có đội/);
 });
 
 test('what was ordered at night ends at dawn, what was planned by day stays', () => {

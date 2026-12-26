@@ -11,6 +11,7 @@ import type { GameState } from './game-state.ts';
 import { bossFell, bossStage, startMove } from './boss-moves.ts';
 import { LANE, type GroundWarnings } from './ground-warnings.ts';
 import type { HitFeedback } from './hit-feedback.ts';
+import type { LiveSigns } from './live-signs.ts';
 import type { ProjectileView } from './projectile-view.ts';
 import { attackStyle } from './comic/attack-styles.ts';
 import { FLOOD_WIDTH, plotStage, SLAB_WIDTH } from './comic/land-plots.ts';
@@ -24,6 +25,7 @@ export interface FxTargets {
   camera: CameraController;
   sounds: GameSounds;
   hits: HitFeedback;
+  signs: LiveSigns;
   toast(text: string): void;
   banner(text: string): void;
   /** A blow heavy enough to stop the picture for an instant. */
@@ -100,6 +102,8 @@ export function playFxEvents(events: FxEvent[], t: FxTargets): void {
         break;
       }
       case 'h': t.hits.blow(ev[1], ev[2], ev[3], ev[4], ev[5], ev[6]); break;
+      case 'q': t.signs.show(ev); break;
+      case 'gain': t.signs.gain(ev[1], ev[2]); break;
       case 'd': {
         const [, x, z, scale] = ev;
         t.sounds.death(scale);

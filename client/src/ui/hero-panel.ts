@@ -77,7 +77,7 @@ export class HeroPanel {
         <div class="bar"><div class="fill ${life < 35 ? 'low' : ''}" style="width:${life}%"></div><span>${me.heroAlive ? `${me.heroHp}/${me.heroMaxHp}` : `Hồi sinh sau ${me.heroCooldowns[0] ?? 0}s`}</span></div>
         <div class="xpline"><i style="width:${xp}%"></i></div></div>
       <div class="hero-side"><span class="dash ${me.dashIn > 0 ? 'wait' : ''}" title="Lướt">${icon('tornado')}<small>${me.dashIn > 0 ? `${me.dashIn}s` : 'Shift'}</small></span>
-        <span class="up ${me.heroPoints + me.heroMastery > 0 || call ? 'ready' : ''}" title="${me.heroPoints} điểm chiêu, ${me.heroMastery} điểm tinh thông">${icon('upgrade')}<small>${me.heroPoints > 0 ? `${me.heroPoints} chiêu` : me.heroMastery > 0 ? `${me.heroMastery} chỉ số` : 'H'}</small></span></div></div>`);
+        <span class="up ${me.heroPoints + me.heroMastery > 0 || call ? 'ready' : ''}" title="${me.heroPoints} điểm chiêu, ${me.heroMastery} điểm tinh thông">${icon('upgrade')}<small>${me.heroPoints + me.heroMastery > 0 ? `+${me.heroPoints + me.heroMastery}` : 'H'}</small></span></div></div>`);
     if (!this.sheet.hidden) this.renderSheet();
   }
 

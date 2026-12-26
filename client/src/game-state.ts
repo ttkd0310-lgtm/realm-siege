@@ -24,6 +24,8 @@ export type PlaceMode =
   | { type: 'build'; kind: BuildingKind; unit?: ActorDef }
   | { type: 'move'; id: number }
   | { type: 'tower' }
+  /** The next press says where the horn calls the squads to. */
+  | { type: 'horn' }
   | { type: 'cast'; id: number; slot: number; radius: number; range: number };
 
 /** A drake that has eaten its fill changes kind where it stands; it is still the same body. */
@@ -40,7 +42,7 @@ export class GameState {
   /** performance.now() when the latest snapshot arrived. */
   snapshotAt = 0;
   selectedBuilding = -1;
-  /** Whose turn it is to follow the right button: a squad by its house id, or -1 for the hero. */
+  /** House id of the squad being dragged over the field, or -1. */
   commanding = -1;
   place: PlaceMode = { type: 'none' };
   /** Quarter turns applied to the house being placed; kept between placements. */
@@ -61,7 +63,7 @@ export class GameState {
     return this.view?.buildings.find(b => b.id === this.selectedBuilding);
   }
 
-  /** The squad under command, or undefined while the hero is. */
+  /** The squad in the player's hand. */
   get commanded(): BuildingView | undefined {
     return this.commanding < 0 ? undefined : this.view?.buildings.find(b => b.id === this.commanding && b.owner === this.myId && !!b.unit);
   }
@@ -71,7 +73,7 @@ export class GameState {
     return this.view?.buildings.filter(b => b.owner === this.myId && !!b.unit) ?? [];
   }
 
-  /** Hands the right button to a squad, or back to the hero with -1. */
+  /** Takes a squad in hand, or lets go of it with -1. */
   command(id: number): void {
     this.commanding = id;
     this.notify();

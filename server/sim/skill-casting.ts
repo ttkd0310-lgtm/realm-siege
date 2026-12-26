@@ -154,6 +154,8 @@ export function castSkill(world: World, e: Entity, slot: number, tx: number, tz:
 
 function cast(world: World, e: Entity, slot: number, tx: number, tz: number, target: Entity | null, drawn: number, risk?: FriendlyFire): void {
   const rs = e.skills[slot];
+  world.signBook.x = e.x;
+  world.signBook.z = e.z;
   if (world.deed) noteSkill(world, world.deed, 1, 'times');
   if (rs.drain) noteSigil(world, 'drain', -rs.def.cooldown * e.cooldownMult * (1 - 1 / (1 + DRAIN_WAIT)));
   payForCast(world, e, rs.def);

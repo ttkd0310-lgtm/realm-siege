@@ -1,9 +1,9 @@
-// Left: army-wide orders and the hero. Right: the selected building and its squad.
+// The selected building and its squad, on the right.
 import { findActor, standsOnWall } from '../../../shared/actor-catalog.ts';
 import { MAX_BUILDING_LEVEL, SELL_REFUND } from '../../../shared/building-catalog.ts';
 import { placed, placeNotes } from '../../../shared/house-place.ts';
 import { INFLUENCE_RADIUS } from '../../../shared/building-catalog.ts';
-import { SIDE_NAMES, type Side } from '../../../shared/game-constants.ts';
+import { SIDE_NAMES } from '../../../shared/game-constants.ts';
 import { esc, h, onAction, setHtml } from './dom-helpers.ts';
 import { techSum } from '../../../shared/tech-catalog.ts';
 import { slotSkill } from '../../../shared/squad-build.ts';
@@ -22,14 +22,12 @@ export class OrdersSelection {
   private ctx: UiContext;
   /** The upgrade just asked for, shown as done once the level has really changed. */
   private raised: { id: number; level: number; gains: Gain[]; until: number } | null = null;
-  /** Lives in the dock at the bottom left, under the skill bar. */
-  readonly orders = h('div', { id: 'orders', class: 'panel' });
   private selection = h('div', { id: 'selection', class: 'panel' });
 
   constructor(ctx: UiContext) {
     this.ctx = ctx;
     this.root.append(this.selection);
-    for (const part of [this.orders, this.selection]) this.listen(part);
+    this.listen(this.selection);
   }
 
   private listen(part: HTMLElement): void {
@@ -59,11 +57,7 @@ export class OrdersSelection {
     const { state, send } = this.ctx;
     const sel = state.selected;
     switch (act) {
-      case 'sortie': send({ t: 'stance', id: -1, stance: 'sortie' }); break;
-      case 'recall': send({ t: 'stance', id: -1, stance: 'hold' }); break;
-      case 'autocast': send({ t: 'autocast', on: !state.me?.autocast }); break;
-      case 'side': if (sel) send({ t: 'assign', id: sel.id, side: Number(arg) as Side | -1 }); break;
-      case 'stance': if (sel) send({ t: 'stance', id: sel.id, stance: sel.stance === 'hold' ? 'sortie' : 'hold' }); break;
+      case 'free': if (sel) send({ t: 'assign', id: sel.id, side: -1 }); break;
       case 'move':
         if (sel) {
           state.rot = sel.rot;
@@ -93,16 +87,8 @@ export class OrdersSelection {
   update(): void {
     const { view, me, selected, myId } = this.ctx.state;
     const playing = !!view && !!me && (view.phase === 'day' || view.phase === 'night');
-    this.root.hidden = this.orders.hidden = !playing;
+    this.root.hidden = !playing;
     if (!view || !me || !playing) return;
-    const melee = view.buildings.filter(b => b.owner === myId && b.unit && findActor(b.unit)?.cls === 'melee');
-    const out = melee.filter(b => b.stance === 'sortie').length;
-    setHtml(this.orders, `
-      <div class="row army" title="Quân cận chiến: ${out}/${melee.length} đội đang ở ngoài thành (phím Space)">
-        <button class="big ${out > 0 ? 'on' : 'primary'}" data-act="sortie">${icon('sortie')}<span>Xông ra<small>${out}/${melee.length} đội</small></span></button>
-        <button class="big" data-act="recall">${icon('recall')}<span>Thu quân<small>Space</small></span></button>
-        <button class="auto ${me.autocast ? 'on' : ''}" data-act="autocast" title="Thánh thú và tướng tự dùng chiêu: ${me.autocast ? 'đang bật' : 'đang tắt'}">${icon('auto')}</button></div>`);
-
     this.selection.hidden = !selected;
     if (!selected) return;
     const unit = selected.unit ? findActor(selected.unit) : undefined;
@@ -113,16 +99,10 @@ export class OrdersSelection {
     const problem = raiseProblem(selected, me.gold, forgeLevel), noForge = waitsForForge(selected, forgeLevel);
     const maxed = selected.level >= MAX_BUILDING_LEVEL;
     const onWall = !!unit && standsOnWall(unit);
-    const sideButtons = ([0, 1, 2, 3] as const).map(s =>
-      `<button class="${selected.side === s && (selected.pinned || !onWall) ? 'on' : ''} ${view.attackSides.includes(s) ? 'hot' : ''}" data-act="side" data-arg="${s}">${SIDE_NAMES[s]}${''}</button>`).join('');
-    const sides = unit ? `<div class="stat">Giữ mặt:</div><div class="row">${sideButtons}</div>
-      <div class="row"><button class="${selected.pinned ? '' : 'on'}" data-act="side" data-arg="-1" title="${onWall ? 'Ban ngày dàn quanh tường, ban đêm tự chạy tới chỗ có quái' : 'Dò ra mặt nào bị đánh thì đội tự sang mặt đó. Chưa dò thì giữ mặt của nhà mình, trời tối mới chạy sang.'}">${selected.pinned ? 'Cho đội tự chọn mặt' : onWall ? 'Tự chạy tới chỗ có quái' : 'Tự sang mặt sắp bị đánh'}</button></div>
-      ${view.attackSides.length === 0 || view.attackSides.includes(selected.side) || onWall && !selected.pinned ? '' : '<div class="dim">Đêm này quái không đánh mặt đội đang giữ.</div>'}` : '';
-    // Wall-top squads never leave the wall, so they get no sortie toggle.
-    const leavesCastle = !!unit && (unit.flying || unit.range <= 6);
-    const stance = leavesCastle
-      ? `<div class="row"><button class="${selected.stance === 'sortie' ? 'on' : ''}" data-act="stance">${
-        selected.stance === 'sortie' ? 'Đang xông ra (bấm để thu về)' : 'Đang giữ cổng (bấm để xông ra)'}</button></div>` : '';
+    // Orders are given on the field; the panel only tells how the squad stands and how to undo one.
+    const post = !unit ? '' : selected.pinned
+      ? `<div class="row post"><span>Đang giữ ${selected.rally && selected.stance === 'sortie' ? 'ngoài ' : ''}mặt ${SIDE_NAMES[selected.side]} theo lệnh.</span><button data-act="free">Để đội tự lo</button></div>`
+      : `<div class="dim">Đội tự lo: ${onWall ? 'chạy trên tường tới chỗ có quái' : 'giữ mặt đang cần người'}. Kéo lính hoặc cờ của đội để đổi chỗ.</div>`;
     const wait = selected.build ? -1 : selected.cooldowns[0] ?? -1;
     const cast = wait >= 0
       ? `<div class="row"><button class="primary" data-act="cast" ${wait > 0 || selected.alive === 0 ? 'disabled' : ''}>${
@@ -153,7 +133,7 @@ export class OrdersSelection {
         <div><h4>${esc(buildingName(selected))}</h4>${pips(selected.level, MAX_BUILDING_LEVEL)}<span class="dim">${mine ? '' : `của ${esc(owner?.name ?? '?')}`}</span></div></div>
       <div class="meter" title="Máu của nhà">${icon('keep')}<div class="bar"><div class="fill" style="width:${Math.round((selected.hp / Math.max(1, selected.maxHp)) * 100)}%"></div><span>${selected.hp}/${selected.maxHp}</span></div></div>
       ${unit ? `<div class="meter" title="Số quân còn sống">${icon('swords')}<div class="bar"><div class="fill troops" style="width:${Math.round((selected.alive / Math.max(1, selected.size)) * 100)}%"></div><span>${selected.alive}/${selected.size} quân</span></div></div>` : ''}
-      ${mine ? `${sides}${stance}` : ''}
+      ${mine ? post : ''}
       ${trade}
       ${place ? `<div class="place-notes"><b>Chỗ đứng của nhà</b>${place}</div>` : ''}
       ${mine && selected.slot < 0 ? move : ''}

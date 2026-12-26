@@ -6,6 +6,7 @@ import { ST, type Entity } from './sim-types.ts';
 import { passiveStrike } from './hero-kit.ts';
 import { onHeroStrike } from './hero-relics.ts';
 import { perkOf } from './stat-modifiers.ts';
+import { perkSign } from './live-signs.ts';
 import type { World } from './world.ts';
 
 export const RANGED_THRESHOLD = 6;
@@ -67,13 +68,13 @@ export function attackEntity(world: World, e: Entity, target: Entity): void {
     const next = world.hash.nearest(tx, tz, PIERCE_REACH, o => o !== target && canTarget(e, o));
     if (next) {
       world.emit(['t', round1(tx), round1(tz), round1(next.x), round1(next.z), e.def.dtype === 'magic' ? 1 : 0]);
-      strike(world, e, next, e.dmg * pierce);
+      strike(world, e, next, e.dmg * pierce, 'pierce');
     }
   }
   const cleave = isRanged(e) ? 0 : perk('cleave');
   if (cleave > 0) {
     world.hash.forEachNear(tx, tz, CLEAVE_RADIUS, o => {
-      if (o !== target && canTarget(e, o)) strike(world, e, o, e.dmg * cleave);
+      if (o !== target && canTarget(e, o)) strike(world, e, o, e.dmg * cleave, 'cleave');
     });
   }
 }
@@ -83,31 +84,36 @@ const CLEAVE_RADIUS = 2.5;
 const BIG_TARGET_HP = 600;
 const LOW_HEALTH = 0.35;
 
-/** One basic hit, with the attacker's learned perks applied. */
-function strike(world: World, e: Entity, target: Entity, amount: number): void {
+/** One basic hit, with the attacker's learned perks applied; `by` is the perk without which it would not be. */
+function strike(world: World, e: Entity, target: Entity, amount: number, by?: TechStat): void {
   if (e.team !== 0) {
     const dealt = dealDamage(world, target, amount, e.def.dtype, e);
     if (e.traits.includes('leeching')) heal(e, dealt * 3);
     return;
   }
   const perk = (stat: TechStat) => perkOf(world.players, e, stat);
-  if (target.maxHp >= BIG_TARGET_HP) amount *= 1 + perk('giantSlayer');
-  if (target.hp < target.maxHp * LOW_HEALTH) amount *= 1 + perk('executioner');
-  const crit = perk('crit');
-  if (crit > 0 && world.rng() < crit) amount *= 2;
+  const giant = target.maxHp >= BIG_TARGET_HP ? perk('giantSlayer') : 0, last = target.hp < target.maxHp * LOW_HEALTH ? perk('executioner') : 0;
+  amount *= (1 + giant) * (1 + last);
+  const crit = perk('crit'), doubled = crit > 0 && world.rng() < crit, had = target.hp;
+  if (doubled) amount *= 2;
   const dealt = dealDamage(world, target, amount, e.def.dtype, e);
   if (dealt <= 0) return;
+  const tell = (stat: TechStat, without: number): void => perkSign(world, e, stat, Math.min(had, dealt) - Math.min(had, dealt * without));
+  if (by) tell(by, 0);
+  if (giant > 0) tell('giantSlayer', 1 / (1 + giant));
+  if (last > 0) tell('executioner', 1 / (1 + last));
+  if (doubled) tell('crit', 0.5);
   const lifesteal = perk('lifesteal');
-  if (lifesteal > 0) heal(e, dealt * lifesteal);
+  if (lifesteal > 0) perkSign(world, e, 'lifesteal', heal(e, dealt * lifesteal), 'healed');
   if (!target.alive) return;
   const burn = perk('burn');
-  if (burn > 0) applyStatus(target, 'dot', 3, e.dmg * burn, e);
+  if (burn > 0) { applyStatus(target, 'dot', 3, e.dmg * burn, e); perkSign(world, e, 'burn', 1, 'times'); }
   const chill = perk('chill');
-  if (chill > 0) applyStatus(target, 'slow', 2, chill, e);
+  if (chill > 0) { applyStatus(target, 'slow', 2, chill, e); perkSign(world, e, 'chill', 1, 'times'); }
   const mark = perk('mark');
-  if (mark > 0) applyStatus(target, 'vuln', 3, mark, e);
+  if (mark > 0) { applyStatus(target, 'vuln', 3, mark, e); perkSign(world, e, 'mark', 1, 'times'); }
   const stun = perk('stunChance');
-  if (stun > 0 && world.rng() < stun) applyStatus(target, 'stun', 1, 1, e);
+  if (stun > 0 && world.rng() < stun) { applyStatus(target, 'stun', 1, 1, e); perkSign(world, e, 'stunChance', 1, 'times'); }
 }
 
 /** Starts the swing against a wall, building or the keep; the caller applies the damage. */

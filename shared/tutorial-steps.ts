@@ -10,7 +10,7 @@ import { isUnlocked } from './tech-catalog.ts';
 import { WRATHS } from './wrath.ts';
 
 /** Things only the player's hands can prove; the client reports them. */
-export type Practice = 'move' | 'fight' | 'skill' | 'post' | 'wrath' | 'pull';
+export type Practice = 'move' | 'fight' | 'skill' | 'post' | 'horn' | 'wrath' | 'pull';
 
 export interface TutorialStep {
   id: string;
@@ -47,11 +47,13 @@ export const TUTORIAL: ReadonlyArray<TutorialStep> = [
   { id: 'learn', title: 'Học chiêu cho tướng', text: 'Bấm dấu + trên một ô chiêu.', why: 'Mỗi cấp tướng được 1 điểm chiêu. Mỗi bậc làm chiêu mạnh hơn và hồi nhanh hơn.',
     target: ['#skillbar .learn[data-act="learn"]'], when: (_, me) => me.heroPoints > 0 || me.heroSkills.some(r => r > 0), done: (_, me) => me.heroSkills.some(r => r > 0) },
   { id: 'move', title: 'Di chuyển tướng', text: 'Cho tướng đi thử một đoạn.', why: 'Tướng đứng gần chỗ quái chết thì lên cấp nhanh hơn.', target: [], when: (_, me) => me.heroAlive, practice: 'move' },
-  { id: 'post', title: 'Điều quân', text: 'Bấm vào thẻ của một đội hoặc bấm thẳng vào lính, rồi bấm chuột phải vào chỗ muốn đội tới.', why: 'Bấm trong sân thì đội giữ chỗ đó, bấm ngoài tường thì cận chiến xông ra. Ban đêm cũng làm y như vậy. Không ra lệnh thì quân tự lo.',
-    target: ['#squad-bar [data-act="command"]:not([data-arg="-1"])'], when: (v, me) => squadsOf(v, me).length > 0, practice: 'post' },
+  { id: 'post', title: 'Điều quân', text: 'Nhấn giữ vào một người lính hoặc lá cờ của đội, kéo tới chỗ muốn rồi thả tay.', why: 'Thả ngoài tường thì đội cận chiến xông ra đánh. Không ra lệnh thì quân tự lo.',
+    target: ['#squad-flags .flag'], when: (v, me) => squadsOf(v, me).length > 0, practice: 'post' },
   { id: 'tech', title: 'Học công nghệ', text: 'Mở cây công nghệ và học ô có nhãn "Nên học".', why: 'Công nghệ mở nghề, công trình và thánh thú mới. Mỗi sáng có thêm điểm.',
     target: ['#perf .tool.ready'], when: (_, me) => me.techPoints > 0 || me.tech.length > 0, done: (_, me) => me.tech.length > 0 },
   { id: 'night', title: 'Đón đêm', text: 'Xây xong thì bấm "Đón đêm".', why: 'Hình thành nhỏ cạnh nút tô đỏ mặt tường sắp bị đánh.', target: ['.ready-btn'], when: day, done: v => v.phase === 'night' || v.night > 1 },
+  { id: 'horn', title: 'Thổi kèn', text: 'Chỉ con trỏ vào chỗ quái đông rồi nhấn Space.', why: 'Mọi đội cận chiến và thánh thú lao tới đó. Nhấn Space lần nữa thì chúng về giữ thành.',
+    target: ['#horn'], when: (v, me) => v.phase === 'night' && squadsOf(v, me).some(b => !standsOnWall(findActor(b.unit!)!)), practice: 'horn' },
   { id: 'fight', title: 'Tướng đánh quái', text: 'Bấm vào một con quái để tướng xông vào đánh.', why: 'Quái do chính tay tướng hạ cho nhiều kinh nghiệm nhất.', target: [], when: (v, me) => v.phase === 'night' && me.heroAlive, practice: 'fight' },
   { id: 'skill', title: 'Tung chiêu', text: 'Chỉ con trỏ vào bầy quái rồi bấm phím của chiêu đã học.', why: 'Chiêu tốn năng lượng. Đánh thường giúp năng lượng hồi nhanh hơn.',
     target: ['#skillbar .heroic.ready'], when: (v, me) => v.phase === 'night' && me.heroAlive && me.heroSkills.some(r => r > 0), practice: 'skill' },

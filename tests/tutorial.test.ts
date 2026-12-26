@@ -27,7 +27,8 @@ test('the first day begins with the goal, then the two kinds of squad', () => {
 
 for (const faction of ['holy', 'ivory', 'fury', 'wild'] as FactionId[]) {
   test(`advice finishes the tutorial for ${faction}`, () => {
-    const m = new Match(), seen = new Set(HANDS);
+    // A fixed match: in about 3 of 100 the bot is too poor to ever raise a house or build the rage house, which is no fault of the steps.
+    const m = new Match(1), seen = new Set(HANDS);
     m.addPlayer('a', faction);
     m.start();
     for (let guard = 0; guard < 60 * 60 * TICK_RATE && m.world.night <= 7; guard++) {

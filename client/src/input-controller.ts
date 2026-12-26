@@ -3,7 +3,7 @@ import { followTerrain, pickTerrain } from './comic/terrain.ts';
 import {
   AdditiveBlending, Box3, Mesh, MeshBasicMaterial, Plane, PlaneGeometry, Raycaster, RingGeometry, Scene, Vector2, Vector3, type Camera,
 } from 'three';
-import { ACTORS, findActor } from '../../shared/actor-catalog.ts';
+import { ACTORS } from '../../shared/actor-catalog.ts';
 import { heroSkill } from '../../shared/hero-kits.ts';
 import type { SkillDef } from '../../shared/actor-types.ts';
 import { TOWER_SLOTS } from '../../shared/castle-layout.ts';
@@ -24,6 +24,8 @@ const SOLDIER_PICK_PX = 24;
 const HOUSE_HEIGHT = 4.5;
 /** While the right button is held the hero keeps following the cursor, this often. */
 const FOLLOW_SECONDS = 0.15;
+/** A squad pulled less far than this, in pixels, was only pressed. */
+const DRAG_PX = 9;
 const GREEN = 0x7dff9a, RED = 0xff5a4a, BLUE = 0x6fd0ff;
 
 export interface InputHooks {
@@ -60,6 +62,8 @@ export class InputController {
   /** Strip on the ground along which a shot or a charge will go. */
   private lane: Mesh;
   private leading = false;
+  /** Where on the screen a squad was taken hold of. */
+  private grip: { x: number; y: number } | null = null;
   private leadClock = 0;
   private held = new Set<string>();
   /** Direction last sent to the server. */
@@ -96,9 +100,22 @@ export class InputController {
     dom.addEventListener('pointerdown', ev => {
       track(ev);
       if (ev.button === 0) this.leftClick(ev.shiftKey);
-      else if (ev.button === 2) this.rightClick(ev.shiftKey);
+      else if (ev.button === 2) this.rightClick();
     });
-    addEventListener('pointerup', ev => { if (ev.button === 2) this.leading = false; });
+    // The flags of the squads lie over the field: the cursor on one of them is still on the field.
+    const onFlag = (ev: Event): boolean => ev.target instanceof Element && !!ev.target.closest('#squad-flags');
+    addEventListener('pointerdown', ev => {
+      if (!onFlag(ev)) return;
+      track(ev);
+      if (ev.button === 2) this.rightClick();
+    }, true);
+    // A finger keeps sending its moves to the flag it started on, so a drag is followed everywhere.
+    addEventListener('pointermove', ev => { if (this.grip || onFlag(ev)) track(ev); });
+    addEventListener('pointerup', ev => {
+      if (ev.button === 2) this.leading = false;
+      else if (ev.button === 0 && this.grip) { track(ev); this.drop(ev, dom); }
+    });
+    addEventListener('pointercancel', () => this.letSquadGo());
     // The right button belongs to the game, over the panels too; a text field keeps its menu for pasting.
     addEventListener('contextmenu', ev => {
       const el = ev.target;
@@ -106,7 +123,48 @@ export class InputController {
     });
     addEventListener('keydown', ev => { if (!(ev.target instanceof HTMLInputElement)) this.held.add(ev.code); this.key(ev); });
     addEventListener('keyup', ev => { this.held.delete(ev.code); this.letGo(ev.code); });
-    addEventListener('blur', () => { this.held.clear(); this.leading = false; state.drawing = null; });
+    addEventListener('blur', () => { this.held.clear(); this.leading = false; state.drawing = null; this.letSquadGo(); });
+  }
+
+  /** Takes hold of a squad by one of its soldiers or by its flag; where it is let go is where it goes. */
+  grab(id: number): void {
+    if (this.state.place.type !== 'none') return;
+    this.grip = { ...this.screen };
+    this.state.command(id);
+  }
+
+  private letSquadGo(): void {
+    if (!this.grip) return;
+    this.grip = null;
+    this.state.command(-1);
+  }
+
+  private drop(ev: PointerEvent, dom: HTMLElement): void {
+    const { state } = this, id = state.commanding, grip = this.grip!;
+    this.letSquadGo();
+    if (id < 0) return;
+    // Pressed and not pulled: the player wants to look at the squad.
+    if (Math.hypot(ev.clientX - grip.x, ev.clientY - grip.y) < DRAG_PX) { state.select(id); return; }
+    const over = document.elementFromPoint(ev.clientX, ev.clientY), p = this.pointOn(this.ground);
+    // Let go over a panel: nothing was meant.
+    if (!p || !over || (over !== dom && !over.closest('#squad-flags'))) return;
+    this.hooks.send({ t: 'post', id, x: Math.max(-200, Math.min(200, p.x)), z: Math.max(-200, Math.min(200, p.z)) });
+    this.mark(p.x, p.z, BLUE);
+  }
+
+  /** Space or its button: every squad on the ground rushes to the cursor, and the next time home again. */
+  horn(): void {
+    const { state } = this;
+    if (state.me?.horn) { this.hooks.send({ t: 'horn', on: false, x: 0, z: 0 }); return; }
+    // Pressed on the button the cursor says nothing about the field, so the next press does.
+    const p = state.place.type === 'horn' ? null : this.pointOn(this.ground);
+    if (p) this.blow(p);
+    else state.setPlace({ type: state.place.type === 'horn' ? 'none' : 'horn' });
+  }
+
+  private blow(p: { x: number; z: number }): void {
+    this.hooks.send({ t: 'horn', on: true, x: Math.max(-200, Math.min(200, p.x)), z: Math.max(-200, Math.min(200, p.z)) });
+    this.mark(p.x, p.z, BLUE);
   }
 
   private pointOn(plane: Plane): Vector3 | null {
@@ -142,10 +200,11 @@ export class InputController {
     if (tower) { state.select(tower.id); return; }
     if (place.type === 'none') {
       const squad = this.squadUnderCursor();
-      if (squad >= 0) { state.command(squad); return; }
+      if (squad >= 0) { this.grab(squad); return; }
     }
     const p = this.pointOn(this.ground);
     if (!p) return;
+    if (place.type === 'horn') { state.setPlace({ type: 'none' }); this.blow(p); return; }
     if (place.type === 'cast') {
       this.hooks.send({ t: 'cast', id: place.id, slot: place.slot, x: p.x, z: p.z });
       state.setPlace({ type: 'none' });
@@ -163,7 +222,6 @@ export class InputController {
     }
     const house = view.buildings.find(b => b.slot < 0 && rectContains(b, p.x, p.z));
     if (!house && this.attackAt(p)) return;
-    state.commanding = -1;
     state.select(house?.id ?? this.houseUnderCursor());
   }
 
@@ -264,17 +322,11 @@ export class InputController {
     this.castHero(drawing.slot);
   }
 
-  private rightClick(more: boolean): void {
+  private rightClick(): void {
     const { state } = this;
     if (state.place.type !== 'none') { state.setPlace({ type: 'none' }); return; }
-    const p = this.pointOn(this.ground), squad = state.commanded;
-    if (p && squad) {
-      this.hooks.send({ t: 'post', id: squad.id, x: Math.max(-200, Math.min(200, p.x)), z: Math.max(-200, Math.min(200, p.z)) });
-      this.mark(p.x, p.z, BLUE);
-      // One order, then the right button is the hero's again; Shift keeps the squad in hand.
-      if (!more) state.command(-1);
-      return;
-    }
+    if (this.grip) { this.letSquadGo(); return; }
+    const p = this.pointOn(this.ground);
     if (!p || !state.me?.heroAlive || this.attackAt(p)) return;
     this.leading = true;
     this.leadClock = 0;
@@ -306,16 +358,9 @@ export class InputController {
     switch (ev.code) {
       case 'Escape':
         if (state.place.type !== 'none') state.setPlace({ type: 'none' });
-        else if (state.commanding >= 0) state.command(-1);
+        else if (this.grip) this.letSquadGo();
         else if (!this.hooks.closeOverlay()) state.select(-1);
         break;
-      case 'Tab': {
-        ev.preventDefault();
-        // Hero, first squad, second squad, and round again.
-        const ids = [-1, ...state.squads.map(b => b.id)], at = ids.indexOf(state.commanding);
-        state.command(ids[(at + 1) % ids.length]);
-        break;
-      }
       case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6':
         this.hooks.digit(Number(ev.code.slice(5)) - 1);
         break;
@@ -329,13 +374,7 @@ export class InputController {
         break;
       case 'KeyN': this.hooks.toggleNotebook(); break;
       case 'KeyR': state.rot = ((state.rot + 1) % 4) as Rotation; break;
-      case 'Space': {
-        ev.preventDefault();
-        const melee = view.buildings.filter(b => b.owner === state.myId && b.unit && findActor(b.unit)?.cls === 'melee');
-        const anyOut = melee.some(b => b.stance === 'sortie');
-        this.hooks.send({ t: 'stance', id: -1, stance: anyOut ? 'hold' : 'sortie' });
-        break;
-      }
+      case 'Space': ev.preventDefault(); this.horn(); break;
       default:
     }
   }
@@ -354,8 +393,8 @@ export class InputController {
   /** Dashes the way the hero is running, or toward the cursor when it stands. */
   private dash(): void {
     const { state } = this;
-    // Shift also keeps a house in hand while building, and a squad while giving it orders.
-    if (state.place.type !== 'none' || state.commanded || !state.me?.heroAlive) return;
+    // Shift also keeps a house in hand while building.
+    if (state.place.type !== 'none' || !state.me?.heroAlive) return;
     let d = this.direction();
     const hero = state.tracks.get(state.me.heroId);
     if (d.x === 0 && d.z === 0 && hero && state.cursor) {
@@ -379,10 +418,10 @@ export class InputController {
       this.lane.scale.set(Math.max(1, line.width * 2), 1, line.length);
       (this.lane.material as MeshBasicMaterial).opacity = 0.22 + full * 0.4;
     }
-    this.aim.visible = place.type === 'cast' && !!p && !line;
-    if (!this.aim.visible || !p || place.type !== 'cast') return;
+    this.aim.visible = (place.type === 'cast' || place.type === 'horn') && !!p && !line;
+    if (!this.aim.visible || !p) return;
     this.aim.position.set(p.x, 0.25, p.z);
-    this.aim.scale.setScalar(Math.max(1.5, place.radius));
+    this.aim.scale.setScalar(place.type === 'cast' ? Math.max(1.5, place.radius) : 5);
   }
 
   /** Per-frame: cursor position for the UI and the placement / aiming markers. */

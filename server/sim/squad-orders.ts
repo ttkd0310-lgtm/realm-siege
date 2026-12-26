@@ -1,5 +1,5 @@
 // Orders the player gives one squad: go and stand there, come to this side, or mind yourself again.
-import { CASTLE_HALF, SIDE_NAMES, type Side } from '../../shared/game-constants.ts';
+import { CASTLE_HALF, type Side } from '../../shared/game-constants.ts';
 import { isInsideCastle, outwardOf, sideFacing, sidePoint, tangentOf } from '../../shared/castle-layout.ts';
 import { standsOnWall } from '../../shared/actor-catalog.ts';
 import type { SquadDoing } from '../../shared/protocol.ts';
@@ -13,8 +13,6 @@ const INSIDE_GAP = 5, OUT_MIN = 5, OUT_MAX = 24;
 /** An ordered squad walks instead of fighting for at most this long. */
 const MARCH_SECONDS = 20;
 const ARRIVED = 3.5;
-/** Monsters farther out than this do not press a side yet. */
-const PRESSING = 80;
 
 const NOT_YOURS = 'Không phải đội quân của bạn.';
 const onWall = (b: Building): boolean => !!b.unit && standsOnWall(b.unit);
@@ -79,24 +77,37 @@ function release(b: Building): void {
 
 /** Dawn: what was ordered in the heat of the night is over, what was planned by day stays. */
 export function endNightOrders(world: World): void {
+  for (const p of world.players) p.horn = null;
   for (const b of world.buildings) if (b.tonightOnly) release(b);
 }
 
-/** Brings the squad that can best be spared to a side under attack, one for each press. */
-export function callSquad(world: World, p: PlayerState, side: Side): string | null {
-  const press = [0, 0, 0, 0];
-  for (const e of world.entities) {
-    if (e.alive && e.team === 1 && !e.lair && Math.max(Math.abs(e.x), Math.abs(e.z)) < PRESSING) press[sideFacing(e.x, e.z)]++;
-  }
-  const [gx, gz] = sidePoint(side, 0);
-  const cost = (b: Building): number => press[b.side] * 10 + Math.hypot(b.members[0].x - gx, b.members[0].z - gz);
-  const spare = world.buildings.filter(b => b.alive && b.owner === p.id && b.unit && b.members.length > 0 && b.side !== side
-    // Those on the wall who mind themselves are already on their way to where they are needed.
-    && (!onWall(b) || b.pinned));
-  if (spare.length === 0) return `Không còn đội nào để gọi: các đội đã ở mặt ${SIDE_NAMES[side]} hoặc đang tự chạy tới.`;
-  const b = spare.reduce((best, o) => (cost(o) < cost(best) ? o : best));
-  if (!onWall(b)) b.stance = 'hold';
-  hold(world, b, side, null);
+/** Room between two squads called to the same point. */
+const APART = 5;
+const calledOf = (world: World, p: PlayerState): Building[] => world.buildings.filter(b => b.alive && b.owner === p.id && b.unit && !onWall(b));
+
+/** The horn: every squad that is not a wall squad rushes to one point, side by side. */
+export function blowHorn(world: World, p: PlayerState, x: number, z: number): string | null {
+  const called = calledOf(world, p);
+  if (called.length === 0) return 'Chưa có đội cận chiến hay thánh thú nào để gọi.';
+  const side = sideFacing(x, z), across = side === 0 || side === 2;
+  called.forEach((b, i) => {
+    const off = (i % 2 === 0 ? 1 : -1) * Math.ceil(i / 2) * APART;
+    postSquad(world, p, b.id, x + (across ? off : 0), z + (across ? 0 : off));
+    b.tonightOnly = true;
+  });
+  // A doctrine may forbid leaving the castle: then nobody has moved.
+  if (!isInsideCastle(x, z) && barred(p)) return 'Đang theo Tử thủ, quân không xông ra được.';
+  p.horn = [x, z];
+  return null;
+}
+
+/** The second call: all of them come home and mind themselves again. */
+export function recall(world: World, p: PlayerState): string | null {
+  p.horn = null;
+  const called = calledOf(world, p);
+  for (const b of called) { release(b); b.stance = 'hold'; followAttack(world, b); }
+  updatePosts(world);
+  for (const b of called) march(world, b);
   return null;
 }
 

@@ -16,7 +16,7 @@ import { castWrath } from './wrath.ts';
 import { castManual } from './skill-casting.ts';
 import { chooseSchool, rerollCards, takeReward } from './squad-growth.ts';
 import type { Building, PlayerState } from './sim-types.ts';
-import { assignSquad, callSquad, march, postSquad } from './squad-orders.ts';
+import { assignSquad, blowHorn, march, postSquad, recall } from './squad-orders.ts';
 import { modOf } from './stat-modifiers.ts';
 import { updatePosts } from './squad-posts.ts';
 import type { World } from './world.ts';
@@ -36,7 +36,7 @@ export function handleCommand(world: World, p: PlayerState, cmd: Command): strin
     case 'wall': return upgradeWall(world, p, cmd.side);
     case 'assign': return assignSquad(world, p, cmd.id, cmd.side);
     case 'post': return postSquad(world, p, cmd.id, cmd.x, cmd.z);
-    case 'call': return callSquad(world, p, cmd.side);
+    case 'horn': return cmd.on ? blowHorn(world, p, cmd.x, cmd.z) : recall(world, p);
     case 'stance': {
       if (cmd.stance === 'sortie' && modOf(p.mods, 'bulwark', 'melee') > 0) return 'Đang theo Tử thủ, quân không xông ra được.';
       let any = false;

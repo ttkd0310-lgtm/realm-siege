@@ -37,7 +37,7 @@ export type Command =
   | { t: 'sell'; id: number }
   | { t: 'assign'; id: number; side: Side | -1 }   // side -1 = go wherever the next attack comes
   | { t: 'post'; id: number; x: number; z: number } // a squad goes to this point: inside it guards, outside it sallies
-  | { t: 'call'; side: Side }                      // the squad that can best be spared comes to this side
+  | { t: 'horn'; on: boolean; x: number; z: number } // every ground squad and flyer rushes to this point, or home again
   | { t: 'stance'; id: number; stance: Stance }   // id -1 = every melee squad of the player
   | { t: 'wall'; side: Side }
   /** Pays for tonight's measure against one strike force. */
@@ -120,7 +120,7 @@ export function parseCommand(raw: unknown): Command | null {
     case 'stance':
       return isInt(c.id, -1, 65535) && (c.stance === 'hold' || c.stance === 'sortie') ? { t: 'stance', id: c.id, stance: c.stance } : null;
     case 'post': return isInt(c.id, 0, 65535) && isCoord(c.x) && isCoord(c.z) ? { t: 'post', id: c.id, x: c.x, z: c.z } : null;
-    case 'call': return isInt(c.side, 0, 3) ? { t: 'call', side: c.side as Side } : null;
+    case 'horn': return typeof c.on === 'boolean' && isCoord(c.x) && isCoord(c.z) ? { t: 'horn', on: c.on, x: c.x, z: c.z } : null;
     case 'wall': return isInt(c.side, 0, 3) ? { t: 'wall', side: c.side as Side } : null;
     case 'prep': return isStrikeId(c.id) ? { t: 'prep', id: c.id } : null;
     case 'scout': return SCOUT_WHAT.includes(c.what as ScoutWhat) ? { t: 'scout', what: c.what as ScoutWhat } : null;
@@ -164,6 +164,8 @@ export interface PlayerView {
   /** Stars won over all nights, up to three a night. */
   stars: number;
   autocast: boolean;
+  /** Where the horn has called the squads to, or null while they mind themselves. */
+  horn: [x: number, z: number] | null;
   heroAlive: boolean;
   /** Seconds until each hero skill is ready; a dead hero lists only the seconds until respawn. */
   heroCooldowns: number[];
@@ -285,6 +287,9 @@ export interface PickDeed {
   /** Chosen since the dawn before. */
   fresh: boolean;
 }
+/** What a sign in battle speaks of: a counted choice, the ground of a house, squad against strike force, or a learned trait. */
+export type SignKind = PickDeed['what'] | 'place' | 'match' | 'perk';
+export type SignUnit = PickDeed['unit'] | 'blocked';
 export interface BreachDeed { side: Side; /** Pieces of wall and gate broken. */ count: number; /** Actor id, 'plot:<PlotId>', or '' when nobody in particular. */ by: string; /** Its share of the harm to those pieces. */ percent: number }
 /** How a plot ended: kept from its end, finished, finished and then torn down, or still going at dawn. */
 export interface PlotDeed { id: PlotId; side: Side; end: 'foiled' | 'done' | 'broken' | 'loose'; by: 'trap' | 'ambush' | 'hero' | 'fight' | null }
@@ -370,6 +375,10 @@ export type FxEvent =
   /** A hero's own blow landed: whose hero, on whom, where, how much, and 0 plain, 1 heavy, 2 deadly. */
   | ['h', owner: number, targetId: number, x: number, z: number, amount: number, kind: number]
   | ['d', x: number, z: number, scale: number]
+  /** A choice of a player is at work: whose, which squad (-1 the hero), what, how much since it was last told, and where. Below 0: a squad on the wrong foe. */
+  | ['q', owner: number, squad: number, what: SignKind, ref: string, unit: SignUnit, amount: number, x: number, z: number]
+  /** A squad (or the hero, -1) has just grown by a card or a level. */
+  | ['gain', owner: number, squad: number]
   /** A rage house lets loose: whose kind, on which side; see wrath.ts. */
   | ['u', faction: FactionId, side: Side, owner: number]
   /** A plot comes to its end, or its gun fires: which, its side, from where to where, and the seconds until it gets there. */
@@ -391,4 +400,4 @@ export type ServerMessage =
   | { t: 'replaced' }   // the same browser opened the game in a newer tab
   | { t: 'error'; msg: string };
 
-export const PROTOCOL_VERSION = '32';
+export const PROTOCOL_VERSION = '33';

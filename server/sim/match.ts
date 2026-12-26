@@ -24,6 +24,7 @@ import { isBossKind } from '../../shared/actor-catalog.ts';
 import { GOLD_PER_NIGHT, RETRY_EASE, retriesFor, teamGold } from '../../shared/wave-table.ts';
 import { morningRerolls, refreshOffer } from './squad-growth.ts';
 import { closeLog, openLog, keepBreakers } from './night-report.ts';
+import { newSignBook, tellSigns } from './live-signs.ts';
 import { tickMoat } from './tech-rules.ts';
 import { closeLair, openWilds, postAlly, tickStones } from './wilds.ts';
 import { LAIR_DAY_SECONDS, LAIR_NIGHTS } from '../../shared/wilds.ts';
@@ -75,7 +76,7 @@ export class Match {
   addPlayer(name: string, faction: FactionId): PlayerState {
     const p: PlayerState = {
       id: this.world.players.length, name, faction, ready: false, connected: true, gold: START_GOLD, techPoints: TECH_START_POINTS,
-      tech: new Set(), kills: 0, stars: 0, autocast: true, mods: emptyMods(), hero: null, heroRespawn: 0, heroPath: -1, growth: newHeroGrowth(),
+      tech: new Set(), kills: 0, stars: 0, autocast: true, horn: null, mods: emptyMods(), hero: null, heroRespawn: 0, heroPath: -1, growth: newHeroGrowth(),
       xp: 0, cardLevel: 0, cardsDue: 0, relicsDue: 0, offer: [], taken: new Map(), rerolls: 0, pinned: -1, houseMoves: HOUSE_MOVES, wrath: 0, visit: newVisit(), visitTicks: 0, visitX: 0, visitZ: 0, ghosts: [],
     };
     this.world.players.push(p);
@@ -174,6 +175,7 @@ export class Match {
     startPatrols(this.world);
     startPlots(this.world);
     this.world.nightLog = openLog(this.world);
+    this.world.signBook = newSignBook();
     this.nightSeconds = 0;
     this.stragglerSeconds = 0;
     this.world.frenzy = false;
@@ -280,6 +282,7 @@ export class Match {
 
     tickBuildings(w, dt);
     w.tellHeroHits();
+    tellSigns(w);
     for (const p of w.players) refreshOffer(w, p);
     for (const p of w.players) {
       if (!p.hero && p.heroRespawn > 0) {
@@ -354,7 +357,7 @@ export class Match {
         const house = wrathHouse(w, p);
         return {
           id: p.id, name: p.name, faction: p.faction, ready: p.ready, connected: p.connected, gold: Math.floor(p.gold),
-          techPoints: p.techPoints, tech: [...p.tech], kills: p.kills, stars: p.stars, autocast: p.autocast, heroAlive: !!p.hero,
+          techPoints: p.techPoints, tech: [...p.tech], kills: p.kills, stars: p.stars, autocast: p.autocast, horn: p.horn, heroAlive: !!p.hero,
           heroPath: p.heroPath, heroId: p.hero?.id ?? -1, heroHp: Math.ceil(p.hero?.hp ?? 0), heroMaxHp: p.hero?.maxHp ?? 0,
           heroLevel: p.growth.level, heroXp: Math.round(p.growth.xp * 100) / 100, heroPoints: p.growth.points, heroMastery: p.growth.mastery,
           heroSkills: p.growth.skills, heroEvolutions: p.growth.evolutions, heroEnergy: Math.floor(p.growth.energy), heroRanks: p.growth.ranks,

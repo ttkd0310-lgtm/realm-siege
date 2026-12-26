@@ -167,9 +167,13 @@ select { font: inherit; font-weight: 700; padding: 5px 8px; width: 100%; backgro
 .army .big { white-space: nowrap; display: flex; align-items: center; padding: 6px 8px; text-align: left; line-height: 1.15; }
 .army .ico { width: 24px; height: 24px; }
 .army .auto .ico { margin: 0; }
-#deck { position: absolute; bottom: 8px; left: 300px; right: 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none !important; }
+#deck { position: absolute; bottom: 8px; left: 8px; right: 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none !important; }
 #buildbar { max-width: 100%; pointer-events: auto; }
 #buildbar.folded { align-self: flex-end; }
+/* Open, the building bar keeps clear of the hero plate; otherwise the skills stand in the middle of the screen. */
+#deck:has(> #buildbar:not(.folded)) { left: 254px; }
+#deck:has(> #buildbar.folded) { flex-direction: row; justify-content: center; align-items: flex-end; }
+#buildbar.folded { position: absolute; right: 0; bottom: 0; }
 .tabs { display: flex; gap: 4px; padding: 0 12px; }
 .tab { border-bottom: 0; border-radius: 10px 10px 0 0; padding: 4px 12px 5px; font-size: 13px; background: #241c30; color: var(--dim); box-shadow: none; }
 .tab:active { transform: none; }
@@ -197,7 +201,7 @@ select { font: inherit; font-weight: 700; padding: 5px 8px; width: 100%; backgro
 .empty-note .ico { width: 44px; height: 44px; }
 
 /* While houses are being placed the yard matters more than the skills. */
-#deck:has(> #buildbar:not(.folded)) #skillbar { zoom: .72; }
+#deck:has(> #buildbar:not(.folded)) #skillbar { zoom: .9; }
 
 /* ---------------------------------------------------------------- The big panels: gilded frame, cloth header that stays put */
 #ui > #tech, #ui > #notebook, #ui > #hero-sheet, #card-table, #end .box, #ui > #dawn { border-color: var(--ink); background: var(--bg);

@@ -22,13 +22,15 @@ import { dropLoot } from './strike-forces.ts';
 import { HILL_POWER, WET_BONUS } from '../../shared/terrain-sides.ts';
 import { onBossHurt } from './boss-moves.ts';
 import { onPlotDeath } from './plots.ts';
-import { matchUp, meansOf, type Means } from '../../shared/strikes.ts';
+import { matchUp, meansOf, POOR_MATCH, type Means } from '../../shared/strikes.ts';
 import { cardsTaken } from '../../shared/squad-build.ts';
 import { during, noteFall, noteHarm, notePrep, noteWall } from './deeds.ts';
 import { findActor } from '../../shared/actor-catalog.ts';
 import { supportDef } from '../../shared/building-catalog.ts';
 import { raiseCost } from '../../shared/upgrade-facts.ts';
 import { ST, type Building, type Entity } from './sim-types.ts';
+import { perkSign, signOf } from './live-signs.ts';
+import type { SignKind } from '../../shared/protocol.ts';
 import type { World } from './world.ts';
 
 const LONG_SHOT = 18;
@@ -73,10 +75,17 @@ export function dealDamage(world: World, target: Entity, amount: number, dtype: 
   if (!target.alive || amount <= 0) return 0;
   if (target.statusTime[ST.invuln] > 0) return 0;
   if (isPerched(target) && !(source && reachesWall(source))) return 0;
-  if (source && source.team === 0) amount *= attackerRules(world, source, target);
+  const ours = source?.team === 0 && target.team === 1;
+  let rules = NO_RULES, force = 1, match = 1;
+  if (source && source.team === 0) {
+    force = attackerRules(world, source, target);
+    amount *= force;
+    rules = found;
+  }
   if (target.strike) {
     const means = opts.by ?? (source?.team === 0 && source.def.cls !== 'hero' ? meansOf(source.def) : null);
-    if (means) amount *= matchUp(target.strike, means);
+    if (means) { match = matchUp(target.strike, means); amount *= match; }
+    else match = 0;
   }
   if (dtype === 'magic' && target.wetUntil > world.time) amount *= 1 + WET_BONUS;
   if (source && source.statusTime[ST.weak] > 0) amount *= 1 - source.statusPower[ST.weak];
@@ -87,12 +96,15 @@ export function dealDamage(world: World, target: Entity, amount: number, dtype: 
     // Damage over time carries `ignoreBlock`; it can be neither dodged nor reflected.
     const direct = !opts.ignoreBlock;
     const dodge = direct ? perk('dodge') : 0;
-    if (dodge > 0 && world.rng() < dodge) return 0;
-    if (hasFormation(target.home, 'barracks_row')) amount *= 1 - ROW_GUARD;
-    if (target.onWall) amount *= 1 - perk('wallCover');
-    if (target.hp < target.maxHp * 0.35) amount *= 1 - perk('lastStand');
+    world.signBook.x = target.x;
+    world.signBook.z = target.z;
+    if (dodge > 0 && world.rng() < dodge) { perkSign(world, target, 'dodge', 1, 'times'); return 0; }
+    if (hasFormation(target.home, 'barracks_row')) { signOf(world, target, 'place', 'barracks_row', amount * ROW_GUARD, 'blocked'); amount *= 1 - ROW_GUARD; }
+    const cover = target.onWall ? perk('wallCover') : 0, stand = target.hp < target.maxHp * 0.35 ? perk('lastStand') : 0;
+    if (cover > 0) { perkSign(world, target, 'wallCover', amount * cover, 'blocked'); amount *= 1 - cover; }
+    if (stand > 0) { perkSign(world, target, 'lastStand', amount * stand, 'blocked'); amount *= 1 - stand; }
     const thorns = direct && source && source.alive && source.team === 1 && source.range <= 6 ? perk('thorns') : 0;
-    if (thorns > 0) dealDamage(world, source!, amount * thorns, 'phys', target, { ignoreBlock: true });
+    if (thorns > 0) perkSign(world, target, 'thorns', Math.min(source!.hp, dealDamage(world, source!, amount * thorns, 'phys', target, { ignoreBlock: true })));
   }
   if (target.traits.length > 0 && !opts.ignoreBlock && source && source.range <= 6 && source.team !== target.team && target.traits.includes('reflecting')) {
     dealDamage(world, source, amount * 0.25, 'phys', null, { ignoreBlock: true });
@@ -104,6 +116,13 @@ export function dealDamage(world: World, target: Entity, amount: number, dtype: 
   amount *= 1 - (dtype === 'phys' ? target.physRes : target.magRes);
   if (target.team === 1 && world.nightLog) {
     const felt = Math.min(target.hp, amount);
+    world.signBook.x = target.x;
+    world.signBook.z = target.z;
+    if (ours) {
+      // What a rule is worth: the harm done, less what the blow would have done without it.
+      for (const r of rules) signOf(world, source, r.what, r.ref, felt - Math.min(target.hp, amount * (1 - r.add / force)));
+      if (target.strike && match > 0) signOf(world, source, 'match', target.strike, match < 1 ? felt - Math.min(target.hp, amount / match) : felt - Math.min(target.hp, amount * POOR_MATCH));
+    }
     noteHarm(world, source, amount, target.hp);
     // Its measure makes them take twice the harm: half of it is the measure's.
     if (target.strike === 'zealots' && target.statusTime[ST.vuln] > 100) notePrep(world, 'zealots', felt / 2);
@@ -117,18 +136,30 @@ export function dealDamage(world: World, target: Entity, amount: number, dtype: 
   return amount;
 }
 
+interface Rule { what: SignKind; ref: string; add: number }
+const NO_RULES: Rule[] = [];
+/** The rules that strengthened the blow just reckoned. */
+let found: Rule[] = NO_RULES;
+
 /** Damage rules of the attacker's house and tech: its own side, hurt fighters, squads outside the walls, long shots. */
 function attackerRules(world: World, source: Entity, target: Entity): number {
   const perk = (stat: TechStat) => perkOf(world.players, source, stat);
-  let k = 1 + perk('rage') * (1 - source.hp / source.maxHp);
-  if (source.home?.stance === 'sortie' && source.def.cls === 'melee') k += perk('sortieDmg');
+  found = NO_RULES;
+  let k = 1;
+  const add = (what: SignKind, ref: string, more: number): void => {
+    if (more <= 0) return;
+    k += more;
+    if (world.nightLog) { if (found === NO_RULES) found = []; found.push({ what, ref, add: more }); }
+  };
+  add('perk', 'rage', perk('rage') * (1 - source.hp / source.maxHp));
+  if (source.home?.stance === 'sortie' && source.def.cls === 'melee') add('perk', 'sortieDmg', perk('sortieDmg'));
   if (source.home) {
     const front = frontOf(source.home.x, source.home.z);
-    if (front.sides.includes(sideFacing(source.x, source.z))) k += front.power;
+    if (front.sides.includes(sideFacing(source.x, source.z))) add('place', 'front', front.power);
   }
   // The hill is ours: see terrain.ts, which also lengthens their reach.
-  if (source.reachK > 1) k += HILL_POWER;
-  if (Math.hypot(target.x - source.x, target.z - source.z) > LONG_SHOT) k += perk('longshot');
+  if (source.reachK > 1) add('place', 'hill', HILL_POWER);
+  if (Math.hypot(target.x - source.x, target.z - source.z) > LONG_SHOT) add('perk', 'longshot', perk('longshot'));
   return k;
 }
 

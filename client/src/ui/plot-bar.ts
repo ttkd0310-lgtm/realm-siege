@@ -49,12 +49,12 @@ export class PlotBar {
     const rank = (p: PlotView): number => (p.stage === 'foiled' || p.stage === 'broken' ? 2 : p.trap ? 0 : 1);
     const rows = [...view.plots].sort((a, b) => rank(a) - rank(b)).map(p => {
       const over = p.stage === 'foiled' || p.stage === 'broken', lost = p.stage === 'done', standing = lost && !!p.id && !!plotDef(p.id).work;
-      const def = p.id ? plotDef(p.id) : null, dead = me.heroAlive ? null : 'Tướng đang hồi sinh.';
+      const def = p.id ? plotDef(p.id) : null, dead = me.heroAlive ? null : 'Tướng đang hồi sinh.', go = !over && (p.stage === 'work' || standing);
       const buttons = over ? '' : `<div class="plot-acts">
         ${p.trap ? `<button class="pull ${p.there > 0 && p.there >= p.left / 2 ? 'now' : ''}" data-act="pull" data-arg="${p.side}" title="${esc(def ? `${def.trap.name}. ${def.trap.desc}` : '')}">Giật bẫy</button>` : ''}
-        ${p.stage === 'work' || standing ? `<button data-act="go" data-arg="${p.side}" ${locked(dead)}>Cho tướng ra</button>` : ''}</div>`;
-      return `<div class="plot ${over ? 'ours' : lost ? 'lost' : ''}" title="${esc(def ? `${def.harm} ${def.after}` : '')}"><div class="plot-line">${plotIcon(p)}
-        <span><b>${esc(plotName(p))}</b><small>Mặt ${SIDE_NAMES[p.side]}, ${esc(plotWord(p))}</small></span><i>${over ? '✓' : lost ? '!' : p.stage === 'work' ? `${Math.round(p.progress * 100)}%` : ''}</i></div>
+        </div>`;
+      return `<div class="plot ${over ? 'ours' : lost ? 'lost' : ''}" title="${esc(def ? `${def.harm} ${def.after}` : '')}"><div class="plot-line" ${go ? `data-act="go" data-arg="${p.side}" ${locked(dead)}` : ''}>${plotIcon(p)}
+        <span><b>${esc(plotName(p))}</b><small>Mặt ${SIDE_NAMES[p.side]}, ${esc(plotWord(p))}</small>${go ? '<small class="go">Bấm để tướng ra đó</small>' : ''}</span><i>${over ? '✓' : lost ? '!' : p.stage === 'work' ? `${Math.round(p.progress * 100)}%` : ''}</i></div>
         ${p.stage === 'work' ? `<div class="plot-bar"><em style="width:${Math.round(p.progress * 100)}%"></em></div>` : ''}${buttons}</div>`;
     });
     const busy = view.plots.some(p => rank(p) < 2), land = busy ? [] : TERRAIN.filter(t => view.terrain[t.side].state === 1).map(t => `<div class="plot ours"><div class="plot-line">${icon(t.icon)}<span><small>${esc(t.turned)}</small></span></div></div>`);

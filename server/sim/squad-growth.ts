@@ -162,6 +162,7 @@ function apply(world: World, p: PlayerState, card: Reward): Result {
     refreshPlayer(world, p);
   }
   remember(card.squad, card.t === 'sigil' ? card.sigil : card.source);
+  world.emit(['gain', p.id, card.squad]);
   return null;
 }
 
@@ -241,6 +242,7 @@ function rise(world: World, p: PlayerState, card: Reward & { t: 'rise' }): Resul
   }
   remakeSquad(world, p, b);
   world.emit(['s', 'resurrect', b.x, b.z, 6]);
+  world.emit(['gain', p.id, b.id]);
   world.emit(['a', `${p.name}: ${jobName(b.unit, b.build)} ra đời!`]);
   return null;
 }

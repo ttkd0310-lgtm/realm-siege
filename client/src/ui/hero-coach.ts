@@ -27,13 +27,15 @@ export function lessonOf(cmd: Command): Practice | null {
   if (cmd.t === 'focus') return 'fight';
   if (cmd.t === 'wrath') return 'wrath';
   if (cmd.t === 'post') return 'post';
+  if (cmd.t === 'horn') return cmd.on ? 'horn' : null;
   return cmd.t === 'cast' && cmd.id === -1 ? 'skill' : null;
 }
 
 /** The keys behind a lesson, which depend on how the player steers. */
 function keysFor(practice: Practice, me: PlayerView): string {
   if (practice === 'wrath') return '<b>B</b> hai lần để đánh mặt đang sáng · <b>Esc</b> để hủy';
-  if (practice === 'post') return '<b>Chuột trái</b> chọn đội, <b>chuột phải</b> chỉ chỗ. Phím <b>Tab</b> đổi đội';
+  if (practice === 'post') return 'Giữ <b>chuột trái</b> vào lính hoặc cờ tròn, kéo đi rồi thả';
+  if (practice === 'horn') return 'Phím <b>Space</b>, bấm lần nữa để thu quân';
   if (practice === 'pull') return 'Bấm <b>Giật bẫy</b> trong bảng Âm mưu đêm nay';
   if (practice === 'move') return controls() === 'moba' ? '<b>Chuột phải</b> xuống đất' : 'Phím <b>W A S D</b>';
   return practice === 'fight' ? 'Chuột <b>trái</b> hay <b>phải</b> đều được' : `Phím <b>${esc(heroKeys()[Math.max(0, me.heroSkills.findIndex(r => r > 0))].label)}</b>, chiêu bay về phía con trỏ`;
@@ -127,8 +129,8 @@ export class HeroCoach {
     if (step && !praised) revealInHouse(step);
     const box = step && !praised ? visibleTarget(step) : null;
     this.ring.hidden = !box;
-    // The cards of the squads stand shoulder to shoulder, so there the ring keeps to its own card.
-    const room = box && box.width < 80 && step!.target.some(s => s.includes('squad-bar')) ? 2 : 7;
+    // A flag is small and moves, so there the ring keeps close to it.
+    const room = box && box.width < 40 ? 3 : 7;
     this.ring.classList.toggle('tight', room < 7);
     if (box) this.ring.style.cssText = `left:${box.x - room}px;top:${box.y - room}px;width:${box.width + room * 2}px;height:${box.height + room * 2}px`;
     if (praised) setHtml(this.root, `<h4>✓ ${esc(this.praise.title)}</h4><p>Xong!</p>`);

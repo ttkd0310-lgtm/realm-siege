@@ -190,6 +190,7 @@ export interface PlayerState {
   kills: number;
   stars: number;
   autocast: boolean;
+  horn: [x: number, z: number] | null;
   mods: PlayerMods;
   hero: Entity | null;
   heroRespawn: number;
